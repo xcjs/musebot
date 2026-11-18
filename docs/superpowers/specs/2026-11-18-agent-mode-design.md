@@ -4,15 +4,17 @@ Status: **DRAFT** — brainstorming + builder check complete (2026-11-17/18). Bu
 approach decided (see Approaches); research findings recorded in
 `docs/research/2026-11-17-agent-mode-options.md`; builder-check resolutions
 recorded below. Of the three partner approval questions, create_workflow scope
-is resolved (Decision 16); conversation venue and skill content ownership
-remain. Nothing here is built until this document is approved.
+is resolved (Decision 16); conversation venue is resolved (Decision 17); skill
+content ownership remains. Nothing here is built until this document is
+approved.
 
 ## Intent and the why
 
 Musebot currently runs fixed pipelines: chat mode turns messages into LLM calls,
 media mode turns interactions into ComfyUI workflows. Agent mode makes Musebot a
 real Discord-based harness: an LLM loop that *decides* when to call tools, with
-deliberately limited functionality. The user speaks in one thread; the agent
+deliberately limited functionality. The user talks to it in a configured
+channel; the agent
 searches, recalls, generates, and iterates as it judges fit — no mode-switching,
 no button menus.
 
@@ -82,6 +84,7 @@ What would make this a failure even if it works:
 | 14 | Skills live under `workflows/<botId>/skills/` | Partner answered the storage question with: "workflows/botId/skills" — skills ride the per-bot workflow tree (and its Docker volume mount) rather than a separate top-level directory. When `botId` is unset, fall back to `workflows/skills/`, mirroring the workflow fallback convention (builder call). |
 | 15 | Web search deferred; web fetch ships | Partner: "Let's skip web search for now. Web fetch is still in." `web_fetch` stays on `WebContentService` (always-available); `web_search` is cut from the v1 inventory. Tavily (keyless default, keyed optional) is the pre-researched backend choice when search is revisited. |
 | 16 | `create_workflow` in v1 — submission only, no persistence | Partner: "I don't want the workflows saved - just for Musebot to be able to submit custom ones." The agent composes custom graphs in memory from `/object_info` schemas and submits them via `/prompt`; nothing is written to the workflow catalog, and `WorkflowService` remains read-only. |
+| 17 | Agent conversations live in the bot's configured channels | Partner answered the venue question with: "channels." No literal Discord-thread lifecycle or routing; conversations ride the same channel surface as chat mode (`discordChannels`/`channelsDisallowed`), and the channel-keyed `ContextService` scoping stands. |
 
 ## Tool inventory
 
@@ -181,9 +184,9 @@ A fresh builder review read this spec against the source. Resolutions recorded:
 - Generated media in context: attach files to the reply; the LLM context
   receives metadata (workflow, prompt, seed, sizes), not re-uploaded bytes.
 
-**Partner questions:** reactive posture, web search/backend, and create_workflow
-scope were answered in conversation (Decisions 13, 15, 16). Two remain for the
-approval round: conversation venue, and skill content ownership.
+**Partner questions:** reactive posture, web search/backend, create_workflow
+scope, and conversation venue were answered in conversation (Decisions 13, 15,
+16, 17). One remains for the approval round: skill content ownership.
 
 ## Open items
 
