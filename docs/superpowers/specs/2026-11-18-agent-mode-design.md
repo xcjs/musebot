@@ -3,8 +3,7 @@
 Status: **DRAFT** — brainstorming + builder check complete (2026-11-17/18). Build
 approach decided (see Approaches); research findings recorded in
 `docs/research/2026-11-17-agent-mode-options.md`; builder-check resolutions
-recorded below. All three partner approval questions are resolved (Decisions
-13–18 among them). The design is complete and awaits the partner's final
+recorded below. All partner questions are resolved (Decisions 13–20 among them). The design is complete and awaits the partner's final
 approval. Nothing here is built until this document is approved.
 
 ## Intent and the why
@@ -27,7 +26,8 @@ no button menus.
 - The agent executes ComfyUI workflows and attaches the results to its replies.
 - Skills: end-user-authored markdown instruction packs that give the agent domain
   expertise (e.g. best-practice ACE-Step workflow usage), discovered and read via
-  tools only when relevant; a bundled default set ships with Musebot.
+  tools only when relevant; bundled default packs are deferred (Decision 19)
+  and will center on how to prompt specific models.
 - Tool chaining: the agent may issue several tool calls in one conversational turn
   to accomplish a goal (search template → read skill → execute → adjust).
 
@@ -83,10 +83,12 @@ What would make this a failure even if it works:
 | 12 | ComfyUI API surface limited to five verbs | "I do want to only expose a limited set. Enough to query models, nodes, refresh model listings, submit workflows, and retrieve results." Every ComfyUI-facing tool maps onto exactly that endpoint surface and nothing more. |
 | 13 | Reactive-only posture | Partner confirmed: the agent acts only when a user engages it; no proactive/unprompted activity (matches existing chat/media plumbing). |
 | 14 | Skills live under `workflows/<botId>/skills/` | Partner answered the storage question with: "workflows/botId/skills" — skills ride the per-bot workflow tree (and its Docker volume mount) rather than a separate top-level directory. When `botId` is unset, fall back to `workflows/skills/`, mirroring the workflow fallback convention (builder call). |
-| 15 | Web search deferred; web fetch ships | Partner: "Let's skip web search for now. Web fetch is still in." `web_fetch` stays on `WebContentService` (always-available); `web_search` is cut from the v1 inventory. Tavily (keyless default, keyed optional) is the pre-researched backend choice when search is revisited. |
-| 16 | `create_workflow` in v1 — submission only, no persistence | Partner: "I don't want the workflows saved - just for Musebot to be able to submit custom ones." The agent composes custom graphs in memory from `/object_info` schemas and submits them via `/prompt`; nothing is written to the workflow catalog, and `WorkflowService` remains read-only. |
+| 15 | Web search deferred; web fetch ships | Partner: "Let's skip web search for now. Web fetch is still in." `web_fetch` stays on `WebContentService` (always-available); `web_search` is cut from the tool inventory. Tavily (keyless default, keyed optional) is the pre-researched backend choice when search is revisited. |
+| 16 | `create_workflow` ships — submission only, no persistence | Partner: "I don't want the workflows saved - just for Musebot to be able to submit custom ones." The agent composes custom graphs in memory from `/object_info` schemas and submits them via `/prompt`; nothing is written to the workflow catalog, and `WorkflowService` remains read-only. |
 | 17 | Agent conversations live in the bot's configured channels | Partner answered the venue question with: "channels." No literal Discord-thread lifecycle or routing; conversations ride the same channel surface as chat mode (`discordChannels`/`channelsDisallowed`), and the channel-keyed `ContextService` scoping stands. |
-| 18 | Skill packs are end-user-authored; bundled default set; tool-only access | Partner: "End users will [author them], but I do want to bundle a default set. You'll be helping me create those eventually. Skills should only be loaded and needed, and the agent should be able to list them, list their front matter, and read the entire skill as tool calls." No skill content is injected into prompts proactively; the agent lists skills, reads front matter, and reads full bodies via tools. Default packs are co-created with the agent post-v1; end users author their own under `workflows/<botId>/skills/` (Decision 14). |
+| 18 | Skill packs are end-user-authored; bundled default set; tool-only access | Partner: "End users will [author them], but I do want to bundle a default set. You'll be helping me create those eventually. Skills should only be loaded and needed, and the agent should be able to list them, list their front matter, and read the entire skill as tool calls." No skill content is injected into prompts proactively; the agent lists skills, reads front matter, and reads full bodies via tools. Default packs are co-created with the agent post-release; end users author their own under `workflows/<botId>/skills/` (Decision 14). |
+| 19 | Bundled default packs deferred; future packs center on per-model prompting | Partner: "Defaults to be determined later, but they'll be centered around how to prompt specific models." The loader ships empty-tolerant; no pack list is committed for the release, and defaults are co-created with the agent after it ships. |
+| 20 | User docs ship alongside the release | Partner: "user docs are released alongside the app" — a `docs/agent/` page ships with the feature, mirroring `docs/chat/` and `docs/media/`. |
 
 ## Tool inventory
 
@@ -130,7 +132,7 @@ research (`docs/research/2026-11-17-agent-mode-options.md`):
   stdio transport would additionally require Musebot to spawn a process.
 - **C — Hybrid, MCP optional (rejected).** MCP for discovery when a server is
   configured, direct API for execution/creation. Most code paths to build and
-  test; weakest fit for a deliberately limited v1.
+  test; weakest fit for a deliberately limited first release.
 
 Either way `LlmClient` gains the tools baseline: send `tools`, assemble streamed
 `tool_calls` deltas (Ollama ≥0.8, llama.cpp), and replay tool-role turns.
