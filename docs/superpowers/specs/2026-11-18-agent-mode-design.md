@@ -3,7 +3,9 @@
 Status: **DRAFT** — brainstorming + builder check complete (2026-11-17/18). Build
 approach decided (see Approaches); research findings recorded in
 `docs/research/2026-11-17-agent-mode-options.md`; builder-check resolutions
-recorded below. All partner questions are resolved (Decisions 13–20 among them). The design is complete and awaits the partner's final
+recorded below. All partner questions are resolved (Decisions 13–21 among
+them), including how agent work coexists with the task queue in serial mode
+(Decision 21). The design is complete and awaits the partner's final
 approval. Nothing here is built until this document is approved.
 
 ## Intent and the why
@@ -89,6 +91,7 @@ What would make this a failure even if it works:
 | 18 | Skill packs are end-user-authored; bundled default set; tool-only access | Partner: "End users will [author them], but I do want to bundle a default set. You'll be helping me create those eventually. Skills should only be loaded and needed, and the agent should be able to list them, list their front matter, and read the entire skill as tool calls." No skill content is injected into prompts proactively; the agent lists skills, reads front matter, and reads full bodies via tools. Default packs are co-created with the agent post-release; end users author their own under `workflows/<botId>/skills/` (Decision 14). |
 | 19 | Bundled default packs deferred; future packs center on per-model prompting | Partner: "Defaults to be determined later, but they'll be centered around how to prompt specific models." The loader ships empty-tolerant; no pack list is committed for the release, and defaults are co-created with the agent after it ships. |
 | 20 | User docs ship alongside the release | Partner: "user docs are released alongside the app" — a `docs/agent/` page ships with the feature, mirroring `docs/chat/` and `docs/media/`. |
+| 21 | Queue-native segments: the agent loop interleaves with the task queue | Partner raised how agent work coexists with the queue, "especially in serial mode", and chose the segment design: "I agree with option 1 making the most sense." One queued task = one LLM turn plus its fast tool executions; a ComfyUI render ends the turn by enqueuing a *real* ComfyUI task (existing pipeline; retries, timeouts, and the LLM-unload wait stay intact), and its completion enqueues the next turn-task — other tasks interleave between segments instead of waiting out an entire conversation. Chained tools touching no long-running external system (mutators, skill reads, history/memory search, host metadata queries) execute within the same turn-task; the iteration cap bounds each one (builder call). |
 
 ## Tool inventory
 
@@ -179,10 +182,12 @@ A fresh builder review read this spec against the source. Resolutions recorded:
   attachments (`DiscordConstants.StateFileName`); agent media replies do the
   same, mutator tools target the most recent render in the channel, with the
   agent's tool-call history as tiebreaker.
-- Serial-mode VRAM choreography: a queued media task would deadlock behind a
-  busy agent (LLM-unload wait in serial mode); render inline within the agent
-  task, with explicit `free()`/`waitForModelUnload` before each render in
-  serial + local setups, accepting the reload cost.
+- Serial-mode VRAM choreography: **superseded by Decision 21** — render
+  segments are enqueued as ordinary ComfyUI tasks and never awaited from
+  inside a queued agent turn, so no child task can deadlock behind a busy
+  agent; the existing `ComfyUiBaseTask.preProcess` LLM-unload wait applies
+  unchanged to each render segment, and local setups pay the model-reload
+  cost per render exactly as chat/media interleaving does today.
 - Context scoping: reuse channel-keyed `ContextService` and compression
   unchanged; author-scoping is a property of the search tools only.
 - History breadth: search only channels the bot operates in
@@ -212,8 +217,10 @@ conversation (Decisions 13, 15, 16, 17, 18).
 
 - System prompt shape for agent mode; how skills/mutations of tool sets surface in it.
 - Tool-call ↔ `LlmClient` wire mapping (`tools` param, `tool_calls` handling, streaming).
-- Interaction loop mechanics: iteration cap, error surface for failed tools, how
-  media attachments flow through the reply service.
+- Interaction loop mechanics: the segment state machine (turn task → render
+  segment → next turn task, with completion→re-enqueue triggers), the
+  per-turn-task iteration cap, error surface for failed tools, how media
+  attachments flow through the reply service.
 - Slash-command surface for the new mode (if any), help text (`AgentHelpService`).
 - Config surface (`bots[].mode: "agent"`; any agent-specific settings).
 - Tests (Jest, co-located) and docs site updates under `docs/`.
