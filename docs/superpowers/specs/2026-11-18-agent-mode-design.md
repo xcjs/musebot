@@ -34,8 +34,8 @@ no button menus.
   scale) are *reimplemented as tools* over the existing `IWorkflowMutator` set,
   not carried over as UI.
 - No general-purpose compute surface (see Anti-goals).
-- Reactive agent posture (proposal, confirm with partner): it acts only when a
-  user engages it; no proactive/unprompted channel activity.
+- Reactive agent posture (confirmed with partner): it acts only when a user
+  engages it; no proactive/unprompted channel activity.
 
 ## Anti-goals
 
@@ -76,6 +76,7 @@ What would make this a failure even if it works:
 | 10 | Tool chaining allowed to accomplish a goal | "It will be able to chain to accomplish a goal." Iteration cap = builder's design call. |
 | 11 | Native direct-API tools; no MCP runtime dependency | "Let's just expose API client calls as tool calls - no need to utilize MCP specifically." Research found creation is plain code against ComfyUI's HTTP API; MCP adds no capability Musebot can't own directly, and native tools keep the curated registry closed by construction. artokun/comfyui-mcp cited as prior art, not a dependency. |
 | 12 | ComfyUI API surface limited to five verbs | "I do want to only expose a limited set. Enough to query models, nodes, refresh model listings, submit workflows, and retrieve results." Every ComfyUI-facing tool maps onto exactly that endpoint surface and nothing more. |
+| 13 | Reactive-only posture | Partner confirmed: the agent acts only when a user engages it; no proactive/unprompted activity (matches existing chat/media plumbing). |
 
 ## Tool inventory
 
@@ -130,7 +131,7 @@ Either way `LlmClient` gains the tools baseline: send `tools`, assemble streamed
 3. ~~Host tool-calling support matrix~~ — resolved by research; floors recorded
    in Constraints; feeds `SupportedFeature` gating at runtime.
 4. Memory search per-user scoping — memory schema may lack a user dimension (builder check).
-5. Reactive-only posture (non-goals above) — confirm with partner.
+5. ~~Reactive-only posture (non-goals above)~~ — confirmed by partner: reactive only (Decision 13).
 6. Skill storage layout — proposed per-bot dir (mirrors `workflows/<botId>/`), builder to finalize.
 
 ## What's left to the builder
