@@ -1,9 +1,11 @@
 # Agent Mode — Design
 
-Status: **DRAFT** — brainstorming complete (2026-11-17/18). Build approach decided
-(see Approaches); research findings recorded in
-`docs/research/2026-11-17-agent-mode-options.md`. A builder-check pass is the
-next step, then partner approval. Nothing here is built until this document is approved.
+Status: **DRAFT** — brainstorming + builder check complete (2026-11-17/18). Build
+approach decided (see Approaches); research findings recorded in
+`docs/research/2026-11-17-agent-mode-options.md`; builder-check resolutions
+recorded below. Three partner questions outstanding (create_workflow scope,
+conversation venue, skill content ownership) fold into the final approval round.
+Nothing here is built until this document is approved.
 
 ## Intent and the why
 
@@ -124,6 +126,62 @@ research (`docs/research/2026-11-17-agent-mode-options.md`):
 Either way `LlmClient` gains the tools baseline: send `tools`, assemble streamed
 `tool_calls` deltas (Ollama ≥0.8, llama.cpp), and replay tool-role turns.
 
+## Builder check (2026-11-18)
+
+A fresh builder review read this spec against the source. Resolutions recorded:
+
+**Answered by the repo** (no partner input needed):
+
+- Memory user-scoping: the schema already has it — `LlmChatMessageRecord.userId`
+  (NOT NULL, indexed) with per-user consent (`UserConsent`), in the per-bot
+  database `workflows/<botId>/txt2txt/memory.db`. `memory_search` scoping is
+  feasible; it needs a new user-scoped vector query using the existing
+  over-fetch/re-rank pattern. (Open item 4 resolved.)
+- `web_fetch` verified: `WebContentService.fetchContent`/`fetchAll` (Readability,
+  15s timeout), already used passively by `LlmMessageTask`. Caveat: HTML-only —
+  it fetches pages, not binaries or PDFs.
+- The tools baseline is a wire-layer extension, not a flag: `LlmRole` has no
+  `tool` role, `ILlmRequest` takes no `tools`, `LlmStreamDelta` carries no
+  `tool_calls`, and `LlmClient.#streamChunks` reads only `delta.content`.
+- Mode touchpoints verified as described: `BotMode` lacks `agent`; the container
+  selects client/help by mode in its constructor and again in the task
+  factories; mention gating, typing, slash registration, and backfill resume
+  are mode-agnostic in `BaseDiscordClient`.
+- Workflow authoring has no precedent: `WorkflowService` has zero write/persist
+  surface — creation is genuinely all-new code.
+
+**Builder's calls** (settled here so the partner can veto):
+
+- LTM gate widened: `FeatureService` currently gates `LongTermMemory` on chat
+  mode only; widen to include `BotMode.Agent`, reuse the `/memory` consent flow
+  (mode-independent), and gate `memory_search` on the asker's consent.
+- Tool-capable model selection: extend `ILlmModelConfig` with a tool-capability
+  declaration (mirrors the `inputModalities` config-wins pattern) probed via
+  Ollama `/api/show` capabilities; agent features enable only when the model
+  pool restricts to tool-capable entries. Hosts without tool calling are
+  feature-gated out (research floors in Constraints).
+- Mutator adapter: `IWorkflowMutator.mutate(...)` demands a `ButtonInteraction`
+  but only reads the user display; loosen the interface or pass a minimal
+  `{ userDisplay }` context from tool call sites.
+- "That one" resolution: media replies already carry hidden `state.json`
+  attachments (`DiscordConstants.StateFileName`); agent media replies do the
+  same, mutator tools target the most recent render in the channel, with the
+  agent's tool-call history as tiebreaker.
+- Serial-mode VRAM choreography: a queued media task would deadlock behind a
+  busy agent (LLM-unload wait in serial mode); render inline within the agent
+  task, with explicit `free()`/`waitForModelUnload` before each render in
+  serial + local setups, accepting the reload cost.
+- Context scoping: reuse channel-keyed `ContextService` and compression
+  unchanged; author-scoping is a property of the search tools only.
+- History breadth: search only channels the bot operates in
+  (`discordChannels`/`channelsDisallowed` gating), author-filtered, paged.
+- Generated media in context: attach files to the reply; the LLM context
+  receives metadata (workflow, prompt, seed, sizes), not re-uploaded bytes.
+
+**Partner questions:** reactive posture and web search/backend were already
+answered in conversation (Decisions 13, 15). Three remain for the approval
+round: create_workflow scope, conversation venue, and skill content ownership.
+
 ## Open items
 
 1. ~~Workflow-creation mechanism~~ — resolved: native direct ComfyUI HTTP API (Approaches).
@@ -132,7 +190,9 @@ Either way `LlmClient` gains the tools baseline: send `tools`, assemble streamed
    when search is revisited.
 3. ~~Host tool-calling support matrix~~ — resolved by research; floors recorded
    in Constraints; feeds `SupportedFeature` gating at runtime.
-4. Memory search per-user scoping — memory schema may lack a user dimension (builder check).
+4. ~~Memory search per-user scoping~~ — resolved by builder check: schema has
+   `LlmChatMessageRecord.userId` + consent; needs a user-scoped vector query
+   (Builder check).
 5. ~~Reactive-only posture (non-goals above)~~ — confirmed by partner: reactive only (Decision 13).
 6. ~~Skill storage layout~~ — resolved by partner: `workflows/<botId>/skills/` (Decision 14).
 
