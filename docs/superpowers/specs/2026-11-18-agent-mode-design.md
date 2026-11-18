@@ -3,9 +3,9 @@
 Status: **DRAFT** — brainstorming + builder check complete (2026-11-17/18). Build
 approach decided (see Approaches); research findings recorded in
 `docs/research/2026-11-17-agent-mode-options.md`; builder-check resolutions
-recorded below. Three partner questions outstanding (create_workflow scope,
-conversation venue, skill content ownership) fold into the final approval round.
-Nothing here is built until this document is approved.
+recorded below. Of the three partner approval questions, create_workflow scope
+is resolved (Decision 16); conversation venue and skill content ownership
+remain. Nothing here is built until this document is approved.
 
 ## Intent and the why
 
@@ -81,6 +81,7 @@ What would make this a failure even if it works:
 | 13 | Reactive-only posture | Partner confirmed: the agent acts only when a user engages it; no proactive/unprompted activity (matches existing chat/media plumbing). |
 | 14 | Skills live under `workflows/<botId>/skills/` | Partner answered the storage question with: "workflows/botId/skills" — skills ride the per-bot workflow tree (and its Docker volume mount) rather than a separate top-level directory. When `botId` is unset, fall back to `workflows/skills/`, mirroring the workflow fallback convention (builder call). |
 | 15 | Web search deferred; web fetch ships | Partner: "Let's skip web search for now. Web fetch is still in." `web_fetch` stays on `WebContentService` (always-available); `web_search` is cut from the v1 inventory. Tavily (keyless default, keyed optional) is the pre-researched backend choice when search is revisited. |
+| 16 | `create_workflow` in v1 — submission only, no persistence | Partner: "I don't want the workflows saved - just for Musebot to be able to submit custom ones." The agent composes custom graphs in memory from `/object_info` schemas and submits them via `/prompt`; nothing is written to the workflow catalog, and `WorkflowService` remains read-only. |
 
 ## Tool inventory
 
@@ -92,7 +93,7 @@ What would make this a failure even if it works:
 | `discover_workflows` / template usage | workflow catalog | always (media features as available) |
 | `execute_workflow` | `ComfyUiClient` + `TaskQueue` | media features as available |
 | `retry` / `randomize` / `expand_prompt` / `guidance_scale` | `IWorkflowMutator` set | target = prior generation in thread |
-| `create_workflow` | direct ComfyUI HTTP API (`/object_info` schemas → graph JSON → `/prompt`) | always |
+| `create_workflow` | direct ComfyUI HTTP API (`/object_info` schemas → graph JSON → `/prompt`); composed in memory, never persisted | always |
 
 Final names/shape are the builder's; the inventory expresses *capability*. The
 ComfyUI-facing subset is fixed by the partner (Decision 12): query models, query
@@ -106,8 +107,9 @@ research (`docs/research/2026-11-17-agent-mode-options.md`):
 
 - **A — Native direct-API tools (chosen).** Every ComfyUI capability is Musebot
   code: catalog discovery, execution via `ComfyUiClient`/`TaskQueue`, creation
-  composed from `/object_info` node schemas and submitted via `POST /prompt`,
-  with authored graphs persisted into `workflows/<botId>/<featureType>/`.
+  composed in memory from `/object_info` node schemas and submitted via
+  `POST /prompt` — custom graphs are never persisted into `workflows/`
+  (Decision 16).
   artokun/comfyui-mcp and similar are reference reading, not dependencies.
   The curated tool registry is closed *by construction* — no filtering layer,
   no runtime dependencies, no version churn. Cost: authoring quality is
@@ -148,7 +150,8 @@ A fresh builder review read this spec against the source. Resolutions recorded:
   factories; mention gating, typing, slash registration, and backfill resume
   are mode-agnostic in `BaseDiscordClient`.
 - Workflow authoring has no precedent: `WorkflowService` has zero write/persist
-  surface — creation is genuinely all-new code.
+  surface — creation is genuinely all-new code. With Decision 16 (no
+  persistence) it stays that way: composition + submission only.
 
 **Builder's calls** (settled here so the partner can veto):
 
@@ -178,9 +181,9 @@ A fresh builder review read this spec against the source. Resolutions recorded:
 - Generated media in context: attach files to the reply; the LLM context
   receives metadata (workflow, prompt, seed, sizes), not re-uploaded bytes.
 
-**Partner questions:** reactive posture and web search/backend were already
-answered in conversation (Decisions 13, 15). Three remain for the approval
-round: create_workflow scope, conversation venue, and skill content ownership.
+**Partner questions:** reactive posture, web search/backend, and create_workflow
+scope were answered in conversation (Decisions 13, 15, 16). Two remain for the
+approval round: conversation venue, and skill content ownership.
 
 ## Open items
 
