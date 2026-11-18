@@ -3,10 +3,9 @@
 Status: **DRAFT** — brainstorming + builder check complete (2026-11-17/18). Build
 approach decided (see Approaches); research findings recorded in
 `docs/research/2026-11-17-agent-mode-options.md`; builder-check resolutions
-recorded below. Of the three partner approval questions, create_workflow scope
-is resolved (Decision 16); conversation venue is resolved (Decision 17); skill
-content ownership remains. Nothing here is built until this document is
-approved.
+recorded below. All three partner approval questions are resolved (Decisions
+13–18 among them). The design is complete and awaits the partner's final
+approval. Nothing here is built until this document is approved.
 
 ## Intent and the why
 
@@ -26,8 +25,9 @@ no button menus.
 - A tool-calling LLM conversation loop in which the model, not the code, dispatches
   capabilities — directly ("expand that prompt") or indirectly ("make it punchier").
 - The agent executes ComfyUI workflows and attaches the results to its replies.
-- Skills: curated markdown instruction packs that give the agent domain expertise
-  on demand (e.g. best-practice ACE-Step workflow usage).
+- Skills: end-user-authored markdown instruction packs that give the agent domain
+  expertise (e.g. best-practice ACE-Step workflow usage), discovered and read via
+  tools only when relevant; a bundled default set ships with Musebot.
 - Tool chaining: the agent may issue several tool calls in one conversational turn
   to accomplish a goal (search template → read skill → execute → adjust).
 
@@ -61,8 +61,9 @@ What would make this a failure even if it works:
 - Skills are markdown *data*, loaded into context — never an executable surface.
 - Conversation-history privacy: a user can only search *their own* messages and
   interactions with the agent (author-scoped).
-- Context budget: skill name/description is always visible to the model; skill
-  bodies load only when relevant (progressive disclosure).
+- Context budget: no skill content — not even front matter — is proactively
+  visible to the model; skills are listed, inspected, and read via tools only
+  when relevant (progressive disclosure).
 
 ## Decisions (as decided, in conversation)
 
@@ -75,7 +76,7 @@ What would make this a failure even if it works:
 | 5 | Web search **and** web fetch as separate tools | Fetch already exists (`WebContentService` fetch + extraction) and only needs exposing; search is new capability needing a backend choice (open item). |
 | 6 | Channel-history search: Discord's store, always available | Zero new storage; scoping via author ID filter; visibility inherits Discord's model. |
 | 7 | Memory search: enabled iff long-term memory is enabled | Mirrors existing `SupportedFeature.LongTermMemory` gating (`embeddingModel` configured); searches the existing memory database. |
-| 8 | Skill mechanics: markdown packs, progressive disclosure | Prior art: obra/superpowers convention (name/description always in context; body on demand). Storage: `workflows/<botId>/skills/` (Decision 14). |
+| 8 | Skill mechanics: markdown packs, progressive disclosure | Prior art: obra/superpowers convention (on-demand loading; the tool-only access surface is Decision 18). Storage: `workflows/<botId>/skills/` (Decision 14). |
 | 9 | Curated tool registry; no process calls; no arbitrary file R/W | "I just meant that I wanted limited tool calls - for example, no process calls, no arbitrary file reads/writes." |
 | 10 | Tool chaining allowed to accomplish a goal | "It will be able to chain to accomplish a goal." Iteration cap = builder's design call. |
 | 11 | Native direct-API tools; no MCP runtime dependency | "Let's just expose API client calls as tool calls - no need to utilize MCP specifically." Research found creation is plain code against ComfyUI's HTTP API; MCP adds no capability Musebot can't own directly, and native tools keep the curated registry closed by construction. artokun/comfyui-mcp cited as prior art, not a dependency. |
@@ -85,6 +86,7 @@ What would make this a failure even if it works:
 | 15 | Web search deferred; web fetch ships | Partner: "Let's skip web search for now. Web fetch is still in." `web_fetch` stays on `WebContentService` (always-available); `web_search` is cut from the v1 inventory. Tavily (keyless default, keyed optional) is the pre-researched backend choice when search is revisited. |
 | 16 | `create_workflow` in v1 — submission only, no persistence | Partner: "I don't want the workflows saved - just for Musebot to be able to submit custom ones." The agent composes custom graphs in memory from `/object_info` schemas and submits them via `/prompt`; nothing is written to the workflow catalog, and `WorkflowService` remains read-only. |
 | 17 | Agent conversations live in the bot's configured channels | Partner answered the venue question with: "channels." No literal Discord-thread lifecycle or routing; conversations ride the same channel surface as chat mode (`discordChannels`/`channelsDisallowed`), and the channel-keyed `ContextService` scoping stands. |
+| 18 | Skill packs are end-user-authored; bundled default set; tool-only access | Partner: "End users will [author them], but I do want to bundle a default set. You'll be helping me create those eventually. Skills should only be loaded and needed, and the agent should be able to list them, list their front matter, and read the entire skill as tool calls." No skill content is injected into prompts proactively; the agent lists skills, reads front matter, and reads full bodies via tools. Default packs are co-created with the agent post-v1; end users author their own under `workflows/<botId>/skills/` (Decision 14). |
 
 ## Tool inventory
 
@@ -93,6 +95,8 @@ What would make this a failure even if it works:
 | `web_fetch` | `WebContentService` | always |
 | `channel_history_search` | Discord message paging | author-scoped to asker |
 | `memory_search` | existing memory DB | only when LTM feature enabled |
+| `list_skills` / front matter | SKILL.md front matter under `workflows/<botId>/skills/` (fallback `workflows/skills/`) | always |
+| `read_skill` | full SKILL.md body | always |
 | `discover_workflows` / template usage | workflow catalog | always (media features as available) |
 | `execute_workflow` | `ComfyUiClient` + `TaskQueue` | media features as available |
 | `retry` / `randomize` / `expand_prompt` / `guidance_scale` | `IWorkflowMutator` set | target = prior generation in thread |
@@ -185,8 +189,8 @@ A fresh builder review read this spec against the source. Resolutions recorded:
   receives metadata (workflow, prompt, seed, sizes), not re-uploaded bytes.
 
 **Partner questions:** reactive posture, web search/backend, create_workflow
-scope, and conversation venue were answered in conversation (Decisions 13, 15,
-16, 17). One remains for the approval round: skill content ownership.
+scope, conversation venue, and skill content ownership were all answered in
+conversation (Decisions 13, 15, 16, 17, 18).
 
 ## Open items
 
