@@ -78,12 +78,12 @@ What would make this a failure even if it works:
 | 12 | ComfyUI API surface limited to five verbs | "I do want to only expose a limited set. Enough to query models, nodes, refresh model listings, submit workflows, and retrieve results." Every ComfyUI-facing tool maps onto exactly that endpoint surface and nothing more. |
 | 13 | Reactive-only posture | Partner confirmed: the agent acts only when a user engages it; no proactive/unprompted activity (matches existing chat/media plumbing). |
 | 14 | Skills live under `workflows/<botId>/skills/` | Partner answered the storage question with: "workflows/botId/skills" — skills ride the per-bot workflow tree (and its Docker volume mount) rather than a separate top-level directory. When `botId` is unset, fall back to `workflows/skills/`, mirroring the workflow fallback convention (builder call). |
+| 15 | Web search deferred; web fetch ships | Partner: "Let's skip web search for now. Web fetch is still in." `web_fetch` stays on `WebContentService` (always-available); `web_search` is cut from the v1 inventory. Tavily (keyless default, keyed optional) is the pre-researched backend choice when search is revisited. |
 
 ## Tool inventory
 
 | Tool | Backing | Scoping / gate |
 |------|---------|----------------|
-| `web_search` | new (backend TBD) | always |
 | `web_fetch` | `WebContentService` | always |
 | `channel_history_search` | Discord message paging | author-scoped to asker |
 | `memory_search` | existing memory DB | only when LTM feature enabled |
@@ -127,8 +127,9 @@ Either way `LlmClient` gains the tools baseline: send `tools`, assemble streamed
 ## Open items
 
 1. ~~Workflow-creation mechanism~~ — resolved: native direct ComfyUI HTTP API (Approaches).
-2. Web search backend: keyed API vs. no-key option — proposal: config-selected
-   backend behind one interface, shipping a no-key default (zero setup cost).
+2. ~~Web search backend~~ — resolved by partner: deferred for now (Decision 15);
+   web fetch ships on `WebContentService`. Tavily is the recommended backend
+   when search is revisited.
 3. ~~Host tool-calling support matrix~~ — resolved by research; floors recorded
    in Constraints; feeds `SupportedFeature` gating at runtime.
 4. Memory search per-user scoping — memory schema may lack a user dimension (builder check).
