@@ -1,9 +1,9 @@
 # Agent Mode — Design
 
-Status: **DRAFT** — decisions recorded live during brainstorming (2026-11-17/18). Two
-implementation approaches are pending the research pass in
-`docs/research/2026-11-17-agent-mode-options.md` and will be filled in at the
-Approaches section below. Nothing here is built until this document is approved.
+Status: **DRAFT** — brainstorming complete (2026-11-17/18). Build approach decided
+(see Approaches); research findings recorded in
+`docs/research/2026-11-17-agent-mode-options.md`. A builder-check pass is the
+next step, then partner approval. Nothing here is built until this document is approved.
 
 ## Intent and the why
 
@@ -49,8 +49,11 @@ What would make this a failure even if it works:
 ## Constraints
 
 - Tool-calling must work through OpenAI-compatible hosts (Ollama local, Ollama
-  Cloud, llama.cpp). Host/version support is being verified by research; agent
-  mode may need to be feature-gated like other capabilities (`SupportedFeature`).
+  Cloud, llama.cpp). Documented floors: Ollama `tools` since 0.3.0, streamed
+  tool calls since 0.8.0 (Cloud mirrors this at `https://ollama.com/v1`);
+  llama.cpp universal tool calling since PR #9639 (2025-01-30), `--jinja`
+  default-on. Ollama `/v1` has no `tool_choice`, so the system prompt drives
+  dispatch. Feature-gated like other capabilities (`SupportedFeature`).
 - Skills are markdown *data*, loaded into context — never an executable surface.
 - Conversation-history privacy: a user can only search *their own* messages and
   interactions with the agent (author-scoped).
@@ -71,6 +74,7 @@ What would make this a failure even if it works:
 | 8 | Skill mechanics: markdown packs, progressive disclosure | Prior art: obra/superpowers convention (name/description always in context; body on demand). Storage layout proposal: per-bot directory analogous to `workflows/<botId>/` — builder to finalize. |
 | 9 | Curated tool registry; no process calls; no arbitrary file R/W | "I just meant that I wanted limited tool calls - for example, no process calls, no arbitrary file reads/writes." |
 | 10 | Tool chaining allowed to accomplish a goal | "It will be able to chain to accomplish a goal." Iteration cap = builder's design call. |
+| 11 | Native direct-API tools; no MCP runtime dependency | "Let's just expose API client calls as tool calls - no need to utilize MCP specifically." Research found creation is plain code against ComfyUI's HTTP API; MCP adds no capability Musebot can't own directly, and native tools keep the curated registry closed by construction. artokun/comfyui-mcp cited as prior art, not a dependency. |
 
 ## Tool inventory
 
@@ -83,24 +87,47 @@ What would make this a failure even if it works:
 | `discover_workflows` / template usage | workflow catalog | always (media features as available) |
 | `execute_workflow` | `ComfyUiClient` + `TaskQueue` | media features as available |
 | `retry` / `randomize` / `expand_prompt` / `guidance_scale` | `IWorkflowMutator` set | target = prior generation in thread |
-| `create_workflow` | mechanism TBD (research) | always |
+| `create_workflow` | direct ComfyUI HTTP API (`/object_info` schemas → graph JSON → `/prompt`) | always |
 
 Final names/shape are the builder's; the inventory expresses *capability*.
 
 ## Approaches
 
-*(pending — research lands in `docs/research/2026-11-17-agent-mode-options.md`;
-will compare: MCP client vs. direct ComfyUI API for workflow creation; MCP SDK
-choice; host-side tool-calling constraints; web search backend.)*
+Three ways of building the ComfyUI tool surface were weighed against the
+research (`docs/research/2026-11-17-agent-mode-options.md`):
+
+- **A — Native direct-API tools (chosen).** Every ComfyUI capability is Musebot
+  code: catalog discovery, execution via `ComfyUiClient`/`TaskQueue`, creation
+  composed from `/object_info` node schemas and submitted via `POST /prompt`,
+  with authored graphs persisted into `workflows/<botId>/<featureType>/`.
+  artokun/comfyui-mcp and similar are reference reading, not dependencies.
+  The curated tool registry is closed *by construction* — no filtering layer,
+  no runtime dependencies, no version churn. Cost: authoring quality is
+  Musebot's to build and maintain.
+- **B — MCP client layer (rejected).** Embed `@modelcontextprotocol/sdk` and
+  delegate discovery/creation to an upstream ComfyUI MCP server (strongest
+  candidate artokun, 933★ MIT, 38 tools). Gains maintained tooling and
+  hermes-agent ecosystem parity (`npx comfyui-mcp setup hermes`); costs a
+  runtime dependency and version churn, and enforcement of the no-process /
+  no-filesystem rule becomes a runtime *filter* on a dynamic tool list.
+  stdio transport would additionally require Musebot to spawn a process.
+- **C — Hybrid, MCP optional (rejected).** MCP for discovery when a server is
+  configured, direct API for execution/creation. Most code paths to build and
+  test; weakest fit for a deliberately limited v1.
+
+Either way `LlmClient` gains the tools baseline: send `tools`, assemble streamed
+`tool_calls` deltas (Ollama ≥0.8, llama.cpp), and replay tool-role turns.
 
 ## Open items
 
-1. Workflow-creation mechanism: MCP client vs. direct ComfyUI HTTP API — research pending.
-2. Web search backend: keyed API vs. no-key option.
-3. Host tool-calling support matrix (Ollama/llama.cpp versions, streaming interplay) — research pending; feeds feature gating.
+1. ~~Workflow-creation mechanism~~ — resolved: native direct ComfyUI HTTP API (Approaches).
+2. Web search backend: keyed API vs. no-key option — proposal: config-selected
+   backend behind one interface, shipping a no-key default (zero setup cost).
+3. ~~Host tool-calling support matrix~~ — resolved by research; floors recorded
+   in Constraints; feeds `SupportedFeature` gating at runtime.
 4. Memory search per-user scoping — memory schema may lack a user dimension (builder check).
 5. Reactive-only posture (non-goals above) — confirm with partner.
-6. Skill storage layout — proposed per-bot dir, builder to finalize.
+6. Skill storage layout — proposed per-bot dir (mirrors `workflows/<botId>/`), builder to finalize.
 
 ## What's left to the builder
 
