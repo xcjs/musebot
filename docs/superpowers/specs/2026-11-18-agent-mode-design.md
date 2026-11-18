@@ -71,12 +71,13 @@ What would make this a failure even if it works:
 | 5 | Web search **and** web fetch as separate tools | Fetch already exists (`WebContentService` fetch + extraction) and only needs exposing; search is new capability needing a backend choice (open item). |
 | 6 | Channel-history search: Discord's store, always available | Zero new storage; scoping via author ID filter; visibility inherits Discord's model. |
 | 7 | Memory search: enabled iff long-term memory is enabled | Mirrors existing `SupportedFeature.LongTermMemory` gating (`embeddingModel` configured); searches the existing memory database. |
-| 8 | Skill mechanics: markdown packs, progressive disclosure | Prior art: obra/superpowers convention (name/description always in context; body on demand). Storage layout proposal: per-bot directory analogous to `workflows/<botId>/` — builder to finalize. |
+| 8 | Skill mechanics: markdown packs, progressive disclosure | Prior art: obra/superpowers convention (name/description always in context; body on demand). Storage: `workflows/<botId>/skills/` (Decision 14). |
 | 9 | Curated tool registry; no process calls; no arbitrary file R/W | "I just meant that I wanted limited tool calls - for example, no process calls, no arbitrary file reads/writes." |
 | 10 | Tool chaining allowed to accomplish a goal | "It will be able to chain to accomplish a goal." Iteration cap = builder's design call. |
 | 11 | Native direct-API tools; no MCP runtime dependency | "Let's just expose API client calls as tool calls - no need to utilize MCP specifically." Research found creation is plain code against ComfyUI's HTTP API; MCP adds no capability Musebot can't own directly, and native tools keep the curated registry closed by construction. artokun/comfyui-mcp cited as prior art, not a dependency. |
 | 12 | ComfyUI API surface limited to five verbs | "I do want to only expose a limited set. Enough to query models, nodes, refresh model listings, submit workflows, and retrieve results." Every ComfyUI-facing tool maps onto exactly that endpoint surface and nothing more. |
 | 13 | Reactive-only posture | Partner confirmed: the agent acts only when a user engages it; no proactive/unprompted activity (matches existing chat/media plumbing). |
+| 14 | Skills live under `workflows/<botId>/skills/` | Partner answered the storage question with: "workflows/botId/skills" — skills ride the per-bot workflow tree (and its Docker volume mount) rather than a separate top-level directory. When `botId` is unset, fall back to `workflows/skills/`, mirroring the workflow fallback convention (builder call). |
 
 ## Tool inventory
 
@@ -132,7 +133,7 @@ Either way `LlmClient` gains the tools baseline: send `tools`, assemble streamed
    in Constraints; feeds `SupportedFeature` gating at runtime.
 4. Memory search per-user scoping — memory schema may lack a user dimension (builder check).
 5. ~~Reactive-only posture (non-goals above)~~ — confirmed by partner: reactive only (Decision 13).
-6. Skill storage layout — proposed per-bot dir (mirrors `workflows/<botId>/`), builder to finalize.
+6. ~~Skill storage layout~~ — resolved by partner: `workflows/<botId>/skills/` (Decision 14).
 
 ## What's left to the builder
 
