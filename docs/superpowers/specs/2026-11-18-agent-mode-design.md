@@ -75,6 +75,7 @@ What would make this a failure even if it works:
 | 9 | Curated tool registry; no process calls; no arbitrary file R/W | "I just meant that I wanted limited tool calls - for example, no process calls, no arbitrary file reads/writes." |
 | 10 | Tool chaining allowed to accomplish a goal | "It will be able to chain to accomplish a goal." Iteration cap = builder's design call. |
 | 11 | Native direct-API tools; no MCP runtime dependency | "Let's just expose API client calls as tool calls - no need to utilize MCP specifically." Research found creation is plain code against ComfyUI's HTTP API; MCP adds no capability Musebot can't own directly, and native tools keep the curated registry closed by construction. artokun/comfyui-mcp cited as prior art, not a dependency. |
+| 12 | ComfyUI API surface limited to five verbs | "I do want to only expose a limited set. Enough to query models, nodes, refresh model listings, submit workflows, and retrieve results." Every ComfyUI-facing tool maps onto exactly that endpoint surface and nothing more. |
 
 ## Tool inventory
 
@@ -89,7 +90,10 @@ What would make this a failure even if it works:
 | `retry` / `randomize` / `expand_prompt` / `guidance_scale` | `IWorkflowMutator` set | target = prior generation in thread |
 | `create_workflow` | direct ComfyUI HTTP API (`/object_info` schemas → graph JSON → `/prompt`) | always |
 
-Final names/shape are the builder's; the inventory expresses *capability*.
+Final names/shape are the builder's; the inventory expresses *capability*. The
+ComfyUI-facing subset is fixed by the partner (Decision 12): query models, query
+nodes, refresh model listings, submit workflows, retrieve results — the tools
+above map onto exactly that surface.
 
 ## Approaches
 
