@@ -3,7 +3,7 @@
 Status: **DRAFT** — brainstorming + builder check complete (2026-11-17/18). Build
 approach decided (see Approaches); research findings recorded in
 `docs/research/2026-11-17-agent-mode-options.md`; builder-check resolutions
-recorded below. All partner questions are resolved (Decisions 13–21 among
+recorded below. All partner questions are resolved (Decisions 13–22 among
 them), including how agent work coexists with the task queue in serial mode
 (Decision 21). The design is complete and awaits the partner's final
 approval. Nothing here is built until this document is approved.
@@ -92,6 +92,7 @@ What would make this a failure even if it works:
 | 19 | Bundled default packs deferred; future packs center on per-model prompting | Partner: "Defaults to be determined later, but they'll be centered around how to prompt specific models." The loader ships empty-tolerant; no pack list is committed for the release, and defaults are co-created with the agent after it ships. |
 | 20 | User docs ship alongside the release | Partner: "user docs are released alongside the app" — a `docs/agent/` page ships with the feature, mirroring `docs/chat/` and `docs/media/`. |
 | 21 | Queue-native segments: the agent loop interleaves with the task queue | Partner raised how agent work coexists with the queue, "especially in serial mode", and chose the segment design: "I agree with option 1 making the most sense." One queued task = one LLM turn plus its fast tool executions; a ComfyUI render ends the turn by enqueuing a *real* ComfyUI task (existing pipeline; retries, timeouts, and the LLM-unload wait stay intact), and its completion enqueues the next turn-task — other tasks interleave between segments instead of waiting out an entire conversation. Chained tools touching no long-running external system (mutators, skill reads, history/memory search, host metadata queries) execute within the same turn-task; the iteration cap bounds each one (builder call). |
+| 22 | Tools validate their inputs where possible | Partner: "Tools should also validate when they can. For example, I don't think we can schema validate ComfyUI workflows, but we can validate the JSON syntax." Cheap syntactic checks happen at each tool boundary (e.g. JSON-parse composed workflow graphs before submission, argument sanity such as URL scheme or paging limits); deep schema validation stays with ComfyUI's `/prompt` server-side `node_errors`, whose results surface to the agent as observable output it can react to and correct. |
 
 ## Tool inventory
 
@@ -219,7 +220,9 @@ conversation (Decisions 13, 15, 16, 17, 18).
 - Tool-call ↔ `LlmClient` wire mapping (`tools` param, `tool_calls` handling, streaming).
 - Interaction loop mechanics: the segment state machine (turn task → render
   segment → next turn task, with completion→re-enqueue triggers), the
-  per-turn-task iteration cap, error surface for failed tools, how media
+  per-turn-task iteration cap, error surface for failed tools (Decision 22:
+  cheap syntactic validation at every tool boundary, with deeper schema errors
+  coming back from ComfyUI `/prompt` `node_errors`), how media
   attachments flow through the reply service.
 - Slash-command surface for the new mode (if any), help text (`AgentHelpService`).
 - Config surface (`bots[].mode: "agent"`; any agent-specific settings).
