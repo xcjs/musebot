@@ -7,6 +7,7 @@ All notable changes to Musebot are documented in this file.
 ### Fixed
 
 - **Task queues no longer free model memory while companion channels still hold queued tasks.** A task channel's post-processor freed its clients as soon as the channel's own queue emptied. On the streaming image-attachment flow the parent LLM channel drained right after the final streamed edit, while the child image-prompt generation task had just been queued on the child channel — the drain could unload the LLM model the child was about to run on. Channel post-processors now defer freeing until every companion channel (both parent and child channel variants) is empty, retrying naturally on subsequent queue passes.
+- **A deleted reply message no longer sends the bot into an endless retry loop.** If the Discord reply message is deleted while a response is being written or streamed (any mid-stream edit, the final edit, or the attachment edit), Discord's `10008 Unknown Message` API error failed the task, which was then retried from scratch — regenerating the response, posting it into a conversation it no longer belongs to, and leaving the partially-edited message behind. All reply send/edit sites now translate that error into a `TerminalTaskError` that the task queue honors by marking the task dead immediately: no retries, no error reply, streaming state cleared as usual.
 
 ## [10.1.1] — 2026-11-21
 

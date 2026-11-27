@@ -9,6 +9,8 @@ import type { IBotServiceContainer } from '../../../IBotServiceContainer.js';
 import type { ILogger } from '../../../ILogger.js';
 import type { IParallelizationStrategy } from '../../../parallelization/IParallelizationStrategy.js';
 import type { ITaskChannelPostProcessor } from '../../../parallelization/ITaskChannelPostProcessor.js';
+import { TaskStatus } from '../../../tasks/enums/TaskStatus.js';
+import { TerminalTaskError } from '../../../tasks/TerminalTaskError.js';
 import type { ComfyUiClient } from '../../media/comfy-ui/ComfyUiClient.js';
 import { LlmRole } from '../enums/LlmRole.js';
 import type { ILlmClient } from '../ILlmClient.js';
@@ -43,6 +45,7 @@ interface MockServices {
   llmStreamingReplyServiceReply: jest.Mock;
   llmStreamingReplyServiceShowReasoning: jest.Mock;
   llmStreamingReplyServiceClearState: jest.Mock;
+  replyWithError: jest.Mock;
 }
 
 function buildMockServices(streamsResponse: boolean, contextMessages: LlmMessage[] = [], reasoningViewLines: number = 25): MockServices {
@@ -177,7 +180,8 @@ function buildMockServices(streamsResponse: boolean, contextMessages: LlmMessage
     showReasoning: llmStreamingReplyServiceShowReasoning,
     clearState: llmStreamingReplyServiceClearState,
   };
-  const replyService = { replyWithError: jest.fn() };
+  const replyWithError = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  const replyService = { replyWithError };
 
   const container: IBotServiceContainer = {
     configurationService: config,
@@ -235,6 +239,7 @@ function buildMockServices(streamsResponse: boolean, contextMessages: LlmMessage
     llmStreamingReplyServiceReply,
     llmStreamingReplyServiceShowReasoning,
     llmStreamingReplyServiceClearState,
+    replyWithError,
   };
 }
 
@@ -257,6 +262,41 @@ describe('LlmMessageTask', () => {
 
   afterEach((): void => {
     jest.clearAllMocks();
+  });
+
+  describe('postProcess()', () => {
+    it('clears streaming state without an error reply when the task died of a deleted message', async (): Promise<void> => {
+      const mocks = buildMockServices(false);
+      const task = new LlmMessageTask(mocks.container, mockDiscordMessage);
+      task.taskStatus = TaskStatus.Dead;
+      task.lastError = new TerminalTaskError('The reply message was deleted while responding: msg-1');
+
+      await task.postProcess();
+
+      expect(mocks.replyWithError).not.toHaveBeenCalled();
+      expect(mocks.llmStreamingReplyServiceClearState).toHaveBeenCalledTimes(1);
+    });
+
+    it('replies with an error to the message when the task died of retries', async (): Promise<void> => {
+      const mocks = buildMockServices(false);
+      const task = new LlmMessageTask(mocks.container, mockDiscordMessage);
+      task.taskStatus = TaskStatus.Dead;
+
+      await task.postProcess();
+
+      expect(mocks.replyWithError).toHaveBeenCalledTimes(1);
+      expect(mocks.llmStreamingReplyServiceClearState).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reply with an error when the task is not dead', async (): Promise<void> => {
+      const mocks = buildMockServices(false);
+      const task = new LlmMessageTask(mocks.container, mockDiscordMessage);
+
+      await task.postProcess();
+
+      expect(mocks.replyWithError).not.toHaveBeenCalled();
+      expect(mocks.llmStreamingReplyServiceClearState).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('process() pre-request compression', () => {

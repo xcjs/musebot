@@ -6,6 +6,7 @@ import type { ITaskChannelPostProcessor } from '../parallelization/ITaskChannelP
 import { TaskStatus } from './enums/TaskStatus.js';
 import { BaseTask } from './models/BaseTask.js';
 import { TaskQueue } from './TaskQueue.js';
+import { TerminalTaskError } from './TerminalTaskError.js';
 
 class MockTask extends BaseTask<unknown> {
   readonly #taskChannelName: string;
@@ -141,6 +142,24 @@ describe('TaskQueue', () => {
 
       expect(task.taskStatus).toBe(TaskStatus.Successful);
       expect(queue.hasChannelTasks('testChannel')).toBe(false);
+    });
+  });
+
+  describe('terminal task errors', () => {
+    it('should mark a task dead without retrying when it ends on a terminal error', async function (this: void): Promise<void> {
+      const queue = new TaskQueue(mockGlobalServices);
+      const processMock = jest.fn<() => Promise<void>>().mockRejectedValue(new TerminalTaskError('The reply message was deleted.'));
+      const postProcessMock = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock, postProcessMock);
+
+      queue.add(task);
+      await drainMicrotasks();
+
+      expect(task.taskStatus).toBe(TaskStatus.Dead);
+      expect(task.numAttempts).toBe(0);
+      expect(task.lastError).toBeInstanceOf(TerminalTaskError);
+      expect(processMock).toHaveBeenCalledTimes(1);
+      expect(postProcessMock).toHaveBeenCalledTimes(1);
     });
   });
 

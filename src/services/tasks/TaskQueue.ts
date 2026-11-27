@@ -4,6 +4,7 @@ import { TaskStatus } from './enums/TaskStatus.js';
 import { ITaskQueue } from './ITaskQueue.js';
 import { BaseTask } from './models/BaseTask.js';
 import { TaskChannel } from './models/TaskChannel.js';
+import { TerminalTaskError } from './TerminalTaskError.js';
 
 export class TaskQueue implements ITaskQueue {
   readonly #globalServices: IGlobalServiceContainer;
@@ -89,6 +90,16 @@ export class TaskQueue implements ITaskQueue {
           }
 
           if (promise.status === PromisedSettledResultStatus.Rejected.toString()) {
+            const reason: unknown = (promise as PromiseRejectedResult).reason;
+
+            if (reason instanceof TerminalTaskError) {
+              task.taskStatus = TaskStatus.Dead;
+              task.lastError = reason;
+              this.#globalServices.getLogger('TaskQueue').error(`Task ${task.id} failed terminally; not retrying:`, task, reason);
+
+              return task.postProcess();
+            }
+
             task.taskStatus = TaskStatus.Failed;
             this.#globalServices.getLogger('TaskQueue').error(`Task ${task.id} was rejected ${task.numAttempts} time(s):`, task,
               (promise as PromiseRejectedResult).reason);
