@@ -48,16 +48,18 @@ export class DiscordLlmContextMessageFactory implements IContextMessageFactory<D
 
     return {
       messageId: chatMessage.id,
+      associatedMessageId: null,
+      userId: chatMessage.author.id,
+      associatedUserId: null,
       channelId: chatMessage.channelId,
       serverId: chatMessage.guildId,
-      userId: chatMessage.author.id,
       timestamp: chatMessage.createdAt,
       chatMessage,
       llmMessage: llmMessage,
       isReadOnly: false,
       isPrivate: chatMessage.guildId === null,
       isSummary: false
-    } as ContextMessage<DiscordMessage, LlmMessage>;
+    };
   }
 
   fromChatPrompt(prompt: string,

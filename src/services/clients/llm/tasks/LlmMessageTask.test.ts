@@ -331,6 +331,40 @@ describe('LlmMessageTask', () => {
     });
   });
 
+  describe('process() context association', (): void => {
+    it('associates the assistant response with the prompting user and message (non-streaming)', async (): Promise<void> => {
+      const mocks = buildMockServices(false);
+      const task = new LlmMessageTask(mocks.container, mockDiscordMessage);
+
+      await task.process();
+
+      expect(mocks.fromLlmMessage).toHaveBeenCalledTimes(1);
+      expect(mocks.fromLlmMessage).toHaveBeenCalledWith(
+        { role: LlmRole.Assistant, content: 'response' },
+        'user-1', // associatedUserId: the prompting user's id
+        'server-1', // serverId: the guild id
+        'channel-1',
+        'msg-1' // associatedMessageId: the prompting message's id
+      );
+    });
+
+    it('associates the assistant response with the prompting user and message (streaming)', async (): Promise<void> => {
+      const mocks = buildMockServices(true);
+      const task = new LlmMessageTask(mocks.container, mockDiscordMessage);
+
+      await task.process();
+
+      expect(mocks.fromLlmMessage).toHaveBeenCalledTimes(1);
+      expect(mocks.fromLlmMessage).toHaveBeenCalledWith(
+        { role: LlmRole.Assistant, content: 'response' },
+        'user-1',
+        'server-1',
+        'channel-1',
+        'msg-1'
+      );
+    });
+  });
+
   describe('process() streaming edit pacing', (): void => {
     it('paces streaming edits so a fast token stream cannot flood Discord, without losing content', async (): Promise<void> => {
       jest.useFakeTimers();

@@ -95,7 +95,7 @@ export class LlmMessageTask extends LlmBaseTask<void> {
     this.contextService.addContext([this.contextMessageFactory.fromChatMessage(this.#message)]);
     this.contextService.addContext([
       this.contextMessageFactory.fromLlmMessage(exchange.exchange.response.message,
-        this.#message.id, this.#message.author.id, this.#message.channelId, this.#message.guildId)]);
+        this.#message.author.id, this.#message.guildId, this.#message.channelId, this.#message.id)]);
 
     const response: LlmChatResult = exchange.exchange.response;
     await this.#services.getContextCompressionService().compressIfNeeded(this.#message.channelId, {
@@ -258,7 +258,7 @@ export class LlmMessageTask extends LlmBaseTask<void> {
             this.#message.author.id,
             this.#message.guildId,
             this.#message.channelId,
-            this.#message.guildId
+            this.#message.id
           )]);
 
         await this.#services.getContextCompressionService().compressIfNeeded(this.#message.channelId, {
