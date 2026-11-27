@@ -2,6 +2,12 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **Task queues no longer free model memory while companion channels still hold queued tasks.** A task channel's post-processor freed its clients as soon as the channel's own queue emptied. On the streaming image-attachment flow the parent LLM channel drained right after the final streamed edit, while the child image-prompt generation task had just been queued on the child channel — the drain could unload the LLM model the child was about to run on. Channel post-processors now defer freeing until every companion channel (both parent and child channel variants) is empty, retrying naturally on subsequent queue passes.
+
 ## [10.1.1] — 2026-11-21
 
 ### Fixed
