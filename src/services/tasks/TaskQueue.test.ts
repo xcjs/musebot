@@ -115,6 +115,35 @@ describe('TaskQueue', () => {
     });
   });
 
+  describe('hasChannelTasks()', () => {
+    it('should return false when no channels exist', function (this: void): void {
+      const queue = new TaskQueue(mockGlobalServices);
+      expect(queue.hasChannelTasks('testChannel')).toBe(false);
+    });
+
+    it('should return true when a task is queued', function (this: void): void {
+      const queue = new TaskQueue(mockGlobalServices);
+      const task = new MockTask(mockBotServices, 'testChannel');
+
+      queue.add(task);
+
+      expect(task.taskStatus).toBe(TaskStatus.Busy);
+      expect(queue.hasChannelTasks('testChannel')).toBe(true);
+      expect(queue.hasChannelTasks('otherChannel')).toBe(false);
+    });
+
+    it('should return false after the task completes and is cleaned from the channel', async function (this: void): Promise<void> {
+      const queue = new TaskQueue(mockGlobalServices);
+      const task = new MockTask(mockBotServices, 'testChannel');
+
+      queue.add(task);
+      await drainMicrotasks();
+
+      expect(task.taskStatus).toBe(TaskStatus.Successful);
+      expect(queue.hasChannelTasks('testChannel')).toBe(false);
+    });
+  });
+
   describe('add()', () => {
     it('should add a task to the queue', function (this: void): void {
       const queue = new TaskQueue(mockGlobalServices);
