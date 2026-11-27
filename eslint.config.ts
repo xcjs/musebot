@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-  ignores: ['dist/', 'coverage/', '.gitlab-ci/', 'scripts/']
+  ignores: ['.gitlab-ci/', '.parcel-cache/', 'build/', 'coverage/', 'dist/', 'docs/.vuepress/.cache/', 'docs/.vuepress/.temp/', 'docs/.vuepress/dist/', 'scripts/']
   },
   ...tseslint.configs.recommendedTypeChecked,
   {
