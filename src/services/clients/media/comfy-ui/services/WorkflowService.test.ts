@@ -37,6 +37,8 @@ describe('WorkflowService', () => {
     await writeFile(path.join(musicDir, 'gamma.md'), 'orphan skill with no workflow');
     await writeFile(path.join(musicDir, 'epsilon.json'), '{"note":"epsilon"}');
     await writeFile(path.join(musicDir, 'epsilon.md'), '');
+    await writeFile(path.join(musicDir, 'zeta.json'), '{"note":"zeta"}');
+    await mkdir(path.join(musicDir, 'zeta.md'));
     await writeFile(path.join(imgDir, 'delta.json'), '{"note":"delta"}');
     await writeFile(path.join(imgDir, 'delta.md'), 'Image skill content.');
   });
@@ -70,7 +72,7 @@ describe('WorkflowService', () => {
 
     await service.loadWorkflows();
 
-    expect(service.workflows).toHaveLength(4);
+    expect(service.workflows).toHaveLength(5);
     expect(service.workflows.find(x => x.name.endsWith('gamma.md'))).toBeUndefined();
   });
 
@@ -92,5 +94,16 @@ describe('WorkflowService', () => {
     const epsilon = service.workflows.find(x => x.name.endsWith('txt2music/epsilon.json'));
     expect(epsilon).toBeDefined();
     expect(epsilon?.skillString).toBe('');
+  });
+
+  it('warns when a skill file exists but cannot be read', async (): Promise<void> => {
+    const service = new WorkflowService(mockLogger, 'testbot', path.join(tmpRoot, 'workflows'));
+
+    await service.loadWorkflows();
+
+    const zeta = service.workflows.find(x => x.name.endsWith('txt2music/zeta.json'));
+    expect(zeta).toBeDefined();
+    expect(zeta?.skillString).toBeUndefined();
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('zeta.md'), expect.anything());
   });
 });

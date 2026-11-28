@@ -73,8 +73,16 @@ export class WorkflowService implements IWorkflowService {
             let skillString: string | undefined;
             try {
               skillString = await fs.readFile(skillPath, BufferEncoding.UTF8);
-            } catch {
-              skillString = undefined;
+            } catch (error) {
+              // A missing sibling is the normal case - workflows are not
+              // required to have skill files. Any other read failure should
+              // be visible so operators can diagnose it.
+              if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+                skillString = undefined;
+              } else {
+                this.#logger.warn(`Could not read the workflow skill file ${skillPath}.`, error);
+                skillString = undefined;
+              }
             }
 
             this.#workflows.push({
