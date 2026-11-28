@@ -1,0 +1,216 @@
+{
+  "$musebotDefaults": {
+    "prompt": "",
+    "prompt2": "",
+    "promptNegative": "",
+    "workflow": "",
+    "seed": -1,
+    "sampler": "dpm_2",
+    "scheduler": "sgm_uniform",
+    "cfgScale": 1.0,
+    "steps": 32,
+    "num": 1,
+    "duration": null,
+    "durationMin": 120,
+    "durationMax": 360,
+    "bpm": -1,
+    "keyScale": "",
+    "timeSignature": ""
+  },
+  "1": {
+    "inputs": {
+      "ckpt_name": "YuE2/yue2_3b_int8_convrot.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "YuE2 3B"
+    }
+  },
+  "2": {
+    "inputs": {
+      "clip": ["1", 1],
+      "style": "{{{ prompt }}}",
+      "lyrics": "{{{ prompt2 }}}",
+      "seed": "{{{ seed }}}",
+      "mode": "full",
+      "max_abc_tokens": 8192,
+      "temperature": 0.7,
+      "top_p": 0.9,
+      "top_k": 30,
+      "repetition_penalty": 1.005,
+      "penalty_window": 100
+    },
+    "class_type": "YuE2GenerateABC",
+    "_meta": {
+      "title": "ABC Planner"
+    }
+  },
+  "3": {
+    "inputs": {
+      "clip": ["1", 1],
+      "style": "{{{ prompt }}}",
+      "lyrics": "{{{ prompt2 }}}",
+      "abc": ["2", 0],
+      "seed": "{{{ seed }}}",
+      "mode": "full",
+      "max_duration": "{{{ duration }}}",
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 100,
+      "repetition_penalty": 1.2,
+      "cfg_scale": 1.0
+    },
+    "class_type": "YuE2GenerateMusic",
+    "_meta": {
+      "title": "Music Generator"
+    }
+  },
+  "4": {
+    "inputs": {
+      "seconds": ["3", 1],
+      "batch_size": 1
+    },
+    "class_type": "EmptyYuE2LatentAudio",
+    "_meta": {
+      "title": "Empty Latent Audio"
+    }
+  },
+  "5": {
+    "inputs": {
+      "seed": "{{{ seed }}}",
+      "steps": "32",
+      "cfg": 1.0,
+      "sampler_name": "dpm_2",
+      "scheduler": "sgm_uniform",
+      "denoise": 1.0,
+      "model": ["1", 0],
+      "positive": ["3", 0],
+      "negative": ["6", 0],
+      "latent_image": ["4", 0]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "6": {
+    "inputs": {
+      "conditioning": ["3", 0]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Negative (zeroed)"
+    }
+  },
+  "7": {
+    "inputs": {
+      "samples": ["5", 0],
+      "vae": ["1", 2]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE Decode Audio"
+    }
+  },
+  "107": {
+    "inputs": {
+      "filename_prefix": "audio/Musebot_YuE2_",
+      "quality": "320k",
+      "audioUI": "",
+      "audio": ["206", 0]
+    },
+    "class_type": "SaveAudioMP3",
+    "_meta": {
+      "title": "Save Audio (MP3)"
+    }
+  },
+  "201": {
+    "inputs": {
+      "audio": ["7", 0]
+    },
+    "class_type": "SplitAudioChannels",
+    "_meta": {
+      "title": "Split Channels (L/R)"
+    }
+  },
+  "202": {
+    "inputs": {
+      "audio": ["201", 0],
+      "ddim_steps": 50,
+      "guidance_scale": 3.5,
+      "seed": "{{{ seed }}}",
+      "model": "audiosr_basic_fp32.safetensors",
+      "chunk_size": 15.0,
+      "overlap": 2.0,
+      "unload_model": false,
+      "show_spectrogram": false,
+      "attention_backend": "sdpa",
+      "dtype": "fp32",
+      "use_torch_compile": false
+    },
+    "class_type": "AudioSR",
+    "_meta": {
+      "title": "AudioSR Neural Pass (Left)"
+    }
+  },
+  "203": {
+    "inputs": {
+      "audio": ["201", 1],
+      "ddim_steps": 50,
+      "guidance_scale": 3.5,
+      "seed": "{{{ seed }}}",
+      "model": "audiosr_basic_fp32.safetensors",
+      "chunk_size": 15.0,
+      "overlap": 2.0,
+      "unload_model": true,
+      "show_spectrogram": false,
+      "attention_backend": "sdpa",
+      "dtype": "fp32",
+      "use_torch_compile": false
+    },
+    "class_type": "AudioSR",
+    "_meta": {
+      "title": "AudioSR Neural Pass (Right)"
+    }
+  },
+  "204": {
+    "inputs": {
+      "audio_left": ["202", 0],
+      "audio_right": ["203", 0]
+    },
+    "class_type": "JoinAudioChannels",
+    "_meta": {
+      "title": "Remux to Stereo"
+    }
+  },
+  "205": {
+    "inputs": {
+      "audio": ["204", 0],
+      "crossover_hz": 16000.0,
+      "blend_db": 0.0,
+      "blend_octaves": 0.18,
+      "plateau_drop_db": 2.0,
+      "plateau_end_hz": 16700.0,
+      "knee_hz": 19900.0,
+      "knee_extra_db": 3.0,
+      "knee_end_hz": 20700.0,
+      "knee_db_per_khz": 4.0,
+      "max_drop_db": 24.0
+    },
+    "class_type": "EveryVoiceBandTiltEQ",
+    "_meta": {
+      "title": "Restored-Frequency Taper (16k+)"
+    }
+  },
+  "206": {
+    "inputs": {
+      "audio": ["205", 0],
+      "target_rms_db": -16.8,
+      "peak_ceiling": 0.95
+    },
+    "class_type": "EveryVoiceLoudnessMatch",
+    "_meta": {
+      "title": "Level Match (level honesty)"
+    }
+  }
+}
