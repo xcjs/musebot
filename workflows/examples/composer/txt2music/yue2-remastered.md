@@ -7,9 +7,10 @@ fields.
 
 ## Style field
 
-- Write the style as comma-separated descriptive phrases in this order:
-  language first, then genre, then vocal character, then tempo, then
-  instruments, then musical characteristics.
+- Write the style as comma-separated descriptive phrases. Put the language
+  first, then add genre, vocal character, instruments, musical
+  characteristics, and the tempo phrase in any natural order; the official
+  example places the tempo phrase last.
 - Declare the language only here, as the leading phrase. Do not annotate the
   lyrics with language.
 - Include an explicit tempo phrase such as 88 BPM. Tempo conditions the
@@ -32,3 +33,17 @@ bass and light drums, lyrical memorable melody, unhurried phrasing, 88 BPM
   its own line and sections separated by blank lines.
 - Do not include musical directives, tempo markers, or instrument notes in
   the lyrics; the style field carries those.
+
+## Musical metadata
+
+- Provide bpm, keyScale, and timeSignature through their dedicated fields,
+  kept consistent with the style text; timeSignature accepts only 4, 3, or
+  6, so a 6/8 request becomes 6. YuE 2 reads tempo and key from the style
+  phrase, so the style text is what the model actually follows.
+
+## Instrumentals
+
+- YuE 2 accepts empty lyrics for instrumental music. When an instrumental is
+  requested, return the lyrics field empty instead of writing an
+  [Instrumental] section, and describe the lead instruments in the style
+  field.

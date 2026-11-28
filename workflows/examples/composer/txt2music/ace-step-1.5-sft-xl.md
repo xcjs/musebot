@@ -18,8 +18,8 @@ when filling the song style tags, lyrics, and musical metadata fields.
 - Keep every tag lowercase and short. Specific beats vague: a sad piano ballad
   with breathy female vocal describes more precisely than a sad song.
 - Combine several dimensions in one prompt instead of relying on a single one.
-- Do not place tempo, BPM, key, scale, or time signature in the tags. The song
-  prompt carries those as dedicated fields; use them instead.
+- Do not place tempo, BPM, key, scale, or time signature in the tags. Use the
+  dedicated bpm, keyScale, and timeSignature fields instead.
 - Resolve conflicting genres by either reinforcing the wanted element through
   repetition, or evolving the style over time, for example starting with soft
   strings, becoming noisy metal rock in the middle, and ending as hip-hop.
@@ -82,5 +82,7 @@ when filling the song style tags, lyrics, and musical metadata fields.
 ## Musical metadata
 
 - Provide bpm between 30 and 300 (60 to 180 is most stable), keyScale, and
-  timeSignature through their dedicated fields only. Treat them as anchors the
-  model hovers near, not absolute commands.
+  timeSignature through their dedicated fields only. timeSignature accepts
+  only 4, 3, or 6: 4 is most reliable, 3 is a waltz, and a 6/8 request
+  becomes 6. Treat them as anchors the model hovers near, not absolute
+  commands.

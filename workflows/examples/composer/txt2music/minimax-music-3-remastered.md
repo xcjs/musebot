@@ -15,6 +15,11 @@ when filling the song style tags, lyrics, and musical metadata fields.
   and bullets do not survive.
 - Target roughly 250 to 450 words for the whole caption.
 - Never include lyric text in the caption.
+- Return the entire caption as a single entry of the tags array: one string
+  holding all three paragraphs, separated by blank lines. The bot joins every
+  tags entry with a comma-space into one prompt, so splitting the caption
+  across multiple entries would collapse it into a single comma-separated
+  line and destroy the paragraph structure.
 
 ```text
 Global Metadata: dreamy synth-pop, 100 BPM, A minor, builds from wistful to
@@ -32,10 +37,13 @@ piano and voice, the final chorus peaks then rings out
 
 - Cover genre and subgenres, tempo and key, emotional progression, listening
   scenario, and production profile.
-- Write tempo and key inside this paragraph, for example 78 BPM in D flat
-  major. Give an exact BPM only when the prompt states or clearly implies it;
+- Write tempo inside this paragraph, for example 78 BPM in D flat major.
+  Give an exact BPM only when the prompt states or clearly implies it;
   otherwise use a range. Never fabricate precision the prompt does not
-  support.
+  support. Name the key only when it is stated or musically useful. If the
+  prompt implies a meter such as waltz or a 6/8 feel, describe it here; the
+  dedicated timeSignature field only accepts 4, 3, or 6 and this model
+  receives only the caption and lyrics.
 - Also provide BPM, key scale, and time signature through their dedicated
   fields so they stay consistent with the caption.
 
