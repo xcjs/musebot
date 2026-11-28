@@ -1,0 +1,126 @@
+{
+  "$musebotDefaults": {
+    "prompt": "",
+    "prompt2": "",
+    "promptNegative": "",
+    "workflow": "",
+    "seed": -1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "cfgScale": 1.7,
+    "steps": 30,
+    "num": 1,
+    "duration": null,
+    "durationMin": 120,
+    "durationMax": 300,
+    "bpm": -1,
+    "keyScale": "",
+    "timeSignature": ""
+  },
+  "1": {
+    "inputs": {
+      "clip_name": "minimax_music3_text_encoder_pruned_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "MiniMax Music 3 Text Encoder"
+    }
+  },
+  "2": {
+    "inputs": {
+      "unet_name": "MiniMaxMusic3/minimax_music3_dit_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "MiniMax Music 3 DiT"
+    }
+  },
+  "3": {
+    "inputs": {
+      "vae_name": "MiniMaxMusic3/minimax_music3_dav.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "MiniMax Music 3 VAE"
+    }
+  },
+  "4": {
+    "inputs": {
+      "clip": ["1", 0],
+      "caption": "{{{ prompt }}}",
+      "lyrics": "{{{ prompt2 }}}",
+      "seed": "{{{ seed }}}",
+      "max_duration": 360.0,
+      "cfg_scale": 1.7,
+      "top_k": 50
+    },
+    "class_type": "MiniMaxMusic3TextEncode",
+    "_meta": {
+      "title": "Text Encode (caption + lyrics)"
+    }
+  },
+  "5": {
+    "inputs": {
+      "seconds": "{{{ duration }}}",
+      "batch_size": 1
+    },
+    "class_type": "EmptyMiniMaxMusic3LatentAudio",
+    "_meta": {
+      "title": "Empty Latent Audio"
+    }
+  },
+  "6": {
+    "inputs": {
+      "seed": "{{{ seed }}}",
+      "steps": "30",
+      "cfg": 1.7,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "model": ["2", 0],
+      "positive": ["4", 0],
+      "negative": ["7", 0],
+      "latent_image": ["5", 0]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "7": {
+    "inputs": {
+      "conditioning": ["4", 0]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Negative (zeroed)"
+    }
+  },
+  "8": {
+    "inputs": {
+      "samples": ["6", 0],
+      "vae": ["3", 0],
+      "tile_size": 1536,
+      "overlap": 64
+    },
+    "class_type": "VAEDecodeAudioTiled",
+    "_meta": {
+      "title": "VAE Decode Audio (tiled)"
+    }
+  },
+  "107": {
+    "inputs": {
+      "filename_prefix": "audio/Musebot_MiniMax3_",
+      "quality": "320k",
+      "audioUI": "",
+      "audio": ["8", 0]
+    },
+    "class_type": "SaveAudioMP3",
+    "_meta": {
+      "title": "Save Audio (MP3)"
+    }
+  }
+}
