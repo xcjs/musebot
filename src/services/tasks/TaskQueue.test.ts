@@ -3,6 +3,7 @@
 import { createMockGlobalContainer, createMockLogger, createMockPostProcessor, createMockServiceContainer, MockContainer, MockGlobalContainer } from '../../test-utils/mockBotServiceContainer.js';
 import type { ILogger } from '../ILogger.js';
 import type { ITaskChannelPostProcessor } from '../parallelization/ITaskChannelPostProcessor.js';
+import { ResourceType } from '../parallelization/ResourceType.js';
 import { TaskStatus } from './enums/TaskStatus.js';
 import { BaseTask } from './models/BaseTask.js';
 import { TaskQueue } from './TaskQueue.js';
@@ -10,6 +11,7 @@ import { TerminalTaskError } from './TerminalTaskError.js';
 
 class MockTask extends BaseTask<unknown> {
   readonly #taskChannelName: string;
+  readonly #resourceType: ResourceType;
   readonly #preProcessMock: () => Promise<void>;
   readonly #processMock: () => Promise<void>;
   readonly #postProcessMock: () => Promise<void>;
@@ -19,10 +21,12 @@ class MockTask extends BaseTask<unknown> {
     taskChannelName: string,
     preProcessMock?: () => Promise<void>,
     processMock?: () => Promise<void>,
-    postProcessMock?: () => Promise<void>
+    postProcessMock?: () => Promise<void>,
+    resourceType?: ResourceType
   ) {
     super(services);
     this.#taskChannelName = taskChannelName;
+    this.#resourceType = resourceType ?? ResourceType.None;
     this.#preProcessMock = preProcessMock ?? ((): Promise<void> => Promise.resolve());
     this.#processMock = processMock ?? ((): Promise<void> => Promise.resolve());
     this.#postProcessMock = postProcessMock ?? ((): Promise<void> => Promise.resolve());
@@ -30,6 +34,10 @@ class MockTask extends BaseTask<unknown> {
 
   get taskChannel(): string {
     return this.#taskChannelName;
+  }
+
+  override get resourceType(): ResourceType {
+    return this.#resourceType;
   }
 
   override preProcess(): Promise<void> {
@@ -142,6 +150,37 @@ describe('TaskQueue', () => {
 
       expect(task.taskStatus).toBe(TaskStatus.Successful);
       expect(queue.hasChannelTasks('testChannel')).toBe(false);
+    });
+  });
+
+  describe('hasChannelTaskMatching()', () => {
+    it('should return false when no channels exist', function (this: void): void {
+      const queue = new TaskQueue(mockGlobalServices);
+
+      expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.None)).toBe(false);
+    });
+
+    it('should return true only for queued tasks whose resource type satisfies the predicate', function (this: void): void {
+      const queue = new TaskQueue(mockGlobalServices);
+      const task = new MockTask(mockBotServices, 'testChannel', undefined, undefined, undefined, ResourceType.Media);
+
+      queue.add(task);
+
+      expect(task.taskStatus).toBe(TaskStatus.Busy);
+      expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.Media)).toBe(true);
+      expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.LargeLanguageModel)).toBe(false);
+      expect(queue.hasChannelTaskMatching('otherChannel', (queuedTask) => queuedTask.resourceType === ResourceType.Media)).toBe(false);
+    });
+
+    it('should return false after the task completes and is cleaned from the channel', async function (this: void): Promise<void> {
+      const queue = new TaskQueue(mockGlobalServices);
+      const task = new MockTask(mockBotServices, 'testChannel', undefined, undefined, undefined, ResourceType.Media);
+
+      queue.add(task);
+      await drainMicrotasks();
+
+      expect(task.taskStatus).toBe(TaskStatus.Successful);
+      expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.Media)).toBe(false);
     });
   });
 

@@ -4,6 +4,7 @@ import { BaseGuildTextChannel, ButtonInteraction, DMChannel, Message } from 'dis
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ILogger } from '../../../../ILogger.js';
 import { ITaskQueue } from '../../../../tasks/ITaskQueue.js';
+import type { BaseTask } from '../../../../tasks/models/BaseTask.js';
 import { ITypingService } from '../../ITypingService.js';
 import { DiscordTypingService } from './DiscordTypingService.js';
 
@@ -56,6 +57,7 @@ describe('TypingService', () => {
       isActive: false,
       isChannelActive: jest.fn<(_channelName: string) => boolean>().mockReturnValue(false),
       hasChannelTasks: jest.fn<(_channelName: string) => boolean>().mockReturnValue(false),
+      hasChannelTaskMatching: jest.fn<(_channelName: string, _predicate: (task: BaseTask<unknown>) => boolean) => boolean>().mockReturnValue(false),
       add: jest.fn()
     };
 

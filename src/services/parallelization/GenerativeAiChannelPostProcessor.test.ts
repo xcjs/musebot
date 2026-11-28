@@ -8,8 +8,10 @@ import type { IFeatureService } from '../features/IFeatureService.js';
 import type { IBotServiceContainer } from '../IBotServiceContainer.js';
 import type { ILogger } from '../ILogger.js';
 import type { ITaskQueue } from '../tasks/ITaskQueue.js';
+import type { BaseTask } from '../tasks/models/BaseTask.js';
 import { GenerativeAiChannelPostProcessor } from './GenerativeAiChannelPostProcessor.js';
 import type { ITaskChannelPostProcessor } from './ITaskChannelPostProcessor.js';
+import { ResourceType } from './ResourceType.js';
 import { SerialStrategy } from './SerialStrategy.js';
 
 function createMockLogger(): jest.Mocked<ILogger> {
@@ -46,9 +48,19 @@ function createMockComfyUiClient(freeResult: boolean, hostUrl: string = 'http://
   } as unknown as jest.Mocked<ComfyUiClient>;
 }
 
-function createMockTaskQueue(hasTasks: (channelName: string) => boolean = (): boolean => false): jest.Mocked<ITaskQueue> {
+interface MockQueuedTask {
+  readonly channelName: string;
+  readonly resourceType: ResourceType;
+}
+
+function createMockTaskQueue(queuedTasks: MockQueuedTask[] = []): jest.Mocked<ITaskQueue> {
   return {
-    hasChannelTasks: jest.fn(hasTasks),
+    hasChannelTasks: jest.fn((channelName: string): boolean =>
+      queuedTasks.some(task => task.channelName === channelName)),
+    hasChannelTaskMatching: jest.fn((channelName: string,
+      predicate: (task: BaseTask<unknown>) => boolean): boolean =>
+      queuedTasks.some(task => task.channelName === channelName
+        && predicate({ resourceType: task.resourceType } as unknown as BaseTask<unknown>))),
   } as unknown as jest.Mocked<ITaskQueue>;
 }
 
@@ -195,22 +207,25 @@ describe('GenerativeAiChannelPostProcessor', () => {
 
   describe('postProcess() with queued companion tasks', () => {
     it('should skip LLM free() when an LLM task is still queued on the child channel', async (): Promise<void> => {
-      const busyTaskQueue = createMockTaskQueue(
-        (channelName: string) => channelName === 'GenerativeAI_Child_127.0.0.1');
+      const busyTaskQueue = createMockTaskQueue([
+        { channelName: 'GenerativeAI_Child_127.0.0.1', resourceType: ResourceType.LargeLanguageModel },
+      ]);
       processor = new GenerativeAiChannelPostProcessor(createMockServices(
         mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
       ));
 
       await processor.postProcess();
 
-      expect(busyTaskQueue.hasChannelTasks).toHaveBeenCalledWith('GenerativeAI_Child_127.0.0.1');
+      expect(busyTaskQueue.hasChannelTaskMatching).toHaveBeenCalledWith('GenerativeAI_Child_127.0.0.1',
+        expect.any(Function));
       expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
     });
 
     it('should skip LLM free() when an LLM task is still queued on the parent channel', async (): Promise<void> => {
-      const busyTaskQueue = createMockTaskQueue(
-        (channelName: string) => channelName === 'GenerativeAI_127.0.0.1');
+      const busyTaskQueue = createMockTaskQueue([
+        { channelName: 'GenerativeAI_127.0.0.1', resourceType: ResourceType.LargeLanguageModel },
+      ]);
       processor = new GenerativeAiChannelPostProcessor(createMockServices(
         mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
       ));
@@ -222,8 +237,9 @@ describe('GenerativeAiChannelPostProcessor', () => {
     });
 
     it('should skip ComfyUI free() when a media task is still queued on the parent channel', async (): Promise<void> => {
-      const busyTaskQueue = createMockTaskQueue(
-        (channelName: string) => channelName === 'GenerativeAI_gpu.internal');
+      const busyTaskQueue = createMockTaskQueue([
+        { channelName: 'GenerativeAI_gpu.internal', resourceType: ResourceType.Media },
+      ]);
       processor = new GenerativeAiChannelPostProcessor(createMockServices(
         mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
       ));
@@ -235,8 +251,9 @@ describe('GenerativeAiChannelPostProcessor', () => {
     });
 
     it('should skip ComfyUI free() when a media task is still queued on the child channel', async (): Promise<void> => {
-      const busyTaskQueue = createMockTaskQueue(
-        (channelName: string) => channelName === 'GenerativeAI_Child_gpu.internal');
+      const busyTaskQueue = createMockTaskQueue([
+        { channelName: 'GenerativeAI_Child_gpu.internal', resourceType: ResourceType.Media },
+      ]);
       processor = new GenerativeAiChannelPostProcessor(createMockServices(
         mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
       ));
@@ -248,8 +265,9 @@ describe('GenerativeAiChannelPostProcessor', () => {
     });
 
     it('should skip the LLM free() of a hostname-scoped channel when an LLM task is queued', async (): Promise<void> => {
-      const busyTaskQueue = createMockTaskQueue(
-        (channelName: string) => channelName === 'GenerativeAI_Child_127.0.0.1');
+      const busyTaskQueue = createMockTaskQueue([
+        { channelName: 'GenerativeAI_Child_127.0.0.1', resourceType: ResourceType.LargeLanguageModel },
+      ]);
       processor = new GenerativeAiChannelPostProcessor(createMockServices(
         mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
       ), '127.0.0.1');
@@ -263,12 +281,49 @@ describe('GenerativeAiChannelPostProcessor', () => {
     it('should free both when no companion channel has tasks', async (): Promise<void> => {
       await processor.postProcess();
 
-      expect(mockTaskQueue.hasChannelTasks).toHaveBeenCalledWith('GenerativeAI_127.0.0.1');
-      expect(mockTaskQueue.hasChannelTasks).toHaveBeenCalledWith('GenerativeAI_Child_127.0.0.1');
-      expect(mockTaskQueue.hasChannelTasks).toHaveBeenCalledWith('GenerativeAI_gpu.internal');
-      expect(mockTaskQueue.hasChannelTasks).toHaveBeenCalledWith('GenerativeAI_Child_gpu.internal');
+      expect(mockTaskQueue.hasChannelTaskMatching.mock.calls.map((call) => call[0]))
+        .toEqual(expect.arrayContaining([
+          'GenerativeAI_127.0.0.1',
+          'GenerativeAI_Child_127.0.0.1',
+          'GenerativeAI_gpu.internal',
+          'GenerativeAI_Child_gpu.internal',
+        ]));
       expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
       expect(mockLlmClient.free).toHaveBeenCalledTimes(1);
+    });
+
+    describe('cross-resource queued tasks on a shared host', () => {
+      it('should not let a queued media task defer the LLM free() on a shared host', async (): Promise<void> => {
+        const sharedLlmClient = createMockLlmClient(true, 'http://gpu.internal:11434');
+        const sharedComfyUiClient = createMockComfyUiClient(true, 'http://gpu.internal:7860');
+        const sharedTaskQueue = createMockTaskQueue([
+          { channelName: 'GenerativeAI_Child_gpu.internal', resourceType: ResourceType.Media },
+        ]);
+        processor = new GenerativeAiChannelPostProcessor(createMockServices(
+          mockLogger, mockFeatureService, sharedLlmClient, sharedComfyUiClient, sharedTaskQueue
+        ));
+
+        await processor.postProcess();
+
+        expect(sharedLlmClient.free).toHaveBeenCalledTimes(1);
+        expect(sharedComfyUiClient.free).not.toHaveBeenCalled();
+      });
+
+      it('should not let a queued LLM task defer the ComfyUI free() on a shared host', async (): Promise<void> => {
+        const sharedLlmClient = createMockLlmClient(true, 'http://gpu.internal:11434');
+        const sharedComfyUiClient = createMockComfyUiClient(true, 'http://gpu.internal:7860');
+        const sharedTaskQueue = createMockTaskQueue([
+          { channelName: 'GenerativeAI_gpu.internal', resourceType: ResourceType.LargeLanguageModel },
+        ]);
+        processor = new GenerativeAiChannelPostProcessor(createMockServices(
+          mockLogger, mockFeatureService, sharedLlmClient, sharedComfyUiClient, sharedTaskQueue
+        ));
+
+        await processor.postProcess();
+
+        expect(sharedComfyUiClient.free).toHaveBeenCalledTimes(1);
+        expect(sharedLlmClient.free).not.toHaveBeenCalled();
+      });
     });
   });
 });

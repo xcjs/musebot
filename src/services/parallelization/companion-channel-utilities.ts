@@ -17,12 +17,16 @@ export function getCompanionChannelNames(parallelizationStrategy: IParallelizati
 
 /**
  * Determines whether any channel that could hold tasks for the given resource
- * type and URL currently has tasks — idle, busy, or scheduled.
+ * type and URL currently has tasks for that same resource — idle, busy, or
+ * scheduled. Tasks without a recorded resource type are conservatively
+ * treated as matching.
  */
 export function hasCompanionChannelTasks(taskQueue: ITaskQueue,
   parallelizationStrategy: IParallelizationStrategy,
   resourceType: ResourceType,
   resourceUrl: URL): boolean {
   return getCompanionChannelNames(parallelizationStrategy, resourceType, resourceUrl)
-    .some(channelName => taskQueue.hasChannelTasks(channelName));
+    .some(channelName => taskQueue.hasChannelTaskMatching(channelName,
+      task => task.resourceType === ResourceType.None
+        || task.resourceType === resourceType));
 }

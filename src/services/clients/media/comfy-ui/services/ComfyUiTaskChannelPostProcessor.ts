@@ -1,6 +1,6 @@
 ﻿import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ILogger } from '../../../../ILogger.js';
-import { getCompanionChannelNames } from '../../../../parallelization/companion-channel-utilities.js';
+import { hasCompanionChannelTasks } from '../../../../parallelization/companion-channel-utilities.js';
 import { IParallelizationStrategy } from '../../../../parallelization/IParallelizationStrategy.js';
 import { ITaskChannelPostProcessor } from '../../../../parallelization/ITaskChannelPostProcessor.js';
 import { ResourceType } from '../../../../parallelization/ResourceType.js';
@@ -23,13 +23,9 @@ export class ComfyUiTaskChannelPostProcessor implements ITaskChannelPostProcesso
   }
 
   async postProcess(): Promise<void> {
-    const companionChannels = getCompanionChannelNames(
-      this.#parallelizationStrategy,
-      ResourceType.Media,
-      this.#comfyUiClient.host);
-
-    if (companionChannels.some(channelName => this.#taskQueue.hasChannelTasks(channelName))) {
-      this.#logger.info(`Skipping ComfyUI free(): a media task is still queued on ${companionChannels.join(', ')}.`);
+    if (hasCompanionChannelTasks(this.#taskQueue, this.#parallelizationStrategy,
+      ResourceType.Media, this.#comfyUiClient.host)) {
+      this.#logger.info(`Skipping ComfyUI free(): a media task is still queued for ${this.#comfyUiClient.host.hostname}.`);
 
       return;
     }
