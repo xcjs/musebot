@@ -30,6 +30,10 @@ export class TaskChannel {
     return this.#queue.length > 0;
   }
 
+  hasMatchingTask(predicate: (task: BaseTask<unknown>) => boolean): boolean {
+    return this.#queue.some(predicate);
+  }
+
   constructor(services: IBotServiceContainer, name: string) {
     this.#services = services;
 

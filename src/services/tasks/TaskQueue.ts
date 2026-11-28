@@ -52,6 +52,12 @@ export class TaskQueue implements ITaskQueue {
     return this.#channels.some(channel => channel.name === channelName && channel.hasTasks);
   }
 
+  hasChannelTaskMatching(channelName: string,
+    predicate: (task: BaseTask<unknown>) => boolean): boolean {
+    return this.#channels.some(channel => channel.name === channelName
+      && channel.hasMatchingTask(predicate));
+  }
+
   async #processQueue(): Promise<void> {
     let tasks = this.#getNextTasks();
 

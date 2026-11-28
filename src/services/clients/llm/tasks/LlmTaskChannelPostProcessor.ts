@@ -1,6 +1,6 @@
 ﻿import { IBotServiceContainer } from '../../../IBotServiceContainer.js';
 import { ILogger } from '../../../ILogger.js';
-import { getCompanionChannelNames } from '../../../parallelization/companion-channel-utilities.js';
+import { hasCompanionChannelTasks } from '../../../parallelization/companion-channel-utilities.js';
 import { IParallelizationStrategy } from '../../../parallelization/IParallelizationStrategy.js';
 import { ITaskChannelPostProcessor } from '../../../parallelization/ITaskChannelPostProcessor.js';
 import { ResourceType } from '../../../parallelization/ResourceType.js';
@@ -23,13 +23,9 @@ export class LlmTaskChannelPostProcessor implements ITaskChannelPostProcessor {
   }
 
   async postProcess(): Promise<void> {
-    const companionChannels = getCompanionChannelNames(
-      this.#parallelizationStrategy,
-      ResourceType.LargeLanguageModel,
-      this.#llmClient.host);
-
-    if (companionChannels.some(channelName => this.#taskQueue.hasChannelTasks(channelName))) {
-      this.#logger.info(`Skipping LLM free(): an LLM task is still queued on ${companionChannels.join(', ')}.`);
+    if (hasCompanionChannelTasks(this.#taskQueue, this.#parallelizationStrategy,
+      ResourceType.LargeLanguageModel, this.#llmClient.host)) {
+      this.#logger.info(`Skipping LLM free(): an LLM task is still queued for ${this.#llmClient.host.hostname}.`);
 
       return;
     }

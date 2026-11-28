@@ -73,6 +73,7 @@ function createMockServices(
     comfyUiClient,
     taskQueue: {
       hasChannelTasks: jest.fn().mockReturnValue(false),
+      hasChannelTaskMatching: jest.fn<() => boolean>().mockReturnValue(false),
     },
     parallelizationStrategy: new SerialStrategy(true),
   } as unknown as IBotServiceContainer;

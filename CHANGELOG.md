@@ -2,6 +2,12 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **Queued tasks only defer model frees when they target the same resource.** The drain-time companion check treated every queued task on a channel family as blocking, regardless of which resource it would use — so on a shared-host setup, where both LLM and ComfyUI tasks share the same `GenerativeAI` channel names, a queued render kept the LLM model parked in VRAM for the entire render. Companion checks now look at each queued task's resource type and only defer a free when the queued task actually targets that resource (or has no recorded resource type, which is treated conservatively); `TaskQueue.hasChannelTaskMatching()` exposes the type-aware check.
+
 ## [10.1.2] — 2026-11-27
 
 ### Fixed
