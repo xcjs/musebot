@@ -2,7 +2,7 @@
 
 All notable changes to Musebot are documented in this file.
 
-## [Unreleased]
+## [10.1.2] — 2026-11-27
 
 ### Fixed
 
