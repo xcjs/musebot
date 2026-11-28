@@ -1,0 +1,174 @@
+{
+  "$musebotDefaults": {
+    "prompt": "",
+    "promptNegative": "",
+    "model": "",
+    "seed": -1,
+    "width": 1344,
+    "height": 768,
+    "sampler": "res_multistep",
+    "scheduler": "simple",
+    "cfgScale": 1,
+    "steps": 20,
+    "num": 1,
+    "duration": 124
+  },
+  "1": {
+    "inputs": {
+      "unet_name": "MiniMaxH3/minimax_h3_fl2va_pruned_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "MiniMax H3 FL2VA DiT (bf16)"
+    }
+  },
+  "2": {
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "MiniMax H3 Text Encoder (Qwen3-VL 32B int8)"
+    }
+  },
+  "3": {
+    "inputs": {
+      "vae_name": "MiniMaxH3/minimax_h3_video_vae_fp16.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "MiniMax H3 Video VAE"
+    }
+  },
+  "4": {
+    "inputs": {
+      "vae_name": "MiniMaxH3/minimax_h3_audio_vae_fp32.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "MiniMax H3 Audio VAE"
+    }
+  },
+  "5": {
+    "inputs": {
+      "value": "{{{ duration }}}"
+    },
+    "class_type": "INTConstant",
+    "_meta": {
+      "title": "Frame Count (24 fps, 17k+5 grid: 124 ~ 5s, 243 ~ 10s, 362 ~ 15s)"
+    }
+  },
+  "6": {
+    "inputs": {
+      "clip": ["2", 0],
+      "vae": ["3", 0],
+      "prompt": "{{{ prompt }}}",
+      "width": "{{{ width }}}",
+      "height": "{{{ height }}}",
+      "length": ["5", 0]
+    },
+    "class_type": "MiniMaxH3ImageToVideo",
+    "_meta": {
+      "title": "MiniMax H3 Text-to-Video+Audio"
+    }
+  },
+  "7": {
+    "inputs": {
+      "noise_seed": "{{{ seed }}}"
+    },
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "Noise Seed"
+    }
+  },
+  "8": {
+    "inputs": {
+      "model": ["1", 0],
+      "conditioning": ["6", 0]
+    },
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Guide (CFG 1 — no negative branch in H3)"
+    }
+  },
+  "9": {
+    "inputs": {
+      "model": ["1", 0],
+      "scheduler": "{{{ scheduler }}}",
+      "steps": "{{{ steps }}}",
+      "denoise": 1
+    },
+    "class_type": "BasicScheduler",
+    "_meta": {
+      "title": "Sigmas"
+    }
+  },
+  "10": {
+    "inputs": {
+      "sampler_name": "{{{ sampler }}}"
+    },
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "Sampler"
+    }
+  },
+  "11": {
+    "inputs": {
+      "noise": ["7", 0],
+      "guider": ["8", 0],
+      "sampler": ["10", 0],
+      "sigmas": ["9", 0],
+      "latent_image": ["6", 1]
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "Sample"
+    }
+  },
+  "12": {
+    "inputs": {
+      "samples": ["11", 0],
+      "vae": ["3", 0]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "Decode Video Frames"
+    }
+  },
+  "13": {
+    "inputs": {
+      "samples": ["11", 0],
+      "vae": ["4", 0]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "Decode Audio"
+    }
+  },
+  "14": {
+    "inputs": {
+      "images": ["12", 0],
+      "fps": 24,
+      "audio": ["13", 0]
+    },
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "Mux Video + Audio @ 24 fps"
+    }
+  },
+  "15": {
+    "inputs": {
+      "video": ["14", 0],
+      "filename_prefix": "MiniMax-H3",
+      "format": "auto",
+      "codec": "auto"
+    },
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "Save MP4"
+    }
+  }
+}

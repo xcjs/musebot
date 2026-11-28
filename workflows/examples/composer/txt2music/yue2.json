@@ -1,0 +1,127 @@
+{
+  "$musebotDefaults": {
+    "prompt": "",
+    "prompt2": "",
+    "promptNegative": "",
+    "workflow": "",
+    "seed": -1,
+    "sampler": "dpm_2",
+    "scheduler": "sgm_uniform",
+    "cfgScale": 1.0,
+    "steps": 32,
+    "num": 1,
+    "duration": null,
+    "durationMin": 120,
+    "durationMax": 360,
+    "bpm": -1,
+    "keyScale": "",
+    "timeSignature": ""
+  },
+  "1": {
+    "inputs": {
+      "ckpt_name": "YuE2/yue2_3b_int8_convrot.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "YuE2 3B"
+    }
+  },
+  "2": {
+    "inputs": {
+      "clip": ["1", 1],
+      "style": "{{{ prompt }}}",
+      "lyrics": "{{{ prompt2 }}}",
+      "seed": "{{{ seed }}}",
+      "mode": "full",
+      "max_abc_tokens": 8192,
+      "temperature": 0.7,
+      "top_p": 0.9,
+      "top_k": 30,
+      "repetition_penalty": 1.005,
+      "penalty_window": 100
+    },
+    "class_type": "YuE2GenerateABC",
+    "_meta": {
+      "title": "ABC Planner"
+    }
+  },
+  "3": {
+    "inputs": {
+      "clip": ["1", 1],
+      "style": "{{{ prompt }}}",
+      "lyrics": "{{{ prompt2 }}}",
+      "abc": ["2", 0],
+      "seed": "{{{ seed }}}",
+      "mode": "full",
+      "max_duration": "{{{ duration }}}",
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 100,
+      "repetition_penalty": 1.2,
+      "cfg_scale": 1.0
+    },
+    "class_type": "YuE2GenerateMusic",
+    "_meta": {
+      "title": "Music Generator"
+    }
+  },
+  "4": {
+    "inputs": {
+      "seconds": ["3", 1],
+      "batch_size": 1
+    },
+    "class_type": "EmptyYuE2LatentAudio",
+    "_meta": {
+      "title": "Empty Latent Audio"
+    }
+  },
+  "5": {
+    "inputs": {
+      "seed": "{{{ seed }}}",
+      "steps": "32",
+      "cfg": 1.0,
+      "sampler_name": "dpm_2",
+      "scheduler": "sgm_uniform",
+      "denoise": 1.0,
+      "model": ["1", 0],
+      "positive": ["3", 0],
+      "negative": ["6", 0],
+      "latent_image": ["4", 0]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "6": {
+    "inputs": {
+      "conditioning": ["3", 0]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Negative (zeroed)"
+    }
+  },
+  "7": {
+    "inputs": {
+      "samples": ["5", 0],
+      "vae": ["1", 2]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE Decode Audio"
+    }
+  },
+  "107": {
+    "inputs": {
+      "filename_prefix": "audio/Musebot_YuE2_",
+      "quality": "320k",
+      "audioUI": "",
+      "audio": ["7", 0]
+    },
+    "class_type": "SaveAudioMP3",
+    "_meta": {
+      "title": "Save Audio (MP3)"
+    }
+  }
+}
