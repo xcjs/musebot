@@ -23,12 +23,14 @@ export class WorkflowService implements IWorkflowService {
 
   readonly #logger: ILogger;
   readonly #botId: string | null;
+  readonly #basePath: string;
 
   #workflows: IWorkflow[] = [];
 
-  public constructor(logger: ILogger, botId: string | null = null) {
+  public constructor(logger: ILogger, botId: string | null = null, basePath: string = './workflows') {
     this.#logger = logger;
     this.#botId = botId;
+    this.#basePath = basePath;
   }
 
   async loadWorkflows(): Promise<void> {
@@ -38,7 +40,7 @@ export class WorkflowService implements IWorkflowService {
       this.#workflows = [];
     }
 
-    const workflowPathBase = this.#botId ? `./workflows/${this.#botId}` : './workflows';
+    const workflowPathBase = this.#botId ? `${this.#basePath}/${this.#botId}` : this.#basePath;
     const workflowTypes = Object.values(SupportedFeature);
 
     try {
@@ -66,11 +68,29 @@ export class WorkflowService implements IWorkflowService {
 
             const fileContents = await fs.readFile(templatePath, BufferEncoding.UTF8);
 
+            const skillPath = path.join(workflowDir, fsItem.name.replace(/\.json$/, '.md'));
+
+            let skillString: string | undefined;
+            try {
+              skillString = await fs.readFile(skillPath, BufferEncoding.UTF8);
+            } catch (error) {
+              // A missing sibling is the normal case - workflows are not
+              // required to have skill files. Any other read failure should
+              // be visible so operators can diagnose it.
+              if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+                skillString = undefined;
+              } else {
+                this.#logger.warn(`Could not read the workflow skill file ${skillPath}.`, error);
+                skillString = undefined;
+              }
+            }
+
             this.#workflows.push({
               // Windows hosts need the double backslash replaced.
               name: templatePath.replaceAll('\\', '/'),
               type: workflowType,
-              workflowString: fileContents
+              workflowString: fileContents,
+              skillString
             });
           }
         }

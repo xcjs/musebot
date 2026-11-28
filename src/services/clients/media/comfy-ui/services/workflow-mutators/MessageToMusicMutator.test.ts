@@ -13,7 +13,7 @@ import type { ILlmRequest } from '../../../../llm/models/ILlmRequest.js';
 import type { LlmGenerateResult } from '../../../../llm/models/LlmGenerateResult.js';
 import { BpmConstants } from '../../models/music/BpmConstants.js';
 import { KeyScale } from '../../models/music/KeyScale.js';
-import { SongPromptMetadata } from '../../models/music/SongPromptMetadataRequestType.js';
+import { SongPromptMetadata, songPromptMetadataRequestData } from '../../models/music/SongPromptMetadataRequestType.js';
 import { SongPromptType } from '../../models/music/SongPromptType.js';
 import { TimeSignature } from '../../models/music/TimeSignature.js';
 import { SerializableRenderRequest } from '../../models/SerializableRenderRequest.js';
@@ -165,7 +165,7 @@ describe('MessageToMusicMutator', () => {
   let mockGetLlmGenerateStructuredTask: jest.Mock;
   let mutator: MessageToMusicMutator;
   let interaction: unknown;
-  let workflow: { name: string };
+  let workflow: { name: string, skillString?: string };
 
   beforeEach((): void => {
     mockFeatureService = createMockFeatureService(false);
@@ -561,6 +561,34 @@ describe('MessageToMusicMutator', () => {
 
         expect(mockGetLlmGenerateStructuredTask).toHaveBeenNthCalledWith(1, 'the prompt text', expect.any(Object));
         expect(mockGetLlmGenerateStructuredTask).toHaveBeenNthCalledWith(2, 'The song should be lyrical (with lyrics).\nthe prompt text', expect.any(Object));
+      });
+
+      it('appends skill file contents to the metadata system prompt', async (): Promise<void> => {
+        workflow = { name: 'music-workflow', skillString: 'MiniMax caption guidance.' };
+        mutator = setupMutator();
+
+        await mutator.mutate(createBaseRenderRequest(), interaction as never, workflow as never);
+
+        expect(mockGetLlmGenerateStructuredTask).toHaveBeenNthCalledWith(2,
+          'The song should be lyrical (with lyrics).\nrock, upbeat, guitar',
+          expect.objectContaining({
+            schema: songPromptMetadataRequestData.schema,
+            systemPrompt: songPromptMetadataRequestData.systemPrompt + '\n\nMiniMax caption guidance.'
+          }));
+      });
+
+      it('uses the bare metadata system prompt when no skill file is loaded', async (): Promise<void> => {
+        workflow = { name: 'music-workflow' };
+        mutator = setupMutator();
+
+        await mutator.mutate(createBaseRenderRequest(), interaction as never, workflow as never);
+
+        expect(mockGetLlmGenerateStructuredTask).toHaveBeenNthCalledWith(2,
+          'The song should be lyrical (with lyrics).\nrock, upbeat, guitar',
+          expect.objectContaining({
+            schema: songPromptMetadataRequestData.schema,
+            systemPrompt: songPromptMetadataRequestData.systemPrompt
+          }));
       });
     });
   });
