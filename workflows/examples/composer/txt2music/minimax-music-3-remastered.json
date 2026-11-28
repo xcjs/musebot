@@ -11,8 +11,8 @@
     "steps": 30,
     "num": 1,
     "duration": null,
-    "durationMin": 120,
-    "durationMax": 300,
+    "durationMin": 150,
+    "durationMax": 390,
     "bpm": -1,
     "keyScale": "",
     "timeSignature": ""
