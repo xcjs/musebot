@@ -4,55 +4,78 @@ import { SupportedFeature } from '../features/enum/SupportedFeature.js';
 import { IFeatureService } from '../features/IFeatureService.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { ILogger } from '../ILogger.js';
+import { ITaskQueue } from '../tasks/ITaskQueue.js';
+import { hasCompanionChannelTasks } from './companion-channel-utilities.js';
+import { IParallelizationStrategy } from './IParallelizationStrategy.js';
 import { ITaskChannelPostProcessor } from './ITaskChannelPostProcessor.js';
+import { ResourceType } from './ResourceType.js';
 
 export class GenerativeAiChannelPostProcessor implements ITaskChannelPostProcessor {
   readonly #featureService: IFeatureService;
   readonly #llmClient: ILlmClient;
   readonly #comfyUiClient: ComfyUiClient;
+  readonly #taskQueue: ITaskQueue;
+  readonly #parallelizationStrategy: IParallelizationStrategy;
 
   readonly #channelHostname: string | null;
 
   readonly #logger: ILogger;
 
   constructor(services: IBotServiceContainer, channelHostname: string | null = null) {
-  this.#featureService = services.featureService;
-  this.#llmClient = services.llmClient;
-  this.#comfyUiClient = services.comfyUiClient;
+    this.#featureService = services.featureService;
+    this.#llmClient = services.llmClient;
+    this.#comfyUiClient = services.comfyUiClient;
+    this.#taskQueue = services.taskQueue;
+    this.#parallelizationStrategy = services.parallelizationStrategy;
 
-  this.#channelHostname = channelHostname;
+    this.#channelHostname = channelHostname;
 
-  this.#logger = services.getLogger('GenerativeAiChannelPostProcessor');
+    this.#logger = services.getLogger('GenerativeAiChannelPostProcessor');
   }
 
   async postProcess(): Promise<void> {
-  this.#logger.info('Running LLM and ComfyUI post-processors.');
+    this.#logger.info('Running LLM and ComfyUI post-processors.');
 
-  if(this.#featureService.hasFeature(SupportedFeature.Txt2Audio)
+    if (this.#hasMediaFeature()) {
+      if (this.#matchesChannelHostname(this.#comfyUiClient.host.hostname)) {
+        if (hasCompanionChannelTasks(this.#taskQueue, this.#parallelizationStrategy,
+          ResourceType.Media, this.#comfyUiClient.host)) {
+          this.#logger.info(
+            `Skipping ComfyUI free(): a media task is still queued for ${this.#comfyUiClient.host.hostname}.`);
+        } else {
+          await this.#comfyUiClient.free();
+        }
+      } else {
+        this.#logger.info(`Skipping ComfyUI free(): this channel is scoped to '${this.#channelHostname}' but the ComfyUI host is ${this.#comfyUiClient.host.hostname}.`);
+      }
+    }
+
+    if (this.#featureService.hasFeature(SupportedFeature.Txt2Txt)) {
+      if (this.#matchesChannelHostname(this.#llmClient.host.hostname)) {
+        if (hasCompanionChannelTasks(this.#taskQueue, this.#parallelizationStrategy,
+          ResourceType.LargeLanguageModel, this.#llmClient.host)) {
+          this.#logger.info(
+            `Skipping LLM free(): an LLM task is still queued for ${this.#llmClient.host.hostname}.`);
+        } else {
+          await this.#llmClient.free();
+        }
+      } else {
+        this.#logger.info(`Skipping LLM free(): this channel is scoped to '${this.#channelHostname}' but the LLM host is ${this.#llmClient.host.hostname}.`);
+      }
+    }
+  }
+
+  #hasMediaFeature(): boolean {
+    return this.#featureService.hasFeature(SupportedFeature.Txt2Audio)
       || this.#featureService.hasFeature(SupportedFeature.Txt2Img)
       || this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img)
       || this.#featureService.hasFeature(SupportedFeature.Img2Img)
       || this.#featureService.hasFeature(SupportedFeature.Img2Vid)
-      || this.#featureService.hasFeature(SupportedFeature.Img2Vid)
       || this.#featureService.hasFeature(SupportedFeature.Txt2Music)
-      || this.#featureService.hasFeature(SupportedFeature.Txt2Vid)) {
-      if(this.#matchesChannelHostname(this.#comfyUiClient.host.hostname)) {
-        await this.#comfyUiClient.free();
-      } else {
-        this.#logger.info(`Skipping ComfyUI free(): this channel is scoped to '${this.#channelHostname}' but the ComfyUI host is ${this.#comfyUiClient.host.hostname}.`);
-      }
-  }
-
-  if(this.#featureService.hasFeature(SupportedFeature.Txt2Txt)) {
-      if(this.#matchesChannelHostname(this.#llmClient.host.hostname)) {
-        await this.#llmClient.free();
-      } else {
-        this.#logger.info(`Skipping LLM free(): this channel is scoped to '${this.#channelHostname}' but the LLM host is ${this.#llmClient.host.hostname}.`);
-      }
-  }
+      || this.#featureService.hasFeature(SupportedFeature.Txt2Vid);
   }
 
   #matchesChannelHostname(hostname: string): boolean {
-  return this.#channelHostname === null || this.#channelHostname === hostname;
+    return this.#channelHostname === null || this.#channelHostname === hostname;
   }
 }

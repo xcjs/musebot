@@ -6,6 +6,7 @@ import type { ITaskChannelPostProcessor } from '../parallelization/ITaskChannelP
 import { TaskStatus } from './enums/TaskStatus.js';
 import { BaseTask } from './models/BaseTask.js';
 import { TaskQueue } from './TaskQueue.js';
+import { TerminalTaskError } from './TerminalTaskError.js';
 
 class MockTask extends BaseTask<unknown> {
   readonly #taskChannelName: string;
@@ -112,6 +113,53 @@ describe('TaskQueue', () => {
       expect(task.taskStatus).toBe(TaskStatus.Busy);
       expect(queue.isChannelActive('testChannel')).toBe(true);
       expect(queue.isChannelActive('otherChannel')).toBe(false);
+    });
+  });
+
+  describe('hasChannelTasks()', () => {
+    it('should return false when no channels exist', function (this: void): void {
+      const queue = new TaskQueue(mockGlobalServices);
+      expect(queue.hasChannelTasks('testChannel')).toBe(false);
+    });
+
+    it('should return true when a task is queued', function (this: void): void {
+      const queue = new TaskQueue(mockGlobalServices);
+      const task = new MockTask(mockBotServices, 'testChannel');
+
+      queue.add(task);
+
+      expect(task.taskStatus).toBe(TaskStatus.Busy);
+      expect(queue.hasChannelTasks('testChannel')).toBe(true);
+      expect(queue.hasChannelTasks('otherChannel')).toBe(false);
+    });
+
+    it('should return false after the task completes and is cleaned from the channel', async function (this: void): Promise<void> {
+      const queue = new TaskQueue(mockGlobalServices);
+      const task = new MockTask(mockBotServices, 'testChannel');
+
+      queue.add(task);
+      await drainMicrotasks();
+
+      expect(task.taskStatus).toBe(TaskStatus.Successful);
+      expect(queue.hasChannelTasks('testChannel')).toBe(false);
+    });
+  });
+
+  describe('terminal task errors', () => {
+    it('should mark a task dead without retrying when it ends on a terminal error', async function (this: void): Promise<void> {
+      const queue = new TaskQueue(mockGlobalServices);
+      const processMock = jest.fn<() => Promise<void>>().mockRejectedValue(new TerminalTaskError('The reply message was deleted.'));
+      const postProcessMock = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock, postProcessMock);
+
+      queue.add(task);
+      await drainMicrotasks();
+
+      expect(task.taskStatus).toBe(TaskStatus.Dead);
+      expect(task.numAttempts).toBe(0);
+      expect(task.lastError).toBeInstanceOf(TerminalTaskError);
+      expect(processMock).toHaveBeenCalledTimes(1);
+      expect(postProcessMock).toHaveBeenCalledTimes(1);
     });
   });
 

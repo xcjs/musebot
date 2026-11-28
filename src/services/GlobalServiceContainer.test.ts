@@ -13,6 +13,7 @@ import type { IBotServiceContainer } from './IBotServiceContainer.js';
 import type { ILogger } from './ILogger.js';
 import { GenerativeAiChannelPostProcessor } from './parallelization/GenerativeAiChannelPostProcessor.js';
 import { NoOpTaskChannelPostProcessor } from './parallelization/NoOpTaskChannelPostProcessor.js';
+import { SerialStrategy } from './parallelization/SerialStrategy.js';
 
 function createMockLogger(): jest.Mocked<ILogger> {
   return {
@@ -70,6 +71,10 @@ function createMockServices(
     getLogger: jest.fn(() => logger),
     llmClient,
     comfyUiClient,
+    taskQueue: {
+      hasChannelTasks: jest.fn().mockReturnValue(false),
+    },
+    parallelizationStrategy: new SerialStrategy(true),
   } as unknown as IBotServiceContainer;
 }
 

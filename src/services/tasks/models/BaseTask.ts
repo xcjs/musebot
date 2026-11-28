@@ -2,6 +2,7 @@
 
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
 import { ILogger } from '../../ILogger.js';
+import { getCompanionChannelNames } from '../../parallelization/companion-channel-utilities.js';
 import { IParallelizationStrategy } from '../../parallelization/IParallelizationStrategy.js';
 import { ResourceType } from '../../parallelization/ResourceType.js';
 import { TaskStatus } from '../enums/TaskStatus.js';
@@ -78,10 +79,7 @@ export abstract class BaseTask<T> {
   }
 
   protected companionChannelNames(resourceType: ResourceType, resourceUrl: URL): string[] {
-    return [
-      this.parallelizationStrategy.getTaskChannel(resourceType, false, resourceUrl),
-      this.parallelizationStrategy.getTaskChannel(resourceType, true, resourceUrl)
-    ];
+    return getCompanionChannelNames(this.parallelizationStrategy, resourceType, resourceUrl);
   }
 
   protected isCompanionChannelBusy(resourceType: ResourceType, resourceUrl: URL): boolean {

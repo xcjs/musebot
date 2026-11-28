@@ -8,6 +8,7 @@ import { IBotServiceContainer } from "../../../IBotServiceContainer.js"
 import { TaskStatus } from '../../../tasks/enums/TaskStatus.js';
 import { ITaskQueue } from '../../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../../tasks/models/BaseTask.js';
+import { TerminalTaskError } from '../../../tasks/TerminalTaskError.js';
 import { DiscordConstants } from '../../chat/discord/enums/DiscordConstants.js';
 import { DiscordAttachmentService } from '../../chat/discord/services/DiscordAttachmentService.js';
 import { IInputChatMessageFilter } from '../../chat/IInputChatMessageFilter.js';
@@ -94,7 +95,7 @@ export class LlmMessageTask extends LlmBaseTask<void> {
     this.contextService.addContext([this.contextMessageFactory.fromChatMessage(this.#message)]);
     this.contextService.addContext([
       this.contextMessageFactory.fromLlmMessage(exchange.exchange.response.message,
-        this.#message.id, this.#message.author.id, this.#message.channelId, this.#message.guildId)]);
+        this.#message.author.id, this.#message.guildId, this.#message.channelId, this.#message.id)]);
 
     const response: LlmChatResult = exchange.exchange.response;
     await this.#services.getContextCompressionService().compressIfNeeded(this.#message.channelId, {
@@ -117,7 +118,11 @@ export class LlmMessageTask extends LlmBaseTask<void> {
 
     switch (this.taskStatus) {
       case TaskStatus.Dead:
-        await this.replyService.replyWithError(this.#message);
+        // A deleted message cannot receive an error reply; skip it and keep
+        // the state clear so streaming state never leaks to the next task.
+        if (!(this.lastError instanceof TerminalTaskError)) {
+          await this.replyService.replyWithError(this.#message);
+        }
         break;
     }
 
@@ -253,7 +258,7 @@ export class LlmMessageTask extends LlmBaseTask<void> {
             this.#message.author.id,
             this.#message.guildId,
             this.#message.channelId,
-            this.#message.guildId
+            this.#message.id
           )]);
 
         await this.#services.getContextCompressionService().compressIfNeeded(this.#message.channelId, {

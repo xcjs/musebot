@@ -4,6 +4,7 @@ import { splitText } from '../../../../../utilities/string-utilities.js';
 import { IConfigurationService } from '../../../../environment-settings/IConfigurationService.js';
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ILogger } from '../../../../ILogger.js';
+import { isUnknownMessageError,TerminalTaskError } from '../../../../tasks/TerminalTaskError.js';
 import { DiscordConstants } from '../enums/DiscordConstants.js';
 
 export class DiscordReplySender {
@@ -38,11 +39,19 @@ export class DiscordReplySender {
           components: reply.components
         });
       } else if(interaction instanceof Message && isEdit) {
-        await interaction.edit({
-          content: interaction.content,
-          files: reply.files,
-          components: interaction.components
-        });
+        try {
+          await interaction.edit({
+            content: interaction.content,
+            files: reply.files,
+            components: interaction.components
+          });
+        } catch (error) {
+          if (isUnknownMessageError(error)) {
+            throw new TerminalTaskError(`Reply message was deleted while responding: ${interaction.id}`, { cause: error });
+          }
+
+          throw error;
+        }
       } else if (interaction instanceof ButtonInteraction && i >= 0) {
         const replyFragment: BaseMessageOptions = {
           content: contentFragment.trim(),
