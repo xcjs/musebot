@@ -453,3 +453,27 @@ even if it's numeric. Let's look at two examples:
   // ...
 }
 ```
+
+### Workflow Skill Files
+
+A workflow template may be accompanied by a **workflow skill file**: a Markdown
+file whose name matches the workflow JSON, with the `.json` suffix replaced by
+`.md`, living in the same directory. For example, a `yue2.json` template pairs
+with a `yue2.md` file, and `ace-step-1.5.json` pairs with `ace-step-1.5.md`.
+
+When Musebot builds a prompt for a workflow that has a skill file — for instance,
+when composing a song — the full contents of that file are appended to the
+instructions Musebot gives its language model. This lets each workflow describe
+how its specific generative model wants to be prompted: MiniMax Music 3 wants a
+structured multi-paragraph caption, YuE2 wants language-first descriptive tags,
+and ACE-Step 1.5 uses a comma-separated tag system. When no skill file is
+present, Musebot uses its default prompting behavior.
+
+Workflow skill files are optional. If you copy the bundled workflow examples
+into your instance's workflow directory, copy the `.md` skill files alongside
+them — a skill file only takes effect when it sits in the same directory as the
+workflow JSON it accompanies. Musebot re-reads workflows (and their skill files)
+whenever it handles a media request, so edits apply on the next prompt.
+
+The bundled composer workflow examples ship with model-specific skill files for
+each music workflow they include.
