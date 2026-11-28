@@ -45,6 +45,8 @@ interface MockServices {
   llmStreamingReplyServiceReply: jest.Mock;
   llmStreamingReplyServiceShowReasoning: jest.Mock;
   llmStreamingReplyServiceClearState: jest.Mock;
+
+  llmStreamingReplyServiceResetAccumulation: jest.Mock;
   replyWithError: jest.Mock;
 }
 
@@ -104,6 +106,8 @@ function buildMockServices(streamsResponse: boolean, contextMessages: LlmMessage
   const llmStreamingReplyServiceReply = jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
   const llmStreamingReplyServiceShowReasoning = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
   const llmStreamingReplyServiceClearState = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+  const llmStreamingReplyServiceResetAccumulation = jest.fn<() => void>();
 
   const config: IConfigurationService = {
     packageName: 'musebot',
@@ -179,6 +183,7 @@ function buildMockServices(streamsResponse: boolean, contextMessages: LlmMessage
     reply: llmStreamingReplyServiceReply,
     showReasoning: llmStreamingReplyServiceShowReasoning,
     clearState: llmStreamingReplyServiceClearState,
+    resetAccumulation: llmStreamingReplyServiceResetAccumulation,
   };
   const replyWithError = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
   const replyService = { replyWithError };
@@ -239,6 +244,7 @@ function buildMockServices(streamsResponse: boolean, contextMessages: LlmMessage
     llmStreamingReplyServiceReply,
     llmStreamingReplyServiceShowReasoning,
     llmStreamingReplyServiceClearState,
+    llmStreamingReplyServiceResetAccumulation,
     replyWithError,
   };
 }
@@ -395,6 +401,13 @@ describe('LlmMessageTask', () => {
 
         await jest.advanceTimersByTimeAsync(chunkCount * chunkIntervalMs + 100);
         await processed;
+
+        // Every attempt starts by clearing the streaming accumulation, so a
+        // retried attempt replaces the aborted answer instead of appending
+        // onto it (and reset always precedes the first streamed reply).
+        expect(mocks.llmStreamingReplyServiceResetAccumulation).toHaveBeenCalledTimes(1);
+        expect(mocks.llmStreamingReplyServiceResetAccumulation.mock.invocationCallOrder[0])
+          .toBeLessThan(mocks.llmStreamingReplyServiceReply.mock.invocationCallOrder[0]);
 
         const flushed = mocks.llmStreamingReplyServiceReply.mock.calls.map(
           (call: unknown[]) => call[1] as string

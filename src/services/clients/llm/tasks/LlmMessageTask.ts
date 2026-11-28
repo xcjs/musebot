@@ -130,6 +130,11 @@ export class LlmMessageTask extends LlmBaseTask<void> {
   }
 
   async #processAsStream(formattedMessage: string, context: LlmMessage[], llmChatMessage: LlmChatMessage, images: string[]): Promise<void> {
+    // A retried attempt re-renders into the same Discord messages, so clear
+    // whatever content the aborted attempt accumulated; the retry streams
+    // fresh text in place instead of appending onto the stale answer.
+    this.llmStreamingReplyService.resetAccumulation();
+
     const exchange = await this.llmClient.sendMessageAndGetStream(formattedMessage, context, images);
 
     let averageResponseInMs = 0;
