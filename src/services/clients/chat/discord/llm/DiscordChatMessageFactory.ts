@@ -1,17 +1,21 @@
 import { AttachmentBuilder, Message } from 'discord.js';
 
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
+import { ILogger } from '../../../../ILogger.js';
 import { isUnknownMessageError,TerminalTaskError } from '../../../../tasks/TerminalTaskError.js';
 import { IChatMessage } from '../../IChatMessage.js';
 import { IChatMessageAttachment } from '../../IChatMessageAttachment.js';
 import { IChatMessageFactory } from '../../IChatMessageFactory.js';
 import { ChatActionRow } from '../components/buttonRows/ChatActionRow.js';
+import { DiscordConstants } from '../enums/DiscordConstants.js';
 
 export class DiscordChatMessageFactory implements IChatMessageFactory<Message> {
   readonly #services: IBotServiceContainer;
+  readonly #logger: ILogger;
 
   constructor(services: IBotServiceContainer) {
     this.#services = services;
+    this.#logger = services.getLogger('DiscordChatMessageFactory');
   }
 
   async createMessages(target: Message, messages: IChatMessage[]): Promise<Message[]> {
@@ -50,6 +54,20 @@ export class DiscordChatMessageFactory implements IChatMessageFactory<Message> {
       components: isLast ? new ChatActionRow(this.#services).build() : [],
       files: this.#toAttachmentBuilders(chatMessage.attachments)
     };
+
+    // Discord rejects any message whose content exceeds 2000 characters
+    // (50035 BASE_TYPE_MAX_LENGTH). Every upstream filter is supposed to
+    // enforce that bound, but a single violation aborts the whole task and
+    // burns all of its retries, so clamp here and log the evidence needed to
+    // trace the oversized source.
+    if (payload.content.length > DiscordConstants.ContentMaxLength) {
+      this.#logger.error(
+        'Reply content exceeded the Discord message length limit',
+        payload.content.length,
+        payload.content.slice(0, 100)
+      );
+      payload.content = payload.content.slice(0, DiscordConstants.ContentMaxLength);
+    }
 
     try {
       return existing !== undefined

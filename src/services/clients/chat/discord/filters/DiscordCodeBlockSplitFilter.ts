@@ -47,7 +47,14 @@ export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
   }
 
   #openCodeBlock(content: string, languageTag: string): string {
-    const fencePrefix = `${this.#codeFence}${languageTag}\n`;
+    let fencePrefix = `${this.#codeFence}${languageTag}\n`;
+
+    // A split can land mid-line, making the opening fence's 'language tag'
+    // arbitrarily long. The prefix must never crowd out the re-opened code
+    // block, so fall back to a bare fence when it eats the whole budget.
+    if (fencePrefix.length >= DiscordConstants.ContentMaxLength) {
+      fencePrefix = `${this.#codeFence}\n`;
+    }
 
     if (content.length + fencePrefix.length <= DiscordConstants.ContentMaxLength) {
       return `${fencePrefix}${content}`;
@@ -57,7 +64,10 @@ export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
   }
 
   #closeCodeBlock(content: string): string {
-    if (content.length + this.#codeFenceLength <= DiscordConstants.ContentMaxLength) {
+    // The closing fence may be appended with a newline separator, so both
+    // characters must fit inside the limit or the result overflows by one
+    // and Discord rejects the message with 50035.
+    if (content.length + this.#codeFenceLength + 1 <= DiscordConstants.ContentMaxLength) {
       return content.endsWith('\n')
         ? `${content}${this.#codeFence}`
         : `${content}\n${this.#codeFence}`;
@@ -68,6 +78,12 @@ export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
   }
 
   #trimToFit(content: string, maxLength: number): string {
+    // A non-positive budget (possible when a fence prefix consumes the whole
+    // limit) would send splitText into an endless loop of empty splits.
+    if (maxLength <= 0) {
+      return '';
+    }
+
     if (content.length <= maxLength) {
       return content;
     }

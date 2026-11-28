@@ -2,11 +2,14 @@
 
 All notable changes to Musebot are documented in this file.
 
-## [10.1.3] — 2026-11-28
+## [10.1.4] — 2026-11-28
 
 ### Fixed
 
 - **Queued tasks only defer model frees when they target the same resource.** The drain-time companion check treated every queued task on a channel family as blocking, regardless of which resource it would use — so on a shared-host setup, where both LLM and ComfyUI tasks share the same `GenerativeAI` channel names, a queued render kept the LLM model parked in VRAM for the entire render. Companion checks now look at each queued task's resource type and only defer a free when the queued task actually targets that resource (or has no recorded resource type, which is treated conservatively); `TaskQueue.hasChannelTaskMatching()` exposes the type-aware check.
+- **No reply can exceed Discord's 2000-character message limit, so a long streamed response can no longer abort its task with `50035`.** Reply sends and edits now clamp their content to `DiscordConstants.ContentMaxLength` as a final guard in `DiscordChatMessageFactory`, logging the actual length and the beginning of the oversized content so the offending source can be traced. Previously, a single oversized message burned every retry of the task and ended in a visible error reply.
+- **A retried streaming reply now replaces its earlier partial output instead of appending to it.** Task retries never ran the task's post-processing, so the streaming reply service kept its accumulated answer across attempts and the second attempt concatenated its fresh answer onto the first one while re-rendering reasoning into the same messages. Attempt starts now reset the accumulated content while keeping the existing reply messages as edit targets.
+- **Reopened code blocks can no longer overflow the message limit or stall the trimmer.** The closing-fence path budgeted only the fence itself for appends that may also include a newline separator, so chunks of 1997–2000 characters ending inside a code block became exactly 2001 characters and Discord rejected them with `50035`; the close now budgets the separator and trims when the budget is already full. A split landing mid-line can also make a reopened fence's 'language tag' longer than the whole message budget; the trimmer treats a non-positive content budget as 'empty' instead of splitting forever, and the filter falls back to a bare ` ``` ` fence when the prefix would consume the entire limit.
 
 ## [10.1.2] — 2026-11-27
 

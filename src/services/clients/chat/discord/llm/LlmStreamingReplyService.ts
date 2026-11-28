@@ -59,6 +59,14 @@ export class LlmStreamingReplyService {
     this.#replies = await this.#factory.updateMessages(message, this.#replies, chatMessages);
   }
 
+  // A retried attempt re-renders into the same Discord messages. Clear the
+  // accumulated answer so the retry streams fresh content into those
+  // messages in place, instead of appending the aborted attempt's text onto
+  // it. The existing reply messages are kept as the edit targets.
+  resetAccumulation(): void {
+    this.#accumulatedContent = '';
+  }
+
   clearState(): void {
     this.#replies = [];
     this.#accumulatedContent = '';
