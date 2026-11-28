@@ -10,6 +10,7 @@ import { ITaskQueue } from '../../../../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../../../../tasks/models/BaseTask.js';
 import { IReplyService } from '../../../../chat/IReplyService.js';
 import { ILlmRequest } from '../../../../llm/models/ILlmRequest.js';
+import { IStructuredRequestData } from '../../../../llm/models/IStructuredRequestData.js';
 import { LlmGenerateResult } from '../../../../llm/models/LlmGenerateResult.js';
 import { IWorkflow } from '../../models/IWorkflow.js';
 import { BpmConstants } from '../../models/music/BpmConstants.js';
@@ -56,7 +57,7 @@ export class MessageToMusicMutator implements IWorkflowMutator {
     const mutatedRequest = SerializableRenderRequest.fromSerializableRenderRequest(renderRequest);
 
     const songRequestType = await this.#getSongPromptType(prompt);
-    const songPromptMetadata = await this.#getSongPromptMetadata(prompt, songRequestType);
+    const songPromptMetadata = await this.#getSongPromptMetadata(prompt, songRequestType, workflow.skillString);
 
     mutatedRequest.prompt = songPromptMetadata.tags.join(', ');
     mutatedRequest.prompt2 = songPromptMetadata.lyrics;
@@ -127,11 +128,21 @@ export class MessageToMusicMutator implements IWorkflowMutator {
     }
   }
 
-  async #getSongPromptMetadata(prompt: string, songPromptRequestType: SongPromptRequestType & { tags: string[], lyrics: string }): Promise<SongPromptMetadata> {
+  async #getSongPromptMetadata(prompt: string, songPromptRequestType: SongPromptRequestType & { tags: string[], lyrics: string }, skillString: string | undefined): Promise<SongPromptMetadata> {
     if(this.#featureService.hasFeature(SupportedFeature.Txt2Txt)) {
       return new Promise((resolve, reject) => {
         const metadataPrompt = `The song should be ${songPromptRequestType.songPromptType === SongPromptType.Lyrical ? 'lyrical (with lyrics)' : 'instrumental (no lyrics)'}.\n${prompt}`;
-        const task = this.#services.getLlmGenerateStructuredTask<SongPromptMetadata>(metadataPrompt, songPromptMetadataRequestData);
+
+        // A workflow skill file, when present, supplies model-specific prompting
+        // instructions that are appended to the base song metadata instructions.
+        const requestData: IStructuredRequestData = {
+          schema: songPromptMetadataRequestData.schema,
+          systemPrompt: skillString
+            ? `${songPromptMetadataRequestData.systemPrompt}\n\n${skillString}`
+            : songPromptMetadataRequestData.systemPrompt
+        };
+
+        const task = this.#services.getLlmGenerateStructuredTask<SongPromptMetadata>(metadataPrompt, requestData);
         task.isChild = true;
 
         const callback = (payload: IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, SongPromptMetadata>): void => {
