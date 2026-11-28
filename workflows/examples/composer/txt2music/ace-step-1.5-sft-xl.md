@@ -71,9 +71,13 @@ when filling the song style tags, lyrics, and musical metadata fields.
 ## Language
 
 - Write lyrics in the language implied by the prompt; the model supports many
-  languages and mixed-language lyrics are acceptable.
-- Place language words directly in the lyrics. No per-line language prefixes
-  are needed.
+  languages, and mixing languages within a song is acceptable.
+- For non-English lyrics, prefix each line with a bracketed language code to pin
+  pronunciation: [en], [zh], [ru], [es], [ja], [de], [fr], [pt], [it], and [ko]
+  have the best support; other languages work without a dedicated code.
+- When the language has no Latin letters, spell the lyrics out phonetically
+  after the language code, for example [zh] ni2 hong2 deng1 xia4 wo3 men5, as
+  the official example songs do.
 
 ## Musical metadata
 
