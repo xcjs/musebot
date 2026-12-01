@@ -96,7 +96,7 @@ What would make this a failure even if it works:
 | 23 | Media variation actions are toggles on `comfyui_execute_workflow`, not standalone tools | Partner: "I think we should wrap retry/randomize/expand_prompt/guidance_scale as things the model can choose to toggle in execute_workflow." Random prompt, prompt expansion, guidance scale, and seed control become optional parameters of the single submission tool; the existing `IWorkflowMutator` set applies them to the enqueued render, and retry is subsumed by re-issuing the same call. |
 | 24 | `llm_subagent`: one-shot LLM completion as a tool | Partner: "We'll probably want subagent capability - the ability to call the LLM API with a prompt and retrieve the result," with the tool prefixed per Decision 26 ("subagent - prefix with llm_"). An `llm_subagent` tool sends a prompt through the existing queued one-shot generate task (`getLlmGenerateTask` — the ExpandPromptMutator child-task pattern) and returns the content to the turn. The subagent receives no tools — single level of delegation, no nested agent loops. Optional dedicated model via config (config wins; falls back to the turn's model). |
 | 25 | Host listings: models (split per API kind) and nodes (ComfyUI) as tools | Partner: "We should probably add model listing (to ComfyUI/LLM API) and for ComfyUI, node listing," followed by: "list models should be split between comfyui_list_models and llm_list_models." `comfyui_list_models` exposes ComfyUI model-file enums from `/object_info`; `llm_list_models` exposes the LLM host catalogs (already probed via the host-flavor registry — Ollama `/api/tags`, OpenAI-compatible `/models`) — what hosts hold, not the configured `llm.models` pool. `comfyui_list_nodes` exposes ComfyUI node schemas (`GET /object_info`, `GET /object_info/{node_class}`) — the prerequisite data for `comfyui_create_workflow` composition. An optional refresh toggle on `comfyui_list_models` preserves the partner's "refresh model listings" verb. |
-| 26 | Domain prefixes: `comfyui_` for ComfyUI tools, `chat_` for Discord-surface tools | Partner: "Things that are comfyui specific should be prefixed as such," then, for the history tool: "channel_history_search - prefix with chat_". The ComfyUI-facing inventory becomes `comfyui_discover_workflows`, `comfyui_execute_workflow`, `comfyui_create_workflow` (alongside `comfyui_list_models` and `comfyui_list_nodes`), and the Discord message-history tool becomes `chat_channel_history_search`; remaining host-agnostic tools (`web_fetch`, `memory_search`, `list_skills`/`read_skill`) stay unprefixed, and the LLM-API tools `llm_list_models` and `llm_subagent` carry the `llm_` prefix. |
+| 26 | Domain prefixes: `comfyui_` (ComfyUI), `chat_` (Discord surface), `llm_` (LLM API), `musebot_` (internal services) | Partner: "Things that are comfyui specific should be prefixed as such," then, for the history tool: "channel_history_search - prefix with chat_", and for the memory tool: "memory_search should be musebot_memory_search". The ComfyUI-facing inventory becomes `comfyui_discover_workflows`, `comfyui_execute_workflow`, `comfyui_create_workflow` (alongside `comfyui_list_models` and `comfyui_list_nodes`), the Discord message-history tool becomes `chat_channel_history_search`, and the bot-internal memory tool becomes `musebot_memory_search`; `web_fetch` and `list_skills`/`read_skill` stay unprefixed, and the LLM-API tools `llm_list_models` and `llm_subagent` carry the `llm_` prefix. |
 
 ## Tool inventory
 
@@ -104,7 +104,7 @@ What would make this a failure even if it works:
 |------|---------|----------------|
 | `web_fetch` | `WebContentService` | always |
 | `chat_channel_history_search` | Discord message paging | author-scoped to asker |
-| `memory_search` | existing memory DB | only when LTM feature enabled |
+| `musebot_memory_search` | existing memory DB | only when LTM feature enabled |
 | `list_skills` / front matter | SKILL.md front matter under `workflows/<botId>/skills/` (fallback `workflows/skills/`) | always |
 | `read_skill` | full SKILL.md body | always |
 | `comfyui_discover_workflows` / template usage | workflow catalog | always (media features as available) |
@@ -159,7 +159,7 @@ A fresh builder review read this spec against the source. Resolutions recorded:
 
 - Memory user-scoping: the schema already has it — `LlmChatMessageRecord.userId`
   (NOT NULL, indexed) with per-user consent (`UserConsent`), in the per-bot
-  database `workflows/<botId>/txt2txt/memory.db`. `memory_search` scoping is
+  database `workflows/<botId>/txt2txt/memory.db`. `musebot_memory_search` scoping is
   feasible; it needs a new user-scoped vector query using the existing
   over-fetch/re-rank pattern. (Open item 4 resolved.)
 - `web_fetch` verified: `WebContentService.fetchContent`/`fetchAll` (Readability,
@@ -180,7 +180,7 @@ A fresh builder review read this spec against the source. Resolutions recorded:
 
 - LTM gate widened: `FeatureService` currently gates `LongTermMemory` on chat
   mode only; widen to include `BotMode.Agent`, reuse the `/memory` consent flow
-  (mode-independent), and gate `memory_search` on the asker's consent.
+  (mode-independent), and gate `musebot_memory_search` on the asker's consent.
 - Tool-capable model selection: extend `ILlmModelConfig` with a tool-capability
   declaration (mirrors the `inputModalities` config-wins pattern) probed via
   Ollama `/api/show` capabilities; agent features enable only when the model
