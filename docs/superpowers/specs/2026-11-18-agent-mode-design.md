@@ -37,8 +37,8 @@ no button menus.
 
 - No Discord buttons/components in agent mode — fully conversational surface.
   The media-mode interactive buttons (retry, randomize, expand prompt, guidance
-  scale) are *reimplemented as variation toggles on the `execute_workflow` tool*
-  (Decision 23) over the existing `IWorkflowMutator` set, not carried over as UI.
+  scale) are *reimplemented as variation toggles on the `comfyui_execute_workflow`
+  tool* (Decision 23) over the existing `IWorkflowMutator` set, not carried over as UI.
 - No general-purpose compute surface (see Anti-goals).
 - Reactive agent posture (confirmed with partner): it acts only when a user
   engages it; no proactive/unprompted channel activity.
@@ -74,7 +74,7 @@ What would make this a failure even if it works:
 | 1 | Third `BotMode` value `agent` | Config-selectable like chat/media; same DI wiring touchpoint. |
 | 2 | Fully conversational; tools replace buttons | User's "exposed to the agent as tools that the user can directly or indirectly invoke conversationally." Mutator machinery is reused; the button UI is not. |
 | 3 | Workflow execution is a tool; output attaches to the reply | "The agent executes ComfyUI workflows and attaches the output to its response." Shares `ComfyUiClient`, workflow catalog (`workflows/<botId>/<featureType>/`), `TaskQueue` timeouts/retries. |
-| 4 | Media post-processing actions as tools | Retry/randomize/expand/guidance become parameterized tool calls over `RetryMutator`, `RandomPromptMutator`, `ExpandPromptMutator`, `GuidanceScaleMutator`. The thread resolves which generation "that one" refers to. Amended by Decision 23 — they are toggles on `execute_workflow` rather than standalone tools. |
+| 4 | Media post-processing actions as tools | Retry/randomize/expand/guidance become parameterized tool calls over `RetryMutator`, `RandomPromptMutator`, `ExpandPromptMutator`, `GuidanceScaleMutator`. The thread resolves which generation "that one" refers to. Amended by Decision 23 — they are toggles on `comfyui_execute_workflow` rather than standalone tools. |
 | 5 | Web search **and** web fetch as separate tools | Fetch already exists (`WebContentService` fetch + extraction) and only needs exposing; search is new capability needing a backend choice (open item). |
 | 6 | Channel-history search: Discord's store, always available | Zero new storage; scoping via author ID filter; visibility inherits Discord's model. |
 | 7 | Memory search: enabled iff long-term memory is enabled | Mirrors existing `SupportedFeature.LongTermMemory` gating (`embeddingModel` configured); searches the existing memory database. |
@@ -86,16 +86,17 @@ What would make this a failure even if it works:
 | 13 | Reactive-only posture | Partner confirmed: the agent acts only when a user engages it; no proactive/unprompted activity (matches existing chat/media plumbing). |
 | 14 | Skills live under `workflows/<botId>/skills/` | Partner answered the storage question with: "workflows/botId/skills" — skills ride the per-bot workflow tree (and its Docker volume mount) rather than a separate top-level directory. When `botId` is unset, fall back to `workflows/skills/`, mirroring the workflow fallback convention (builder call). |
 | 15 | Web search deferred; web fetch ships | Partner: "Let's skip web search for now. Web fetch is still in." `web_fetch` stays on `WebContentService` (always-available); `web_search` is cut from the tool inventory. Tavily (keyless default, keyed optional) is the pre-researched backend choice when search is revisited. |
-| 16 | `create_workflow` ships — submission only, no persistence | Partner: "I don't want the workflows saved - just for Musebot to be able to submit custom ones." The agent composes custom graphs in memory from `/object_info` schemas and submits them via `/prompt`; nothing is written to the workflow catalog, and `WorkflowService` remains read-only. |
+| 16 | `comfyui_create_workflow` ships — submission only, no persistence | Partner: "I don't want the workflows saved - just for Musebot to be able to submit custom ones." The agent composes custom graphs in memory from `/object_info` schemas and submits them via `/prompt`; nothing is written to the workflow catalog, and `WorkflowService` remains read-only. |
 | 17 | Agent conversations live in the bot's configured channels | Partner answered the venue question with: "channels." No literal Discord-thread lifecycle or routing; conversations ride the same channel surface as chat mode (`discordChannels`/`channelsDisallowed`), and the channel-keyed `ContextService` scoping stands. |
 | 18 | Skill packs are end-user-authored; bundled default set; tool-only access | Partner: "End users will [author them], but I do want to bundle a default set. You'll be helping me create those eventually. Skills should only be loaded and needed, and the agent should be able to list them, list their front matter, and read the entire skill as tool calls." No skill content is injected into prompts proactively; the agent lists skills, reads front matter, and reads full bodies via tools. Default packs are co-created with the agent post-release; end users author their own under `workflows/<botId>/skills/` (Decision 14). |
 | 19 | Bundled default packs deferred; future packs center on per-model prompting | Partner: "Defaults to be determined later, but they'll be centered around how to prompt specific models." The loader ships empty-tolerant; no pack list is committed for the release, and defaults are co-created with the agent after it ships. |
 | 20 | User docs ship alongside the release | Partner: "user docs are released alongside the app" — a `docs/agent/` page ships with the feature, mirroring `docs/chat/` and `docs/media/`. |
 | 21 | Queue-native segments: the agent loop interleaves with the task queue | Partner raised how agent work coexists with the queue, "especially in serial mode", and chose the segment design: "I agree with option 1 making the most sense." One queued task = one LLM turn plus its fast tool executions; a ComfyUI render ends the turn by enqueuing a *real* ComfyUI task (existing pipeline; retries, timeouts, and the LLM-unload wait stay intact), and its completion enqueues the next turn-task — other tasks interleave between segments instead of waiting out an entire conversation. Chained tools touching no long-running external system (skill reads, history/memory search, host metadata queries) execute within the same turn-task; the iteration cap bounds each one (builder call). Amended by Decision 23 — variation mutators are off the tool list; they attach to the enqueued render task instead. |
 | 22 | Tools validate their inputs where possible | Partner: "Tools should also validate when they can. For example, I don't think we can schema validate ComfyUI workflows, but we can validate the JSON syntax." Cheap syntactic checks happen at each tool boundary (e.g. JSON-parse composed workflow graphs before submission, argument sanity such as URL scheme or paging limits); deep schema validation stays with ComfyUI's `/prompt` server-side `node_errors`, whose results surface to the agent as observable output it can react to and correct. |
-| 23 | Media variation actions are toggles on `execute_workflow`, not standalone tools | Partner: "I think we should wrap retry/randomize/expand_prompt/guidance_scale as things the model can choose to toggle in execute_workflow." Random prompt, prompt expansion, guidance scale, and seed control become optional parameters of the single submission tool; the existing `IWorkflowMutator` set applies them to the enqueued render, and retry is subsumed by re-issuing the same call. |
+| 23 | Media variation actions are toggles on `comfyui_execute_workflow`, not standalone tools | Partner: "I think we should wrap retry/randomize/expand_prompt/guidance_scale as things the model can choose to toggle in execute_workflow." Random prompt, prompt expansion, guidance scale, and seed control become optional parameters of the single submission tool; the existing `IWorkflowMutator` set applies them to the enqueued render, and retry is subsumed by re-issuing the same call. |
 | 24 | Subagent: one-shot LLM completion as a tool | Partner: "We'll probably want subagent capability - the ability to call the LLM API with a prompt and retrieve the result." A `subagent` tool sends a prompt through the existing queued one-shot generate task (`getLlmGenerateTask` — the ExpandPromptMutator child-task pattern) and returns the content to the turn. The subagent receives no tools — single level of delegation, no nested agent loops. Optional dedicated model via config (config wins; falls back to the turn's model). |
-| 25 | Host listings: models (split per API kind) and nodes (ComfyUI) as tools | Partner: "We should probably add model listing (to ComfyUI/LLM API) and for ComfyUI, node listing," followed by: "list models should be split between comfyui_list_models and llm_list_models." `comfyui_list_models` exposes ComfyUI model-file enums from `/object_info`; `llm_list_models` exposes the LLM host catalogs (already probed via the host-flavor registry — Ollama `/api/tags`, OpenAI-compatible `/models`) — what hosts hold, not the configured `llm.models` pool. `comfyui_list_nodes` exposes ComfyUI node schemas (`GET /object_info`, `GET /object_info/{node_class}`) — the prerequisite data for `create_workflow` composition. An optional refresh toggle on `comfyui_list_models` preserves the partner's "refresh model listings" verb. |
+| 25 | Host listings: models (split per API kind) and nodes (ComfyUI) as tools | Partner: "We should probably add model listing (to ComfyUI/LLM API) and for ComfyUI, node listing," followed by: "list models should be split between comfyui_list_models and llm_list_models." `comfyui_list_models` exposes ComfyUI model-file enums from `/object_info`; `llm_list_models` exposes the LLM host catalogs (already probed via the host-flavor registry — Ollama `/api/tags`, OpenAI-compatible `/models`) — what hosts hold, not the configured `llm.models` pool. `comfyui_list_nodes` exposes ComfyUI node schemas (`GET /object_info`, `GET /object_info/{node_class}`) — the prerequisite data for `comfyui_create_workflow` composition. An optional refresh toggle on `comfyui_list_models` preserves the partner's "refresh model listings" verb. |
+| 26 | ComfyUI-domain tools carry the `comfyui_` prefix | Partner: "Things that are comfyui specific should be prefixed as such." The ComfyUI-facing inventory becomes `comfyui_discover_workflows`, `comfyui_execute_workflow`, `comfyui_create_workflow` (alongside `comfyui_list_models` and `comfyui_list_nodes`); host-agnostic tools (`web_fetch`, `channel_history_search`, `memory_search`, `list_skills`/`read_skill`, `subagent`) stay unprefixed, and `llm_list_models` keeps its API-kind prefix. |
 
 ## Tool inventory
 
@@ -106,19 +107,19 @@ What would make this a failure even if it works:
 | `memory_search` | existing memory DB | only when LTM feature enabled |
 | `list_skills` / front matter | SKILL.md front matter under `workflows/<botId>/skills/` (fallback `workflows/skills/`) | always |
 | `read_skill` | full SKILL.md body | always |
-| `discover_workflows` / template usage | workflow catalog | always (media features as available) |
-| `execute_workflow` (optional variation toggles — random prompt, prompt expansion, guidance scale, seed) | `ComfyUiClient` + `TaskQueue`; toggles apply `IWorkflowMutator` set to the enqueued render | media features as available |
-| `create_workflow` | direct ComfyUI HTTP API (`/object_info` schemas → graph JSON → `/prompt`); composed in memory, never persisted | always |
+| `comfyui_discover_workflows` / template usage | workflow catalog | always (media features as available) |
+| `comfyui_execute_workflow` (optional variation toggles — random prompt, prompt expansion, guidance scale, seed) | `ComfyUiClient` + `TaskQueue`; toggles apply `IWorkflowMutator` set to the enqueued render | media features as available |
+| `comfyui_create_workflow` | direct ComfyUI HTTP API (`/object_info` schemas → graph JSON → `/prompt`); composed in memory, never persisted | always |
 | `comfyui_list_models` | ComfyUI model-file enums (`/object_info`) | always |
 | `llm_list_models` | LLM host catalogs (Ollama `/api/tags`, OpenAI-compatible `/models`) | always |
-| `comfyui_list_nodes` | ComfyUI `GET /object_info` / `GET /object_info/{node_class}` node schemas | always (data source for `create_workflow`) |
+| `comfyui_list_nodes` | ComfyUI `GET /object_info` / `GET /object_info/{node_class}` node schemas | always (data source for `comfyui_create_workflow`) |
 | `subagent` | queued one-shot LLM generate task (`getLlmGenerateTask` + `TaskQueue`); no tools granted to the subagent | always |
 
 Final names/shape are the builder's; the inventory expresses *capability*. The
 ComfyUI-facing subset is fixed by the partner (Decision 12): query models, query
 nodes, refresh model listings, submit workflows, retrieve results — the tools
 above map onto exactly that surface. Variation controls (Decision 23) surface
-as `execute_workflow` parameters rather than separate tools, and the listing
+as `comfyui_execute_workflow` parameters rather than separate tools, and the listing
 tools (Decision 25) carry the query-models, query-nodes, and
 refresh-model-listings verbs explicitly.
 
@@ -186,7 +187,7 @@ A fresh builder review read this spec against the source. Resolutions recorded:
   pool restricts to tool-capable entries. Hosts without tool calling are
   feature-gated out (research floors in Constraints).
 - Mutator adapter (amended by Decision 23): mutators no longer run from direct
-  tool calls — `execute_workflow` attaches the selected variation mutators to
+  tool calls — `comfyui_execute_workflow` attaches the selected variation mutators to
   the enqueued render task, which runs them like media-mode button tasks do.
   Toggles compose (e.g. random prompt then expansion), so the media-mode
   "exactly one mutator must match" selection does not apply: the agent task
@@ -196,7 +197,7 @@ A fresh builder review read this spec against the source. Resolutions recorded:
   that enqueued the render.
 - "That one" resolution (amended by Decision 23): variation toggles always
   operate on the graph the current call submits — repeating a variation means
-  re-issuing the prior `execute_workflow` arguments from the agent's own
+  re-issuing the prior `comfyui_execute_workflow` arguments from the agent's own
   tool-call history, with no channel-wide prior-render targeting machinery.
   If a later release needs to re-render a generation the user points at
   retroactively, the hidden `state.json` attachment
@@ -214,7 +215,8 @@ A fresh builder review read this spec against the source. Resolutions recorded:
 - Generated media in context: attach files to the reply; the LLM context
   receives metadata (workflow, prompt, seed, sizes), not re-uploaded bytes.
 
-**Partner questions:** reactive posture, web search/backend, create_workflow
+**Partner questions:** reactive posture, web search/backend,
+comfyui_create_workflow scope,
 scope, conversation venue, and skill content ownership were all answered in
 conversation (Decisions 13, 15, 16, 17, 18).
 
