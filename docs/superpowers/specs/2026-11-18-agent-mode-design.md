@@ -97,6 +97,7 @@ What would make this a failure even if it works:
 | 24 | `llm_subagent`: one-shot LLM completion as a tool | Partner: "We'll probably want subagent capability - the ability to call the LLM API with a prompt and retrieve the result," with the tool prefixed per Decision 26 ("subagent - prefix with llm_"). An `llm_subagent` tool sends a prompt through the existing queued one-shot generate task (`getLlmGenerateTask` — the ExpandPromptMutator child-task pattern) and returns the content to the turn. The subagent receives no tools — single level of delegation, no nested agent loops. Optional dedicated model via config (config wins; falls back to the turn's model). |
 | 25 | Host listings: models (split per API kind) and nodes (ComfyUI) as tools | Partner: "We should probably add model listing (to ComfyUI/LLM API) and for ComfyUI, node listing," followed by: "list models should be split between comfyui_list_models and llm_list_models." `comfyui_list_models` exposes ComfyUI model-file enums from `/object_info`; `llm_list_models` exposes the LLM host catalogs (already probed via the host-flavor registry — Ollama `/api/tags`, OpenAI-compatible `/models`) — what hosts hold, not the configured `llm.models` pool. `comfyui_list_nodes` exposes ComfyUI node schemas (`GET /object_info`, `GET /object_info/{node_class}`) — the prerequisite data for `comfyui_create_workflow` composition. An optional refresh toggle on `comfyui_list_models` preserves the partner's "refresh model listings" verb. |
 | 26 | Domain prefixes: `comfyui_` (ComfyUI), `chat_` (Discord surface), `llm_` (LLM API), `musebot_` (internal services) | Partner: "Things that are comfyui specific should be prefixed as such," then, for the history tool: "channel_history_search - prefix with chat_", and for the memory tool: "memory_search should be musebot_memory_search". The ComfyUI-facing inventory becomes `comfyui_discover_workflows`, `comfyui_execute_workflow`, `comfyui_create_workflow` (alongside `comfyui_list_models` and `comfyui_list_nodes`), the Discord message-history tool becomes `chat_channel_history_search`, and the bot-internal memory tool becomes `musebot_memory_search`; `web_fetch` and `list_skills`/`read_skill` stay unprefixed, and the LLM-API tools `llm_list_models` and `llm_subagent` carry the `llm_` prefix. |
+| 27 | `comfyui_` tools gate on proper ComfyUI configuration | Partner: "comfyui_ tool calls will only be available if ComfyUI is properly configured." Every `comfyui_`-prefixed tool requires configured ComfyUI hosts, feature-probed like media mode (`FeatureService`); when unconfigured the tools are simply absent from the advertised tool set rather than erroring stubs. |
 
 ## Tool inventory
 
@@ -107,12 +108,12 @@ What would make this a failure even if it works:
 | `musebot_memory_search` | existing memory DB | only when LTM feature enabled |
 | `list_skills` / front matter | SKILL.md front matter under `workflows/<botId>/skills/` (fallback `workflows/skills/`) | always |
 | `read_skill` | full SKILL.md body | always |
-| `comfyui_discover_workflows` / template usage | workflow catalog | always (media features as available) |
-| `comfyui_execute_workflow` (optional variation toggles — random prompt, prompt expansion, guidance scale, seed) | `ComfyUiClient` + `TaskQueue`; toggles apply `IWorkflowMutator` set to the enqueued render | media features as available |
-| `comfyui_create_workflow` | direct ComfyUI HTTP API (`/object_info` schemas → graph JSON → `/prompt`); composed in memory, never persisted | always |
-| `comfyui_list_models` | ComfyUI model-file enums (`/object_info`) | always |
+| `comfyui_discover_workflows` / template usage | workflow catalog | ComfyUI configured (catalog reflects available media features) |
+| `comfyui_execute_workflow` (optional variation toggles — random prompt, prompt expansion, guidance scale, seed) | `ComfyUiClient` + `TaskQueue`; toggles apply `IWorkflowMutator` set to the enqueued render | ComfyUI configured; media features as available |
+| `comfyui_create_workflow` | direct ComfyUI HTTP API (`/object_info` schemas → graph JSON → `/prompt`); composed in memory, never persisted | ComfyUI configured |
+| `comfyui_list_models` | ComfyUI model-file enums (`/object_info`) | ComfyUI configured |
 | `llm_list_models` | LLM host catalogs (Ollama `/api/tags`, OpenAI-compatible `/models`) | always |
-| `comfyui_list_nodes` | ComfyUI `GET /object_info` / `GET /object_info/{node_class}` node schemas | always (data source for `comfyui_create_workflow`) |
+| `comfyui_list_nodes` | ComfyUI `GET /object_info` / `GET /object_info/{node_class}` node schemas | ComfyUI configured (data source for `comfyui_create_workflow`) |
 | `llm_subagent` | queued one-shot LLM generate task (`getLlmGenerateTask` + `TaskQueue`); no tools granted to the subagent | always |
 
 Final names/shape are the builder's; the inventory expresses *capability*. The
