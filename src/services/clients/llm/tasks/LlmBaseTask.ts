@@ -61,7 +61,12 @@ export abstract class LlmBaseTask<T> extends BaseTask<T> {
         || this.#featureService.hasFeature(SupportedFeature.Txt2Music)
         || this.#featureService.hasFeature(SupportedFeature.Txt2Vid))
     ) {
-      if (this.isCompanionChannelBusy(ResourceType.Media, this.#comfyUiClient.host)) {
+      // A busy companion media channel normally means a render is in flight.
+      // A child LLM task (e.g. prompt expansion) is the exception: its parent
+      // media task is busy waiting on this task's result and has not started
+      // rendering, so freeing ComfyUI memory is safe and keeps the previous
+      // render's models from competing with the LLM for VRAM.
+      if (!this.isChild && this.isCompanionChannelBusy(ResourceType.Media, this.#comfyUiClient.host)) {
         this.logger.info('Skipping the ComfyUI free(); a render is currently in progress.');
         return;
       }

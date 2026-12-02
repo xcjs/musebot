@@ -199,5 +199,20 @@ describe('LlmBaseTask', () => {
 
       expect(mockComfyUiClient.free).not.toHaveBeenCalled();
     });
+
+    it('should call comfyUi.free() for a child task even when a media task is busy', async (): Promise<void> => {
+      // The busy channel is the child task's own parent (e.g. an expand prompt
+      // media task waiting on this LLM result) — not an in-flight render — so
+      // freeing ComfyUI memory must still happen before calling the LLM.
+      mockTaskQueue = createMockTaskQueue((): boolean => true);
+      task = new TestableLlmTask(createMockServices(
+        mockConfig, mockLogger, mockFeatureService, mockComfyUiClient, mockLlmClient, mockTaskQueue
+      ));
+      task.isChild = true;
+
+      await task.preProcess();
+
+      expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
+    });
   });
 });
