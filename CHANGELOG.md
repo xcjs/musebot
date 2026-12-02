@@ -2,18 +2,6 @@
 
 All notable changes to Musebot are documented in this file.
 
-## [10.2.0] — 2026-12-02
-
-### Added
-
-- **Workflow skill files.** A workflow can carry an optional Markdown skill file next to its JSON (`<workflow-name>.md` alongside `<workflow-name>.json` under the `workflows/` tree); `WorkflowService` loads it as the workflow's `skillString`, and `MessageToMusicMutator` appends its guidance to song-prompt instructions. The per-model prompt guidance formerly embedded in the code was removed in favor of these files, unreadable skill files produce a warning instead of failing the workflow load, and the bundled music workflows (ACE-Step, MiniMax Music 3, YuE2) now ship skill files. `TimeSignature` values in song prompts are validated to the documented `4`, `3`, and `6`. Documented in the media docs.
-- **Refreshed bundled workflow catalog.** New txt2music workflows for YuE2, YuE2 remastered, MiniMax Music 3, MiniMax Music 3 remastered, ACE-Step 1.5 SFT XL, and ACE-Step 1.5 SFT XL remastered (renamed from `ace-step-1.5-xl`); a new MiniMax H3 txt2vid workflow; txt2music duration bounds raised to 150–390 seconds; two-space JSON formatting normalized across the catalog; and refreshed bundled image workflow examples (wallpaperer, tallpaperer, Flux, DreamShaper, Pixel, and the shared img2img set).
-- **Agent mode design spec.** `docs/superpowers/specs/2026-11-18-agent-mode-design.md` now carries the full agent-mode design: goals and constraints, 56 recorded decisions, the 34-tool capability-gated surface, the accepted damage-assessment posture, and the builder checklist for the upcoming implementation.
-
-### Fixed
-
-- **Serial mode frees ComfyUI memory before child LLM tasks.** Child LLM tasks spawned by media tasks (e.g. expand-prompt jobs) skipped `comfyUiClient.free()` because their busy companion media channel was actually their own parent media task awaiting the child's result rather than rendering, so the previous render's models stayed resident in VRAM across every sequential LLM call. Child tasks now always free ComfyUI before calling the LLM — safe in serial mode, where no render can be in flight while a child LLM task runs.
-
 ## [10.1.4] — 2026-11-28
 
 ### Fixed
