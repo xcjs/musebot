@@ -122,6 +122,10 @@ What would make this a failure even if it works:
 | 47 | `comfyui_discover_workflows` removed from the surface | Partner: "Remove discover workflows." Listing is now `comfyui_list_workflows`'s role (Decision 46) — locally saved catalog workflows plus the bundled presets — making discover's workflow-catalog listing redundant. |
 | 48 | `chat_attach_media` replaced by `chat_reply` with optional attachments | Partner: "Oh, we should replace chat_attach_media with chat_reply and attachments should be an optional parameter." The attach tool (Decision 31) becomes `chat_reply` — the agent sends the turn's reply through the tool, with attachments an optional parameter carrying media bytes it already holds (e.g. fetched from `chat_fetch_message`) instead of a dedicated attach-only tool. Media stays held in memory, flows through the reply service on the same path as render output (Decision 3, whose automatic attachment is unchanged), and stays bound by Discord's attachment size/count limits; never written to disk (Anti-goals). Amended by Decision 49 — the example attachment source is now named `chat_read_message`. |
 | 49 | `chat_fetch_message` renamed `chat_read_message` | Partner: "Let's transform chat_fetch_message to chat_read_message." The message-read tool joins the read-side naming of `skill_read` (Decision 37), `memory_read` (Decision 40), and `comfyui_read_workflow` (Decision 42); capability is unchanged — sender/member info, attachment metadata, and attachment bytes held in memory (Decision 28). |
+| 50 | `comfyui_fetch_results` retrieves completed job outputs | Partner: "Let's create all three of your comfyui proposals from the table," adopting the assistant's three ComfyUI gap-filling proposals. `comfyui_fetch_results` retrieves a completed job's outputs by `prompt_id` — the same `/history` surface the media client already polls (Decision 33) — returning attachment metadata plus output bytes held in memory, never written to disk (Anti-goals). Complements `comfyui_queue_status`, which covers in-flight and pending work only: without it, a finished render reaches the agent once through the auto-attached reply (Decision 3) and then lives on transient Discord CDN URLs. Retrieved bytes feed `llm_analyze_media` (Decision 29) and the media binding on `comfyui_execute_workflow` — e.g. chaining a prior render into img2img/img2vid. |
+| 51 | `comfyui_interrupt` cancels the executing job | Partner (same instruction as Decision 50). Fills the control gap left by `comfyui_queue_status`'s monitor-only surface (Decision 33): the agent can watch a runaway render but not stop it. `comfyui_interrupt` (`POST /interrupt`) cancels the currently executing job, scoped to jobs the agent itself submitted — provenance follows the Decision 44 pattern (a builder call); the shared queue is untouched. |
+| 52 | `comfyui_system_stats` exposes host context | Partner (same instruction as Decision 50). A read-only pre-submission signal — GPU, VRAM, queue depth, ComfyUI version via `GET /system_stats` — so the agent can right-size a workflow (model choice, resolution, batch) before discovering capacity through failed runs. |
+| 53 | `comfyui_estimate` predicts a job's duration | Partner: "What about a comfyui_estimate to estimate how long a task will take?" A pre-submission estimate for a catalog workflow (or an in-context graph): recent measured durations — submitted-to-completed timings of the agent's own jobs, averaged per workflow with a global fallback (Decision 50's history backing) — plus queue-position arithmetic over Decision 52's queue/depth signals. The output is an explicit heuristic range, not a guarantee; ComfyUI exposes no ETA field, so duration bookkeeping and the averaging window are builder calls alongside the Decision 50-51 provenance/run-evidence work. Completes the plan → estimate → execute (`comfyui_execute_workflow`) → monitor/interrupt arc. |
 
 ## Tool inventory
 
@@ -144,6 +148,7 @@ What would make this a failure even if it works:
 | `skill_update` (edit a pack's body and/or front matter) | skills-tree write under `workflows/<botId>/skills/` (fallback `workflows/skills/`); readonly skills rejected like `skill_delete` (Decision 41) | always; per-skill read-only guard |
 | `skill_search` (text matches across skill names, front matter, and bodies) | local search over the skills tree (exact shape a builder call) | always |
 | `comfyui_list_workflows` (list locally saved workflows + bundled presets) | read-only workflow catalog read over the user-authorable `workflows/` tree plus `workflows/examples` (Decision 46) | ComfyUI configured |
+| `comfyui_estimate` (estimated duration for a workflow) | heuristic: per-workflow averages of recent agent-submitted run durations plus queue-position arithmetic (Decisions 51-53); bookkeeping a builder call | ComfyUI configured; returns an explicit estimate range, not a guarantee |
 | `comfyui_execute_workflow` (optional variation toggles — random prompt, prompt expansion, guidance scale, seed; optional media binding — a fetched attachment base64-inlined into a base64-load node input) | `ComfyUiClient` + `TaskQueue`; toggles apply `IWorkflowMutator` set to the enqueued render | ComfyUI configured; media features as available |
 | `comfyui_create_workflow` (scaffold a Musebot workflow template) | workflow catalog write to the user-authorable, Docker-mounted `workflows/` tree (`workflows/<botId>/<featureType>/`, fallback `workflows/<featureType>/`); exact template contents a builder call (Decision 42) | ComfyUI configured |
 | `comfyui_read_workflow` (fetch a catalog workflow's JSON) | workflow catalog read (Decision 42) | ComfyUI configured |
@@ -155,6 +160,9 @@ What would make this a failure even if it works:
 | `comfyui_list_nodes` | ComfyUI `GET /object_info` / `GET /object_info/{node_class}` node schemas | ComfyUI configured (data source for workflow authoring and the validate dry-run) |
 | `file_mark_readonly` (one-way readonly lock on agent-authored files) | sets an immutable read-only marker on files the agent created — catalog workflows (require a successful run first) and skill packs; no undo; locked files join the Decision 38/43 guard (Decision 44) | always; lock provenance and run evidence a builder call |
 | `comfyui_queue_status` (in-flight and pending render jobs) | ComfyUI HTTP API queue/history endpoints (same surface the client's `queuePrompt`/history polling drives) | ComfyUI configured |
+| `comfyui_fetch_results` (completed job outputs by `prompt_id`) | ComfyUI HTTP API history endpoint (Decision 33's backing); output bytes held in memory, never written to disk (Decision 50) | ComfyUI configured |
+| `comfyui_interrupt` (cancel the currently executing job) | `POST /interrupt` on the executing host (Decision 51) | ComfyUI configured; restricted to agent-submitted jobs |
+| `comfyui_system_stats` (GPU, VRAM, queue depth, version) | ComfyUI `GET /system_stats` (Decision 52) | ComfyUI configured |
 | `llm_subagent` | queued one-shot LLM generate task (`getLlmGenerateTask` + `TaskQueue`); no tools granted to the subagent; optional per-call model selection (Decision 45) | always |
 | `llm_analyze_media` (vision on fetched image/video/audio attachments) | multimodal one-shot generate (`getLlmGenerateTask` + `TaskQueue`, media payload in request) | model declares the input modality (config wins) |
 
@@ -165,7 +173,11 @@ above map onto exactly that surface. Variation controls (Decision 23) surface
 as `comfyui_execute_workflow` parameters rather than separate tools, and the listing
 tools (Decision 25) carry the query-models, query-nodes, and
 refresh-model-listings verbs explicitly, and `comfyui_queue_status` (Decision 33)
-completes retrieve-results for in-flight jobs.
+completes retrieve-results for in-flight jobs. Extended by Decisions 50-53:
+`comfyui_fetch_results` completes retrieve-results for finished jobs as well,
+`comfyui_interrupt` and `comfyui_system_stats` add job control and host
+context beyond the fixed subset, and `comfyui_estimate` adds pre-submission
+duration estimation (partner-adopted).
 
 ## Approaches
 
