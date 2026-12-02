@@ -127,6 +127,7 @@ What would make this a failure even if it works:
 | 52 | `comfyui_system_stats` exposes host context | Partner (same instruction as Decision 50). A read-only pre-submission signal — GPU, VRAM, queue depth, ComfyUI version via `GET /system_stats` — so the agent can right-size a workflow (model choice, resolution, batch) before discovering capacity through failed runs. |
 | 53 | `comfyui_estimate` predicts a job's duration | Partner: "What about a comfyui_estimate to estimate how long a task will take?" A pre-submission estimate for a catalog workflow (or an in-context graph): recent measured durations — submitted-to-completed timings of the agent's own jobs, averaged per workflow with a global fallback (Decision 50's history backing) — plus queue-position arithmetic over Decision 52's queue/depth signals. The output is an explicit heuristic range, not a guarantee; ComfyUI exposes no ETA field, so duration bookkeeping and the averaging window are builder calls alongside the Decision 50-51 provenance/run-evidence work. Completes the plan → estimate → execute (`comfyui_execute_workflow`) → monitor/interrupt arc. |
 | 54 | The agent is notified when its render completes | Partner: "When an agent renders media, it can send a reply or call other tools while waiting, but when a job completes, the agent should be notified with the completed media and the original message, and all original data." Rendering is asynchronous to the agent's turn — it may reply (`chat_reply`, Decision 48) or call other tools while the job executes. On completion the agent receives a notification turn carrying the completed media, the original message, and all original data — the context the agent had at submission — so it can deliver or act on the result in that turn. Media still travels in memory, never to disk (Anti-goals); notification construction and routing are builder calls (provenance per Decisions 50-51). |
+| 55 | The tool surface gates by capability, not per-tool config | Partner: "Capability-shaped." — answering whether the tool list is config-shaped or purely capability-shaped. Gating comes only from feature/host availability as probed at startup (hosts configured, workflows present, LTM enabled, tool-capable models): a bot with no ComfyUI hosts has no `comfyui_` tools and LTM presence gates the `memory_` tools, but there is no per-tool or per-bot allowlist for disabling individual tools within an available capability. |
 
 ## Tool inventory
 
@@ -231,7 +232,9 @@ A fresh builder review read this spec against the source. Resolutions recorded:
   are mode-agnostic in `BaseDiscordClient`.
 - Workflow authoring has no precedent: `WorkflowService` has zero write/persist
   surface — creation is genuinely all-new code. With Decision 16 (no
-  persistence) it stays that way: composition + submission only.
+  persistence) it stays that way: composition + submission only. Amended by
+  Decision 42 — persistence arrived: `comfyui_create_workflow` scaffolds
+  templates and the CRUD tools persist to the user-authorable tree.
 
 **Builder's calls** (settled here so the partner can veto):
 
@@ -280,6 +283,7 @@ conversation (Decisions 13, 15, 16, 17, 18).
 ## Open items
 
 1. ~~Workflow-creation mechanism~~ — resolved: native direct ComfyUI HTTP API (Approaches).
+   Persistence posture resolved further by Decision 42 (template scaffold + CRUD).
 2. ~~Web search backend~~ — resolved by partner: deferred for now (Decision 15);
    web fetch ships on `WebContentService`. Tavily is the recommended backend
    when search is revisited.
@@ -301,6 +305,14 @@ conversation (Decisions 13, 15, 16, 17, 18).
   cheap syntactic validation at every tool boundary, with deeper schema errors
   coming back from ComfyUI `/prompt` `node_errors`), how media
   attachments flow through the reply service.
+- Surface additions (Decisions 42-54): workflow template scaffolding contents
+  (42), per-workflow and per-skill read-only markers (43, 38),
+  `file_mark_readonly` lock provenance and run evidence (44),
+  `memory_create`/`memory_update`/`memory_delete` entry-store backing (40),
+  `llm_subagent` per-call model validation (45), `comfyui_estimate` duration
+  bookkeeping and averaging window (53), and the Decision 54 completion
+  notification — a new agent turn carrying the finished media, the original
+  message, and all original data, routed when a render segment completes.
 - Slash-command surface for the new mode (if any), help text (`AgentHelpService`).
 - Config surface (`bots[].mode: "agent"`; any agent-specific settings).
 - Tests (Jest, co-located) and docs site updates under `docs/`.
