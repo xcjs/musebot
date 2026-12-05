@@ -401,13 +401,15 @@ export class ComfyUiValidateWorkflowTool implements IAgentTool {
               continue;
             }
 
-            // Links arrive as [nodeId, outputIndex]; widget inputs as values.
-            const isLink = Array.isArray(spec)
-              && spec.length === 2
-              && typeof spec[1] === 'string'
-              && /COMBO|MODEL|CLIP|VAE|IMAGE|LATENT|MASK|CONDITIONING|CONTROL_NET|UPSCALE|NOISE|GUIDER|SAMPLER|SIGMAS/i.test(String(spec[1]))
-              ? false
-              : Array.isArray(spec);
+            // In /object_info, a required spec is either a 2-tuple
+            // [typeOrChoiceList, optionsObject] (a widget input) or, for a
+            // typed connection, [typeString, { type: 'model' }] style where
+            // `options.type` names the link type. Widget tuples carry
+            // plain-type options objects without `.type`.
+            const options = Array.isArray(spec) ? (spec[1] as unknown) : spec;
+            const linkType = (options as { type?: string } | undefined)?.type;
+            const isLink = typeof linkType === 'string'
+              && !['combo', 'int', 'float', 'string', 'boolean', 'number'].includes(linkType.toLowerCase());
 
             if (isLink) {
               continue; // Link inputs may be satisfied by connections; ComfyUI re-checks.
@@ -1113,24 +1115,29 @@ export class FileMarkReadonlyTool implements IAgentTool {
         return { ok: false, content: `Workflow '${target}' has never run successfully. Validation (a successful run) is required before locking.` };
       }
 
-      await fs.writeFile(`${filePath}.readonly`, '', 'utf8');
+      const markerPath = path.join(path.dirname(filePath), `.${path.basename(filePath)}.readonly`);
+      await fs.writeFile(markerPath, '', 'utf8');
       return { ok: true, content: `Workflow ${target} locked readonly (one-way).` };
     }
 
-    if (target.includes('/skills/')) {
+    if (target.includes('/skills/') || target.startsWith('skills/')) {
       const skillsPath = getSkillsBasePath(botId);
-      const resolved = path.resolve(skillsPath, target.replaceAll('\\', '/').replace(/^.*\/skills\//, ''));
+      const packRelative = target.replaceAll('\\', '/')
+        .replace(/^.*?workflows\/[^/]+\/skills\//u, '')
+        .replace(/^.*?\/skills\//u, '')
+        .replace(/^skills\//u, '');
+      const resolved = path.resolve(skillsPath, packRelative);
       const safe = resolved.startsWith(path.resolve(skillsPath));
 
       if (!safe) {
         return { ok: false, content: 'Invalid skill path.' };
       }
 
-      if (await isReadonly(resolved)) {
-        return { ok: false, content: 'Skill is already readonly.' };
-      }
-
-      await fs.writeFile(`${resolved}.readonly`, '', 'utf8');
+      // Skill packs are directories holding SKILL.md; the marker guards that
+      // file so the readonly check (which runs against SKILL.md) engages.
+      const skillFilePath = path.join(resolved, 'SKILL.md');
+      const markerPath = path.join(resolved, `.${path.basename(skillFilePath)}.readonly`);
+      await fs.writeFile(markerPath, '', 'utf8');
       return { ok: true, content: `Skill ${target} locked readonly (one-way).` };
     }
 

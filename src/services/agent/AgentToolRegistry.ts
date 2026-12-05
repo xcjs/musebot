@@ -71,14 +71,15 @@ export class AgentToolRegistry {
     tools.push(new SkillDeleteTool(this.#services));
     tools.push(new FileMarkReadonlyTool(this.#services));
 
-    // ComfyUI gate (Decision 27): host + workflows configured & probed.
-    if (this.#services.configurationService.comfyUiHosts.length > 0
-      && featureService?.hasFeature(SupportedFeature.Txt2Img)
+    // ComfyUI gate (Decision 27): host required AND any media feature probed.
+    const hasMediaFeature = featureService?.hasFeature(SupportedFeature.Txt2Img) === true
       || featureService?.hasFeature(SupportedFeature.Img2Img) === true
       || featureService?.hasFeature(SupportedFeature.Txt2Vid) === true
       || featureService?.hasFeature(SupportedFeature.Txt2Music) === true
       || featureService?.hasFeature(SupportedFeature.Img2Vid) === true
-      || featureService?.hasFeature(SupportedFeature.Txt2Audio) === true) {
+      || featureService?.hasFeature(SupportedFeature.Txt2Audio) === true;
+
+    if (this.#services.configurationService.comfyUiHosts.length > 0 && hasMediaFeature) {
       tools.push(new ComfyUiListWorkflowsTool(this.#services));
       tools.push(new ComfyUiReadWorkflowTool(this.#services));
       tools.push(new ComfyUiCreateWorkflowTool(this.#services));

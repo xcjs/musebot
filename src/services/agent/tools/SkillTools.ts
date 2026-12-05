@@ -41,7 +41,28 @@ interface ISkillIndexEntry {
 // Walks the skills tree and indexes packs (SKILL.md files inside their own
 // directories). Empty-tolerant (Decision 19).
 export async function indexSkills(botId: string | null): Promise<ISkillIndexEntry[]> {
-  const basePath = resolveSkillsBasePath(botId);
+  // Decision 37: the per-bot tree takes precedence, with the global
+  // `workflows/skills/` tree as fallback — both are indexed, so global packs
+  // remain visible when a per-bot tree exists. Name collisions resolve in
+  // favor of the per-bot pack (it is indexed last, overwriting the global
+  // entry in the name-keyed map).
+  const roots: string[] = [resolveSkillsBasePath(null)];
+
+  if (botId !== null) {
+    roots.push(resolveSkillsBasePath(botId));
+  }
+
+  const byName = new Map<string, ISkillIndexEntry>();
+  for (const base of roots) {
+    for (const entry of await indexSkillsTree(base)) {
+      byName.set(entry.name, entry);
+    }
+  }
+
+  return Array.from(byName.values());
+}
+
+async function indexSkillsTree(basePath: string): Promise<ISkillIndexEntry[]> {
   const entries: ISkillIndexEntry[] = [];
 
   async function walk(dir: string): Promise<void> {
