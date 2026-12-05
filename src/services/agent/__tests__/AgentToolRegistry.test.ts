@@ -1,0 +1,41 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { BotMode } from '../../../enums/BotMode.js';
+import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
+import { AgentToolRegistry } from '../AgentToolRegistry.js';
+
+function withBotFunction(botFunction: BotMode): ReturnType<typeof createMockServiceContainer> {
+  const services = createMockServiceContainer();
+  type Writable = { botFunction: BotMode };
+  const configurationService = services.configurationService as unknown as Writable;
+  configurationService.botFunction = botFunction;
+  return services;
+}
+
+describe('AgentToolRegistry', () => {
+  it('returns no tools for non-agent modes', () => {
+    const services = withBotFunction(BotMode.Chat);
+    const registry = new AgentToolRegistry(services);
+
+    expect(registry.buildTools()).toHaveLength(0);
+  });
+
+  it('builds the always-available chat + skill + web + llm surface in agent mode', () => {
+    const services = withBotFunction(BotMode.Agent);
+    const registry = new AgentToolRegistry(services);
+    const names = registry.buildTools().map(tool => tool.name);
+
+    for (const expected of [
+      'chat_channel_search', 'chat_read_recent', 'chat_read_since', 'chat_read_message',
+      'chat_read_channel', 'chat_read_server', 'chat_react', 'chat_reply',
+      'web_fetch', 'web_search', 'web_search_list_providers',
+      'llm_list_models', 'llm_subagent',
+      'skill_list', 'skill_read', 'skill_search', 'skill_create', 'skill_update', 'skill_delete',
+      'file_mark_readonly'
+    ]) {
+      expect(names).toContain(expected);
+    }
+
+    expect(names).not.toContain('memory_search');
+  });
+});

@@ -1,0 +1,452 @@
+// Discord chat-surface tools (Decisions 26, 28, 34, 48, 49, 57-59).
+//
+// chat_channel_search: author-scoped message search (asker only).
+// chat_read_recent / chat_read_since: channel traffic (all participants),
+//   bot's configured channels only; snowflake-derived time boundary.
+// chat_read_message: sender + attachment metadata; attachment bytes in
+//   memory only.
+// chat_read_channel / chat_read_server: read-only metadata.
+// chat_react: emoji reaction on a message already surfaced to the conversation.
+// chat_reply: send the turn's reply; optional attachments from the media
+//   registry. This is how media reaches the user in agent mode.
+
+import {
+  BaseGuildTextChannel,
+  Client as DiscordClient,
+  Message as DiscordMessage,
+  SnowflakeUtil
+} from 'discord.js';
+
+import { IBotServiceContainer } from '../../IBotServiceContainer.js';
+import { toAttachmentBuilders } from './ComfyUiTools.js';
+import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+
+const MAX_FETCH = 100;
+const MAX_ATTACH_BYTES = 24 * 1024 * 1024;
+
+async function fetchChannelMessages(discordClient: DiscordClient, channelId: string, maxCount: number):
+  Promise<DiscordMessage[]> {
+  const channel = await discordClient.channels.fetch(channelId);
+
+  if (channel === null || !channel.isTextBased() || channel.isDMBased()) {
+    throw new Error(`Channel ${channelId} is not a fetchable guild text channel.`); 
+  }
+
+  if (!('messages' in channel)) {
+    throw new Error(`Channel ${channelId} has no message paging surface.`);
+  }
+
+  const collected: DiscordMessage[] = [];
+  let lastId: string | undefined;
+  let remaining = Math.min(maxCount, MAX_FETCH);
+
+  while (remaining > 0) {
+    const batch = await channel.messages.fetch({ limit: Math.min(remaining, 100), before: lastId });
+    const values = Array.from(batch.values());
+
+    if (values.length === 0) {
+      break;
+    }
+
+    collected.push(...values);
+    remaining -= values.length;
+    lastId = values[values.length - 1].id;
+
+    if (batch.size < 100) {
+      break;
+    }
+  }
+
+  return collected;
+}
+
+// Guards the tool to the bot's configured channels (Decision 55/57).
+function isConfiguredChannel(services: IBotServiceContainer, channelId: string): boolean {
+  const configurationService = services.configurationService;
+
+  if (configurationService.discordChannelsDisallowed.includes(channelId)) {
+    return false;
+  }
+
+  if (configurationService.discordChannels.length > 0
+    && !configurationService.discordChannels.includes(channelId)) {
+    return false;
+  }
+
+  return true;
+}
+
+function formatMessage(message: DiscordMessage): string {
+  const attachments = Array.from(message.attachments.values())
+    .map(attachment => `[attachment: ${attachment.name} (${attachment.contentType ?? 'unknown'}, ${attachment.size}B) ${attachment.url}]`)
+    .join(' ');
+
+  return `${message.createdAt.toISOString()} ${message.author.username}: ${message.content}`
+    + (attachments.length > 0 ? ` ${attachments}` : '');
+}
+
+export class ChatChannelSearchTool implements IAgentTool {
+  readonly name = 'chat_channel_search';
+  readonly description = 'Search this channel\'s history for your own messages (author-scoped) by keyword.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      query: { type: 'string', description: 'Text to match (case-insensitive).' },
+      max_results: { type: 'number', description: 'Maximum matches to return (default 20, cap 50).' }
+    },
+    required: ['query'],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const query = safeString(input['query']).toLowerCase();
+    if (query.length === 0) {
+      return { ok: false, content: 'The query parameter is required.' };
+    }
+
+    const maxResults = Math.min(Math.max(Number(input['max_results'] ?? 20), 1), 50);
+    const discordClient = context.services.discordClient;
+
+    if (!isConfiguredChannel(context.services, context.channelId)) {
+      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    const messages = await fetchChannelMessages(discordClient, context.channelId, MAX_FETCH);
+    const matches = messages.filter(message => message.author.id === context.userId
+      && message.content.toLowerCase().includes(query))
+      .slice(0, maxResults);
+
+    if (matches.length === 0) {
+      return { ok: true, content: 'No matching messages found in your channel history (recent window).' };
+    }
+
+    return { ok: true, content: matches.map(m => `${m.id} ${formatMessage(m)}`).join('\n') };
+  }
+}
+
+export class ChatReadRecentTool implements IAgentTool {
+  readonly name = 'chat_read_recent';
+  readonly description = 'Fetch the channel\'s most recent N messages (all participants).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      count: { type: 'number', description: 'Number of messages (default 10, cap 50).' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const count = Math.min(Math.max(Number(input['count'] ?? 10), 1), 50);
+
+    if (!isConfiguredChannel(context.services, context.channelId)) {
+      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    const messages = await fetchChannelMessages(
+      context.services.discordClient, context.channelId, count);
+
+    return { ok: true, content: messages.map(m => `${m.id} ${formatMessage(m)}`).join('\n') };
+  }
+}
+
+export class ChatReadSinceTool implements IAgentTool {
+  readonly name = 'chat_read_since';
+  readonly description = 'Fetch the channel\'s messages newer than a relative duration (last 5 minutes, 1 hour, 1 day, etc.).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      duration: {
+        type: 'string',
+        description: 'A relative duration, e.g. "5m", "1h", "30m", "1d".'
+      }
+    },
+    required: ['duration'],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const match = /^(\d+)([smhd])$/.exec(safeString(input['duration']).trim());
+    if (match === null) {
+      return { ok: false, content: 'Duration must match <N><s|m|h|d>, e.g. "5m".' };
+    }
+
+    const amount = Number(match[1]);
+    const multiplier: Record<string, number> = {
+      s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000
+    };
+
+    const sinceMs = amount * multiplier[match[2]];
+    if (sinceMs > 7 * 86_400_000) {
+      return { ok: false, content: 'Duration is capped at 7 days.' };
+    }
+
+    if (!isConfiguredChannel(context.services, context.channelId)) {
+      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    // Snowflakes embed their creation time: derive the boundary snowflake.
+    const boundary = SnowflakeUtil.generate({ timestamp: new Date(Date.now() - sinceMs) });
+    const messages = await fetchChannelMessages(
+      context.services.discordClient, context.channelId, MAX_FETCH)
+      .then(all => all.filter(message => message.id > boundary.toString()));
+
+    return { ok: true, content: messages.map(m => `${m.id} ${formatMessage(m)}`).join('\n') };
+  }
+}
+
+export class ChatReadMessageTool implements IAgentTool {
+  readonly name = 'chat_read_message';
+  readonly description = 'Read a message: sender/member info, attachment metadata, and the attachment contents themselves (held in memory; use media ids later for replies or workflow inputs). Reference a message id from chat_channel_search/chat_read_recent, or omit for the message you are replying to.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      message_id: { type: 'string', description: 'A message id; omit for the current conversation\'s origin message.' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const messageId = input['message_id'] !== undefined
+      ? safeString(input['message_id'])
+      : context.originMessageId;
+
+    if (messageId === null) {
+      return { ok: false, content: 'No message id provided and no origin message is bound to this turn.' };
+    }
+
+    if (!isConfiguredChannel(context.services, context.channelId)) {
+      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    const channel = await context.services.discordClient.channels.fetch(context.channelId);
+    if (channel === null || !channel.isTextBased() || !('messages' in channel)) {
+      return { ok: false, content: 'The origin channel is not fetchable.' };
+    }
+
+    let message: DiscordMessage;
+    try {
+      const fetched = await channel.messages.fetch(messageId);
+      message = fetched;
+    } catch {
+      return { ok: false, content: `Message ${messageId} could not be fetched (deleted or out of scope).` };
+    }
+
+    const attachments: IMediaRecord[] = [];
+    const lines = [
+      `id: ${message.id}`,
+      `author: ${message.author.username} (${message.author.id})`,
+      `displayName: ${message.author.displayName}`,
+      `member roles: ${message.member?.roles.cache.map(role => role.name).join(', ') ?? 'none'}`,
+      `created: ${message.createdAt.toISOString()}`,
+      `content: ${message.content}`
+    ];
+
+    let index = 0;
+    for (const attachment of message.attachments.values()) {
+      const metaLine = `attachment: ${attachment.name} (${attachment.contentType ?? 'unknown'}, ${attachment.size}B)`;
+
+      // Size cap (builder call, Decision 28).
+      if (attachment.size > MAX_ATTACH_BYTES) {
+        lines.push(`${metaLine} — skipped: over the ${MAX_ATTACH_BYTES} byte in-memory cap.`);
+        continue;
+      }
+
+      if (attachment.url.startsWith('http')) {
+        try {
+          const response = await fetch(attachment.url, { signal: AbortSignal.timeout(30000) });
+          if (!response.ok) {
+            lines.push(`${metaLine} — download failed (HTTP ${response.status}).`);
+            continue;
+          }
+
+          const buffer = Buffer.from(await response.arrayBuffer());
+          const mediaId = `${message.id}-a${index++}`;
+
+          context.mediaRegistry.set(mediaId, {
+            id: mediaId,
+            filename: attachment.name ?? `attachment-${mediaId}`,
+            contentType: attachment.contentType ?? 'application/octet-stream',
+            bytes: buffer,
+            sourceTool: this.name,
+            sourceDetail: { messageId: message.id, url: attachment.url }
+          });
+
+          lines.push(`${metaLine} — media id ${mediaId} (${buffer.length} bytes held in memory).`);
+        } catch (error) {
+          lines.push(`${metaLine} — download error: ${(error as Error).message}`);
+        }
+      }
+    }
+
+    return { ok: true, media: attachments.length > 0 ? attachments : undefined, content: lines.join('\n') };
+  }
+}
+
+export class ChatReadChannelTool implements IAgentTool {
+  readonly name = 'chat_read_channel';
+  readonly description = 'Read a channel\'s metadata (name, type, topic, parent, position, slowmode). Defaults to this channel.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      channel_id: { type: 'string', description: 'A channel id; omit for this channel.' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const channelId = input['channel_id'] !== undefined ? safeString(input['channel_id']) : context.channelId;
+
+    if (!isConfiguredChannel(context.services, channelId)
+      && channelId !== context.channelId) {
+      return { ok: false, content: 'That channel is outside the bot\'s configured channels.' };
+    }
+
+    const channel = await context.services.discordClient.channels.fetch(channelId);
+    if (channel === null) {
+      return { ok: false, content: `Channel ${channelId} not found.` };
+    }
+
+    const text = channel instanceof BaseGuildTextChannel
+      ? {
+        id: channel.id, name: channel.name, type: channel.type,
+        topic: channel.topic ?? null, parent: channel.parentId,
+        position: channel.position, slowmode: channel.rateLimitPerUser
+      }
+      : { id: channel.id, type: channel.type };
+
+    return { ok: true, content: JSON.stringify(text, null, 2) };
+  }
+}
+
+export class ChatReadServerTool implements IAgentTool {
+  readonly name = 'chat_read_server';
+  readonly description = 'Read the hosting server\'s metadata (name, id, description, member count, roles, channel tree).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {},
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    if (context.guildId === null) {
+      return { ok: false, content: 'This conversation is not in a server.' };
+    }
+
+    const guild = await context.services.discordClient.guilds.fetch(context.guildId);
+    const channels = Array.from((await guild.channels.fetch()).values())
+      .filter(channel => channel !== null && isConfiguredChannel(context.services, channel.id))
+      .map(channel => `${channel?.name ?? '?'} (${channel?.id})`);
+
+    return {
+      ok: true,
+      content: JSON.stringify({
+        id: guild.id,
+        name: guild.name,
+        description: guild.description ?? null,
+        memberCount: guild.memberCount,
+        roles: guild.roles.cache.map(role => ({ id: role.id, name: role.name })).slice(0, 30),
+        configuredChannels: channels
+      }, null, 2)
+    };
+  }
+}
+
+export class ChatReactTool implements IAgentTool {
+  readonly name = 'chat_react';
+  readonly description = 'Add an emoji reaction to a message already surfaced in this conversation (from chat_channel_search / chat_read_recent / the origin message).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      message_id: { type: 'string', description: 'A message id from this conversation.' },
+      emoji: { type: 'string', description: 'A unicode emoji or custom emoji reference.' }
+    },
+    required: ['emoji'],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const messageId = input['message_id'] !== undefined ? safeString(input['message_id']) : context.originMessageId;
+    const emoji = safeString(input['emoji']);
+
+    if (messageId === null) {
+      return { ok: false, content: 'No message id provided and no origin message bound.' };
+    }
+    if (emoji.length === 0 || emoji.length > 64) {
+      return { ok: false, content: 'Provide a single emoji.' };
+    }
+
+    const channel = await context.services.discordClient.channels.fetch(context.channelId);
+    if (channel === null || !('messages' in channel)) {
+      return { ok: false, content: 'The origin channel is not fetchable.' };
+    }
+
+    try {
+      const message = await channel.messages.fetch(messageId);
+      await message.react(emoji);
+      return { ok: true, content: `Reacted to ${messageId} with ${emoji}.` };
+    } catch (error) {
+      return { ok: false, content: `Reaction failed: ${(error as Error).message}` };
+    }
+  }
+}
+
+export class ChatReplyTool implements IAgentTool {
+  readonly name = 'chat_reply';
+  readonly description = 'Send a reply in this conversation. Optional media: comma-separated media ids (from chat_read_message or comfyui_fetch_results) to attach. Discord\'s attachment limits apply.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      text: { type: 'string', description: 'The reply text (markdown supported).' },
+      media_ids: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Media ids to attach (0-9).'
+      }
+    },
+    required: ['text'],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const text = safeString(input['text']).slice(0, 2000);
+    const mediaIdList = Array.isArray(input['media_ids'])
+      ? (input['media_ids'] as unknown[]).map(id => (typeof id === 'string' ? id : '')).filter(id => id.length > 0).slice(0, 9)
+      : [];
+
+    const missing = mediaIdList.filter(id => !context.mediaRegistry.has(id));
+    if (missing.length > 0) {
+      return { ok: false, content: `Unknown media id(s): ${missing.join(', ')}.` };
+    }
+
+    const channel = await context.services.discordClient.channels.fetch(context.channelId);
+    if (channel === null || !channel.isTextBased() || channel.isDMBased()
+      || !('send' in channel)) {
+      return { ok: false, content: 'The origin channel is not replyable.' };
+    }
+
+    const attachments = mediaIdList
+      .map(id => context.mediaRegistry.get(id))
+      .filter((record): record is IMediaRecord => record !== undefined);
+
+    try {
+      await channel.send({
+        content: text.length > 0 ? text : undefined,
+        files: toAttachmentBuilders(attachments)
+      });
+
+      const lines = attachments.map(record => `attached: ${record.id} (${record.filename}, ${record.bytes.length}B)`);
+      return { ok: true, content: `Reply sent.${lines.length > 0 ? `\n${lines.join('\n')}` : ''}` };
+    } catch (error) {
+      return { ok: false, content: `Discord rejected the reply: ${(error as Error).message}` };
+    }
+  }
+}
+
+
+function safeString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}

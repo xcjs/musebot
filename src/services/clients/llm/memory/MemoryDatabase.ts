@@ -349,4 +349,116 @@ export class MemoryDatabase {
     this.#db.close();
     this.#logger.info('Memory database closed.');
   }
+
+  // ---- Agent-mode surface (user-scoped) ---------------------------------
+
+  // User-scoped similarity query (agent memory_search): the over-fetch /
+  // re-rank pattern with an author filter so foreign users' vectors cannot
+  // consume top-K slots.
+  queryUserMemories(embedding: number[], serverId: string, userId: string, embeddingModel: string, topK: number): MemoryRecord[] {
+    const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
+    const fetchK = topK * 4;
+
+    const stmt = this.#db.prepare(`
+      SELECT vec.rowid, vec.distance, msg.content
+      FROM ${vecTable} vec
+      JOIN LlmChatMessage msg ON msg.id = vec.rowid
+      WHERE vec.embedding MATCH ?
+              AND vec.k = ?
+              AND msg.serverId = ?
+              AND msg.userId = ?
+              AND msg.embeddingModel = ?
+      ORDER BY vec.distance
+      LIMIT ?
+    `);
+
+    return (stmt.all(JSON.stringify(embedding), fetchK, serverId, userId, embeddingModel, topK) as MemoryRecord[]);
+  }
+
+  // Server-agnostic user-scoped query: the KNN limit plus an author filter
+  // (serverId unconstrained so DMs and any server's rows are searchable,
+  // always scoped to the asker).
+  queryUserMemoriesAcrossServers(embedding: number[], userId: string, embeddingModel: string, topK: number): MemoryRecord[] {
+    const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
+    const fetchK = topK * 4;
+
+    const stmt = this.#db.prepare(`
+      SELECT vec.rowid, vec.distance, msg.content
+      FROM ${vecTable} vec
+      JOIN LlmChatMessage msg ON msg.id = vec.rowid
+      WHERE vec.embedding MATCH ?
+              AND vec.k = ?
+              AND msg.userId = ?
+              AND msg.embeddingModel = ?
+      ORDER BY vec.distance
+      LIMIT ?
+    `);
+
+    return (stmt.all(JSON.stringify(embedding), fetchK, userId, embeddingModel, topK) as MemoryRecord[]);
+  }
+
+  // Agent CRUD entry store (Decision 40): a dedicated table alongside the
+  // existing chat-record schema; entries are author-scoped.
+  #ensureEntryTable(): void {
+    this.#db.exec(`
+      CREATE TABLE IF NOT EXISTS AgentMemoryEntry (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT NOT NULL,
+        serverId TEXT,
+        text TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_AgentMemoryEntry_userId ON AgentMemoryEntry(userId);
+    `);
+  }
+
+  createMemoryEntry(userId: string, serverId: string | null, text: string): number {
+    this.#ensureEntryTable();
+
+    const createdAt = new Date().toISOString();
+    const result = this.#db.prepare(
+      'INSERT INTO AgentMemoryEntry (userId, serverId, text, createdAt) VALUES (?, ?, ?, ?)'
+    ).run(userId, serverId, text, createdAt);
+
+    return Number(result.lastInsertRowid);
+  }
+
+  getMemoryEntriesById(ids: number[], userId: string): Array<{ id: number; text: string; createdAt: string }> {
+    this.#ensureEntryTable();
+
+    const placeholders = ids.map(() => '?').join(',');
+    return this.#db.prepare(
+      `SELECT id, text, createdAt FROM AgentMemoryEntry WHERE id IN (${placeholders}) AND userId = ?`
+    ).all(...ids, userId) as Array<{ id: number; text: string; createdAt: string }>;
+  }
+
+  searchMemoryEntries(userId: string, query: string, limit: number): Array<{ id: number; text: string; createdAt: string }> {
+    this.#ensureEntryTable();
+
+    return this.#db.prepare(
+      `SELECT id, text, createdAt FROM AgentMemoryEntry
+       WHERE userId = ? AND text LIKE ? COLLATE NOCASE
+       ORDER BY createdAt DESC LIMIT ?`
+    ).all(userId, `%${query.replaceAll('%', '\\%').replaceAll('_', '\\_')}%`, limit) as Array<{ id: number; text: string; createdAt: string }>;
+  }
+
+  updateMemoryEntry(id: number, userId: string, text: string): boolean {
+    this.#ensureEntryTable();
+
+    const result = this.#db.prepare(
+      'UPDATE AgentMemoryEntry SET text = ? WHERE id = ? AND userId = ?'
+    ).run(text, id, userId);
+
+    return result.changes > 0;
+  }
+
+  deleteMemoryEntry(id: number, userId: string): boolean {
+    this.#ensureEntryTable();
+
+    const result = this.#db.prepare(
+      'DELETE FROM AgentMemoryEntry WHERE id = ? AND userId = ?'
+    ).run(id, userId);
+
+    return result.changes > 0;
+  }
 }

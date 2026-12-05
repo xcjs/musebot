@@ -49,8 +49,11 @@
       // Musebot primary functionality — determines the bot's main mode of operation.
       //   "chat" — for large language model integration (any OpenAI-compatible host)
       //   "media" — for audio/images/video/etc. generation (ComfyUI)
+      //   "agent" — tool-calling agent mode: conversational LLM with a curated
+      //     tool surface (chat search/reply, web fetch/search, memory, skills,
+      //     ComfyUI execution) (see docs/agent/01-agent-mode.md)
       // Required: Required
-      // Values:   "chat" | "media"
+      // Values:   "chat" | "media" | "agent"
       "mode": "chat",
 
       // Whether the bot requires users to @mention it to reply.

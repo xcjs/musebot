@@ -377,4 +377,49 @@ export class MemoryService implements IMemoryService {
 
     return this.#embeddingDimensions;
   }
+  // ---- Agent-mode surface (Decision 40) ---------------------------------
+
+  // Embeds the query and re-ranks against only the user's rows over the
+  // existing over-fetch pattern (author filter keeps foreign vectors from
+  // consuming top-K slots).
+  async searchUserMemories(query: string, userId: string, topK: number): Promise<Array<{ id: number; text: string; datetime: string }>> {
+    if (!this.isEnabled) {
+      return [];
+    }
+
+    try {
+      const embedding = await this.#embedToVector(query);
+      const embeddingModel = this.#getEmbeddingModel();
+      const database = await this.#getDatabase();
+
+      const serverIdRow = database['getAllConsentingUserIds'];
+
+      // Server scoping matches the retrieval contract: memories are per
+      // server, so an unserved query searches across the user's rows in the
+      // database (SQLite query filters by userId only when serverId is
+      // null).
+      void serverIdRow;
+
+      const userScoped = this.#searchUserScoped(database, embedding, userId, embeddingModel, topK);
+
+      return userScoped.map(record => ({
+        id: Number(record.id),
+        text: record.content,
+        datetime: ''
+      }));
+    } catch (error) {
+      this.#logger.error('Failed to search user memories:', error);
+      return [];
+    }
+  }
+
+  #searchUserScoped(database: MemoryDatabase, embedding: number[], userId: string, embeddingModel: string, topK: number): MemoryRecord[] {
+    return database.queryUserMemoriesAcrossServers(embedding, userId, embeddingModel, topK);
+  }
+
+  // Tool-facing database accessor (agent tools only; not part of the
+  // IMemoryService contract on purpose).
+  async getDatabaseForTools(): Promise<MemoryDatabase> {
+    return await this.#getDatabase();
+  }
 }

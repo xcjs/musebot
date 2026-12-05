@@ -47,7 +47,10 @@ export class FeatureService implements IFeatureService {
         await this.#probeVisionCapability();
     }
 
-    if (this.#configurationService.botFunction === BotMode.Chat
+    // LTM gate widened to agent mode (builder check): the /memory consent
+    // flow is mode-independent, so the agent's memory_/* tools reuse it.
+    if ((this.#configurationService.botFunction === BotMode.Chat
+      || this.#configurationService.botFunction === BotMode.Agent)
       && this.#configurationService.llmHosts.length > 0
       && this.#configurationService.llmEmbeddingModel !== null) {
         this.#logger.info(`${SupportedFeature.LongTermMemory} supported.`);

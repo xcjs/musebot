@@ -5,9 +5,11 @@
 Musebot is a Discord bot that bridges multiple generative AI systems into
 Discord. It connects to **any OpenAI-compatible LLM platform** (Ollama,
 llama.cpp's `llama-server`, hosted APIs) for LLM chat and **ComfyUI** for media
-generation (images, video, audio, music). The bot operates in one of two modes
-configured via config: `chat` (LLM-powered conversation) or `media`
-(generative media via ComfyUI workflows).
+generation (images, video, audio, music). The bot operates in one of three
+modes configured via config: `chat` (LLM-powered conversation), `media`
+(generative media via ComfyUI workflows), or `agent` (a tool-calling agent
+loop with a curated surface — see `src/services/agent/` and
+`docs/agent/01-agent-mode.md`).
 
 - **Language:** TypeScript (ES2022, ESNext modules)
 - **Runtime:** Node.js

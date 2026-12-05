@@ -1,0 +1,101 @@
+// The agent tool registry (Decision 9: closed, curated; Decision 55:
+// capability-gated). Assembles every surface tool the agent mode exposes.
+
+import { BotMode } from '../../enums/BotMode.js';
+import { SupportedFeature } from '../features/enum/SupportedFeature.js';
+import { IBotServiceContainer } from '../IBotServiceContainer.js';
+import { ChatChannelSearchTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
+import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiInterruptTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
+import { IAgentTool } from './tools/IAgentTool.js';
+import { LlmAnalyzeMediaTool, LlmListModelsTool, LlmSubagentTool } from './tools/LlmTools.js';
+import { MemoryCreateTool, MemoryDeleteTool, MemoryReadTool, MemorySearchTool, MemoryUpdateTool } from './tools/MemoryTools.js';
+import { SkillCreateTool, SkillDeleteTool, SkillListTool, SkillReadTool, SkillSearchTool, SkillUpdateTool } from './tools/SkillTools.js';
+import { WebFetchTool } from './tools/WebFetchTool.js';
+import { WebSearchListProvidersTool, WebSearchTool } from './tools/WebSearchTool.js';
+
+export class AgentToolRegistry {
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  // Builds the tool set for this bot: capability-gated by probed features
+  // (Decision 55). Order is stable — the wire exposes it verbatim.
+  buildTools(): IAgentTool[] {
+    const tools: IAgentTool[] = [];
+    const featureService = this.#services.featureService;
+    const mode = this.#services.configurationService.botFunction;
+
+    if (mode !== BotMode.Agent) {
+      return tools;
+    }
+
+    // Always-available read surfaces (Decisions 55/62: no host probes).
+    tools.push(new ChatChannelSearchTool());
+    tools.push(new ChatReadRecentTool());
+    tools.push(new ChatReadSinceTool());
+    tools.push(new ChatReadMessageTool());
+    tools.push(new ChatReadChannelTool());
+    tools.push(new ChatReadServerTool());
+    tools.push(new ChatReactTool());
+    tools.push(new ChatReplyTool());
+
+    tools.push(new WebSearchTool());
+    tools.push(new WebSearchListProvidersTool(new WebSearchTool()));
+
+    tools.push(new WebFetchTool(this.#services.webContentService));
+    tools.push(new LlmListModelsTool(this.#services));
+    tools.push(new LlmSubagentTool(this.#services));
+
+    // Defensive: some host surfaces (tests) return null features — capability
+    // gating is best-effort there (Decision 55: capability-shaped).
+    if (featureService?.hasFeature(SupportedFeature.Vision) === true) {
+      tools.push(new LlmAnalyzeMediaTool(this.#services));
+    }
+
+    if (featureService?.hasFeature(SupportedFeature.LongTermMemory) === true) {
+      tools.push(new MemorySearchTool(this.#services));
+      tools.push(new MemoryReadTool(this.#services));
+      tools.push(new MemoryCreateTool(this.#services));
+      tools.push(new MemoryUpdateTool(this.#services));
+      tools.push(new MemoryDeleteTool(this.#services));
+    }
+
+    // Skill tools (markdown data; empty tree tolerated, Decision 19).
+    tools.push(new SkillListTool(this.#services));
+    tools.push(new SkillReadTool(this.#services));
+    tools.push(new SkillSearchTool(this.#services));
+    tools.push(new SkillCreateTool(this.#services));
+    tools.push(new SkillUpdateTool(this.#services));
+    tools.push(new SkillDeleteTool(this.#services));
+    tools.push(new FileMarkReadonlyTool(this.#services));
+
+    // ComfyUI gate (Decision 27): host + workflows configured & probed.
+    if (this.#services.configurationService.comfyUiHosts.length > 0
+      && featureService?.hasFeature(SupportedFeature.Txt2Img)
+      || featureService?.hasFeature(SupportedFeature.Img2Img) === true
+      || featureService?.hasFeature(SupportedFeature.Txt2Vid) === true
+      || featureService?.hasFeature(SupportedFeature.Txt2Music) === true
+      || featureService?.hasFeature(SupportedFeature.Img2Vid) === true
+      || featureService?.hasFeature(SupportedFeature.Txt2Audio) === true) {
+      tools.push(new ComfyUiListWorkflowsTool(this.#services));
+      tools.push(new ComfyUiReadWorkflowTool(this.#services));
+      tools.push(new ComfyUiCreateWorkflowTool(this.#services));
+      tools.push(new ComfyUiUpdateWorkflowTool(this.#services));
+      tools.push(new ComfyUiDeleteWorkflowTool(this.#services));
+      tools.push(new ComfyUiValidateWorkflowTool(this.#services));
+      tools.push(new ComfyUiExecuteWorkflowTool(this.#services));
+      tools.push(new ComfyUiListModelsTool());
+      tools.push(new ComfyUiListNodesTool());
+      tools.push(new ComfyUiQueueStatusTool());
+      tools.push(new ComfyUiFetchResultsTool());
+      tools.push(new ComfyUiInterruptTool());
+      tools.push(new ComfyUiSystemStatsTool());
+      tools.push(new ComfyUiEstimateTool());
+    }
+
+    return tools;
+  }
+}
+

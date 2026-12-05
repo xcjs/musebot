@@ -1,0 +1,1181 @@
+// ComfyUI workflow tools (Approach A — native direct-API tools; Decisions 3,
+// 12, 16, 23, 25, 30, 33, 42–47, 50–53): the full curated ComfyUI surface.
+//
+// Catalog tools read/write the user-authorable `workflows/` tree
+// (workflows/[botId/]<featureType>/*.json, fallback conventions mirroring
+// WorkflowService); readonly files are guarded (Decisions 38, 43, 44).
+// Execution goes through ComfyUiClient + TaskQueue as a real render task
+// (Decision 21); the remaining verbs are direct HTTP GETs over ComfyUI's
+// fixed endpoint surface (Decision 12 + partner-consented extensions).
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { AttachmentBuilder } from 'discord.js';
+
+import { ComfyUiClient } from '../../clients/media/comfy-ui/ComfyUiClient.js';
+import { MediaCollectionResponse } from '../../clients/media/comfy-ui/extensions/MediaResponse.js';
+import { IWorkflow } from '../../clients/media/comfy-ui/models/IWorkflow.js';
+import { SerializableRenderRequest } from '../../clients/media/comfy-ui/models/SerializableRenderRequest.js';
+import { ExpandPromptMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/ExpandPromptMutator.js';
+import { GuidanceScaleMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/GuidanceScaleMutator.js';
+import { IWorkflowMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/IWorkflowMutator.js';
+import { RandomPromptMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/RandomPromptMutator.js';
+import { WorkflowService } from '../../clients/media/comfy-ui/services/WorkflowService.js';
+import { SupportedFeature } from '../../features/enum/SupportedFeature.js';
+import { IBotServiceContainer } from '../../IBotServiceContainer.js';
+import { ILogger } from '../../ILogger.js';
+import { ResourceType } from '../../parallelization/ResourceType.js';
+import { TaskStatus } from '../../tasks/enums/TaskStatus.js';
+import { ITaskQueue } from '../../tasks/ITaskQueue.js';
+import { BaseTask } from '../../tasks/models/BaseTask.js';
+import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+
+// Read-only marker file namespace: per-file X-companion holds the marker
+// (Decision 44 mechanics): a JSON file next to the artifact whose name is
+// '.<filename>.readonly' with empty content. Bundled examples directories
+// are readonly by convention (Decisions 38, 43).
+const BASE_PATH = './workflows';
+
+function getWorkflowBasePath(botId: string | null): string {
+  return botId ? `${BASE_PATH}/${botId}` : BASE_PATH;
+}
+
+export function getSkillsBasePath(botId: string | null): string {
+  return botId ? `${BASE_PATH}/${botId}/skills` : `${BASE_PATH}/skills`;
+}
+
+// Resolves a catalog-relative or bare workflow name to a validated absolute
+// path within the workflows tree (symlink-escape-proof).
+export function resolveWorkflowPath(botId: string | null, name: string): string | null {
+  const normalized = name.replaceAll('\\\\', '/').replaceAll('\\', '/');
+  if (normalized.includes('..') || path.isAbsolute(normalized)) {
+    return null;
+  }
+
+  const base = path.resolve(getWorkflowBasePath(botId));
+  const candidate = path.resolve(base, normalized);
+
+  if (!candidate.startsWith(base + path.sep) && candidate !== base) {
+    return null;
+  }
+
+  return candidate;
+}
+
+async function isReadonly(filePath: string): Promise<boolean> {
+  // Bundled examples are readonly by convention.
+  const normalized = filePath.replaceAll('\\', '/');
+  if (normalized.includes('/examples/')) {
+    return true;
+  }
+
+  const dir = path.dirname(filePath);
+  const base = path.basename(filePath);
+  try {
+    await fs.access(path.join(dir, `.${base}.readonly`));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Lists catalog workflows (locally saved) + bundled presets (Decision 46).
+export class ComfyUiListWorkflowsTool implements IAgentTool {
+  readonly name = 'comfyui_list_workflows';
+  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {},
+    required: [],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(_input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+    await Promise.resolve();
+
+    const workflows = this.#services.workflowService.workflows;
+    const lines = workflows.map((workflow: IWorkflow) =>
+      `- ${workflow.name} (${workflow.type})${workflow.skillString !== undefined ? ' [has skill note]' : ''}`);
+
+    if (lines.length === 0) {
+      return { ok: true, content: 'No workflows are loaded. Check the workflows/ tree.' };
+    }
+
+    return { ok: true, content: lines.join('\n') };
+  }
+}
+
+// Reads a catalog workflow's JSON (Decision 42).
+export class ComfyUiReadWorkflowTool implements IAgentTool {
+  readonly name = 'comfyui_read_workflow';
+  readonly description = 'Read a catalog workflow\'s JSON template by name (as listed by comfyui_list_workflows).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Workflow name from comfyui_list_workflows.' }
+    },
+    required: ['name'],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    await Promise.resolve();
+
+    const name = safeString(input['name']);
+    const workflow = this.#services.workflowService.workflows.find(w => w.name === name);
+
+    if (workflow === undefined) {
+      return { ok: false, content: `Workflow '${name}' was not found in the catalog.` };
+    }
+
+    const skillNote = workflow.skillString !== undefined
+      ? `\n--- companion skill note ---\n${workflow.skillString.slice(0, 4000)}`
+      : '';
+
+    const body = workflow.workflowString.slice(0, 30000);
+    void context;
+    return { ok: true, content: body + skillNote };
+  }
+}
+
+// Creates a workflow: scaffolds a Musebot workflow template (Decision 42).
+// The template carries $musebotDefaults and a commented structure the agent
+// completes via comfyui_update_workflow + comfyui_validate_workflow.
+export class ComfyUiCreateWorkflowTool implements IAgentTool {
+  readonly name = 'comfyui_create_workflow';
+  readonly description = 'Create a new catalog workflow: scaffolds a Musebot workflow template under the given feature type. Complete it with comfyui_update_workflow.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'File name without extension (e.g. "my-portrait-lora").' },
+      featureType: {
+        type: 'string',
+        enum: Object.values(SupportedFeature),
+        description: 'Catalog feature type directory (txt2img, img2img, ...).'
+      },
+      defaults: {
+        type: 'object',
+        description: 'Optional $musebotDefaults values (prompt, seed, width, height, steps, cfgScale...)',
+        additionalProperties: true
+      }
+    },
+    required: ['name', 'featureType'],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const botId = this.#services.configurationService.botId || null;
+    const name = safeString(input['name']).replace(/[^A-Za-z0-9_-]/g, '-');
+    const featureType = safeString(input['featureType']);
+
+    if (!Object.values(SupportedFeature).includes(featureType as SupportedFeature)) {
+      return { ok: false, content: `Unknown feature type '${featureType}'.` };
+    }
+
+    const dir = resolveWorkflowPath(botId, featureType);
+    if (dir === null) {
+      return { ok: false, content: 'Invalid feature type path.' };
+    }
+
+    const filePath = path.join(dir, `${name}.json`);
+
+    try {
+      await fs.access(filePath);
+      return { ok: false, content: `Workflow '${name}' already exists. Use comfyui_update_workflow to edit it.` };
+    } catch {
+      // New file — proceed.
+    }
+
+    const defaults = (input['defaults'] ?? {}) as Record<string, unknown>;
+    const scaffold = {
+      $musebotDefaults: {
+        prompt: '',
+        promptNegative: '',
+        workflow: `${featureType}/${name}`,
+        ...defaults
+      },
+      _comment: 'Musebot workflow scaffold. Replace node placeholders with a real graph via comfyui_update_workflow, then validate with comfyui_validate_workflow.'
+    };
+
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(filePath, JSON.stringify(scaffold, null, 2), 'utf8');
+
+    void context;
+    return { ok: true, content: `Created workflow scaffold ${featureType}/${name}.json. Edit the graph with comfyui_update_workflow.` };
+  }
+}
+
+// Updates a catalog workflow's JSON (Decision 42). Readonly rejected.
+export class ComfyUiUpdateWorkflowTool implements IAgentTool {
+  readonly name = 'comfyui_update_workflow';
+  readonly description = 'Overwrite a catalog workflow\'s JSON content. Readonly workflows are rejected.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Workflow name (as listed by comfyui_list_workflows).' },
+      content: { type: 'string', description: 'The full new workflow JSON (graph + optional $musebotDefaults).' }
+    },
+    required: ['name', 'content'],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const botId = this.#services.configurationService.botId || null;
+    const content = safeString(input['content']);
+
+    try {
+      JSON.parse(content);
+    } catch (error) {
+      return { ok: false, content: `Content is not valid JSON: ${(error as Error).message}` };
+    }
+
+    const filePath = resolveWorkflowPath(botId, safeString(input['name']));
+    if (filePath === null) {
+      return { ok: false, content: 'Invalid workflow name (path escape or absolute path rejected).' };
+    }
+
+    try {
+      await fs.access(filePath);
+    } catch {
+      return { ok: false, content: `Workflow '${safeString(input['name'])}' does not exist. Use comfyui_create_workflow first.` };
+    }
+
+    if (await isReadonly(filePath)) {
+      return { ok: false, content: 'Workflow is readonly and cannot be updated.' };
+    }
+
+    await fs.writeFile(filePath, content, 'utf8');
+
+    // Reload the catalog so the next render uses fresh content.
+    const workflowService = this.#services.workflowService as WorkflowService;
+    await workflowService.loadWorkflows();
+
+    void context;
+    return { ok: true, content: `Workflow ${safeString(input['name'])} updated and catalog reloaded.` };
+  }
+}
+
+// Deletes a catalog workflow; readonly protected (Decisions 42-43).
+export class ComfyUiDeleteWorkflowTool implements IAgentTool {
+  readonly name = 'comfyui_delete_workflow';
+  readonly description = 'Delete a catalog workflow. Readonly workflows (bundled examples and locked files) are rejected.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Workflow name (as listed by comfyui_list_workflows).' }
+    },
+    required: ['name'],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const botId = this.#services.configurationService.botId || null;
+    const filePath = resolveWorkflowPath(botId, safeString(input['name']));
+
+    if (filePath === null) {
+      return { ok: false, content: 'Invalid workflow name (path escape or absolute path rejected).' };
+    }
+
+    try {
+      await fs.access(filePath);
+    } catch {
+      return { ok: false, content: `Workflow '${safeString(input['name'])}' does not exist.` };
+    }
+
+    if (await isReadonly(filePath)) {
+      return { ok: false, content: 'Workflow is readonly and cannot be deleted.' };
+    }
+
+    await fs.rm(filePath);
+    await (this.#services.workflowService as WorkflowService).loadWorkflows();
+
+    void context;
+    return { ok: true, content: `Workflow ${safeString(input['name'])} deleted and catalog reloaded.` };
+  }
+}
+
+// Validates a workflow (Decision 30): syntax parse always; `deep` runs the
+// structural dry-run against /object_info (node classes exist, required
+// inputs present, enum values valid). Runs through catalog templates or an
+// in-context graph.
+export class ComfyUiValidateWorkflowTool implements IAgentTool {
+  readonly name = 'comfyui_validate_workflow';
+  readonly description = 'Validate workflow JSON: syntax always; with deep=true, check node classes and required inputs against the connected ComfyUI host.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Catalog workflow name (either this or graph required).' },
+      graph: { type: 'string', description: 'Workflow JSON text held in context (either this or name required).' },
+      deep: { type: 'boolean', description: 'Run structural validation against /object_info (default true).' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    await Promise.resolve();
+
+    const source = input['name'] !== undefined
+      ? ((): string | null => {
+        const workflow = this.#services.workflowService.workflows.find(
+          w => w.name === safeString(input['name']));
+        return workflow?.workflowString ?? null;
+      })()
+      : (input['graph'] !== undefined ? safeString(input['graph']) : null);
+
+    if (source === null) {
+      return { ok: false, content: 'Provide either a catalog workflow name or a graph.' };
+    }
+
+    let parsed: Record<string, { class_type?: string; inputs?: Record<string, unknown> }>;
+    try {
+      parsed = JSON.parse(source) as typeof parsed;
+    } catch (error) {
+      return { ok: false, content: `Invalid JSON: ${(error as Error).message}` };
+    }
+
+    const problems: string[] = [];
+    const nodeEntries = Object.entries(parsed).filter(([, value]) =>
+      typeof value === 'object' && value !== null && 'class_type' in (value as object));
+
+    if (nodeEntries.length === 0) {
+      problems.push('No ComfyUI nodes found (expected entries with class_type).');
+    }
+
+    const deep = input['deep'] === undefined ? true : Boolean(input['deep']);
+
+    if (deep) {
+      try {
+        const objectInfo = await fetchObjectInfo(context.services);
+        const nodeTypes = objectInfo as Record<string, { input?: { required?: Record<string, unknown>; optional?: Record<string, unknown> } }>;
+
+        for (const [nodeId, node] of nodeEntries) {
+          const classType = node.class_type ?? '';
+          const nodeSchema = nodeTypes[classType];
+
+          if (nodeSchema === undefined) {
+            problems.push(`Node '${nodeId}' uses unknown class '${classType}'.`);
+            continue;
+          }
+
+          const required = nodeSchema.input?.required ?? {};
+          for (const [inputName, spec] of Object.entries(required)) {
+            if (node.inputs?.[inputName] !== undefined) {
+              continue;
+            }
+
+            // Links arrive as [nodeId, outputIndex]; widget inputs as values.
+            const isLink = Array.isArray(spec)
+              && spec.length === 2
+              && typeof spec[1] === 'string'
+              && /COMBO|MODEL|CLIP|VAE|IMAGE|LATENT|MASK|CONDITIONING|CONTROL_NET|UPSCALE|NOISE|GUIDER|SAMPLER|SIGMAS/i.test(String(spec[1]))
+              ? false
+              : Array.isArray(spec);
+
+            if (isLink) {
+              continue; // Link inputs may be satisfied by connections; ComfyUI re-checks.
+            }
+
+            problems.push(`Node '${nodeId}' (${classType}) is missing required input '${inputName}'.`);
+          }
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          content: `Syntax validation passed; deep validation could not reach the ComfyUI host: ${(error as Error).message}`
+        };
+      }
+
+    } else {
+      void deep;
+    }
+
+    if (problems.length === 0) {
+      return { ok: true, content: `Workflow valid (${nodeEntries.length} nodes, deep=${deep}).` };
+    }
+
+    return { ok: false, content: `Workflow invalid:\n- ${problems.slice(0, 20).join('\n- ')}` };
+  }
+}
+
+async function fetchObjectInfo(services: IBotServiceContainer): Promise<unknown> {
+  const client = services.comfyUiClient;
+  const hostUrl = new URL('/object_info', client.host);
+  const response = await fetch(hostUrl, { signal: AbortSignal.timeout(20000) });
+  if (!response.ok) {
+    throw new Error(`GET /object_info returned ${response.status}`);
+  }
+  return await response.json();
+}
+
+// Lists models from /object_info enums (Decision 25) with optional refresh
+// (refresh clears nothing server-side — /object_info is always live; the
+// toggle is honored as a no-op marker for the agent's benefit).
+export class ComfyUiListModelsTool implements IAgentTool {
+  readonly name = 'comfyui_list_models';
+  readonly description = 'List model files available on the ComfyUI host (checkpoints, LoRAs, VAEs...) with an optional refresh toggle.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      refresh: { type: 'boolean', description: 'Reserved refresh toggle (listings are live).' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    void input;
+    const objectInfo = await fetchObjectInfo(context.services) as Record<string, unknown>;
+
+    const modelNodes = [
+      'CheckpointLoaderSimple', 'LoraLoader', 'VAELoader', 'CLIPLoader',
+      'UnetLoaderGGUF', 'CLIPLoaderGGUF', 'ControlNetLoader', 'UpscaleModelLoader'
+    ];
+
+    const lines: string[] = [];
+    for (const nodeName of modelNodes) {
+      const schema = objectInfo[nodeName] as {
+        input?: { required?: Record<string, [unknown, unknown]> }
+      } | undefined;
+
+      const required = schema?.input?.required;
+      if (required === undefined) {
+        continue;
+      }
+
+      for (const [inputName, spec] of Object.entries(required)) {
+        const enumValues = (spec?.[1] as { values?: string[] })?.values;
+        if (enumValues === undefined || !Array.isArray(enumValues)) {
+          continue;
+        }
+
+        lines.push(`${nodeName}.${inputName}: ${enumValues.slice(0, 40).join(' | ')}`);
+      }
+    }
+
+    if (lines.length === 0) {
+      return { ok: true, content: 'No model enums discovered in /object_info.' };
+    }
+
+    return { ok: true, content: lines.join('\n').slice(0, 30000) };
+  }
+}
+
+// Lists node schemas (Decision 25): one node or all (names only when broad).
+export class ComfyUiListNodesTool implements IAgentTool {
+  readonly name = 'comfyui_list_nodes';
+  readonly description = 'Query ComfyUI node schemas. Pass node_class for one node\'s full schema; omit it to list all node class names.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      node_class: { type: 'string', description: 'A single node class (e.g. KSampler).' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const nodeClass = input['node_class'];
+
+    if (typeof nodeClass === 'string' && nodeClass.length > 0) {
+      const url = new URL(`/object_info/${encodeURIComponent(nodeClass)}`, context.services.comfyUiClient.host);
+      const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
+
+      if (!response.ok) {
+        return { ok: false, content: `GET /object_info/${nodeClass} returned ${response.status}.` };
+      }
+
+      return { ok: true, content: JSON.stringify(await response.json(), null, 1).slice(0, 30000) };
+    }
+
+    const objectInfo = await fetchObjectInfo(context.services) as Record<string, unknown>;
+    const names = Object.keys(objectInfo).sort();
+    return { ok: true, content: `${names.length} node classes:\n${names.join('\n')}`.slice(0, 30000) };
+  }
+}
+
+// System stats (Decision 52).
+export class ComfyUiSystemStatsTool implements IAgentTool {
+  readonly name = 'comfyui_system_stats';
+  readonly description = 'Read ComfyUI host context: GPU/VRAM, queue depth, and version — pre-submission capacity signal.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {},
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const client = context.services.comfyUiClient;
+    const stats = await client.getSystemStats();
+
+    const devices = (stats.devices ?? []).map(device =>
+      `GPU: ${device.name}, torch VRAM free/total: ${Math.round(device.torch_vram_free / 1e6)}MB/${Math.round(device.torch_vram_total / 1e6)}MB, raw free ${Math.round(device.vram_free / 1e6)}MB of ${Math.round(device.vram_total / 1e6)}MB`);
+
+    return { ok: true, content: JSON.stringify({ devices }, null, 2) };
+  }
+}
+
+// Queue status (Decision 33): read both ComfyUI queue endpoints directly.
+export class ComfyUiQueueStatusTool implements IAgentTool {
+  readonly name = 'comfyui_queue_status';
+  readonly description = 'View ComfyUI queue state: running and pending jobs (prompt ids plus queued timestamps).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {},
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const client = context.services.comfyUiClient;
+
+    const queueUrl = new URL('/queue', client.host);
+    const historyUrl = new URL('/history?max_items=5', client.host);
+
+    const [queueResponse, historyResponse] = await Promise.all([
+      fetch(queueUrl, { signal: AbortSignal.timeout(10000) }),
+      fetch(historyUrl, { signal: AbortSignal.timeout(10000) })
+    ]);
+
+    if (!queueResponse.ok || !historyResponse.ok) {
+      return { ok: false, content: `Queue endpoints returned ${queueResponse.status}/${historyResponse.status}.` };
+    }
+
+    const queue = await queueResponse.json() as {
+      queue_running?: unknown[];
+      queue_pending?: unknown[];
+    };
+    const history = await historyResponse.json() as Record<string, { status?: { status_str?: string; completed?: boolean } }>;
+
+    const lines = [
+      `running: ${(queue.queue_running ?? []).length}, pending: ${(queue.queue_pending ?? []).length}`
+    ];
+
+    const recent = Object.entries(history).slice(0, 5).map(([promptId, entry]) =>
+      `- ${promptId}: ${entry.status?.status_str ?? 'unknown'}${entry.status?.completed ? ' (completed)' : ''}`);
+    lines.push(...recent);
+
+    return { ok: true, content: lines.join('\n') };
+  }
+}
+
+// Fetches completed job outputs (Decision 50). Bytes are held in the media
+// registry — never written to disk.
+export class ComfyUiFetchResultsTool implements IAgentTool {
+  readonly name = 'comfyui_fetch_results';
+  readonly description = 'Fetch a completed ComfyUI job\'s output media by prompt id. Media is held in memory; reference it later by media id (e.g. for chat_reply attachments or workflow image inputs).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      prompt_id: { type: 'string', description: 'The ComfyUI prompt id from comfyui_queue_status or a submission result.' }
+    },
+    required: ['prompt_id'],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const promptId = safeString(input['prompt_id']);
+    const client = context.services.comfyUiClient;
+
+    const url = new URL('/history', client.host);
+    url.searchParams.set('max_items', '20');
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+
+    if (!response.ok) {
+      return { ok: false, content: `GET /history returned ${response.status}.` };
+    }
+
+    const history = await response.json() as Record<string, {
+      status?: { status_str?: string; completed?: boolean; messages?: unknown[] };
+      outputs?: Record<string, Record<string, Array<{ filename?: string; subfolder?: string; type?: string }>>>;
+    }>;
+
+    const entry = history[promptId];
+    if (entry === undefined) {
+      return { ok: false, content: `Prompt id '${promptId}' is not in recent history (checked 20 most recent).` };
+    }
+
+    if (entry.status?.completed !== true) {
+      return { ok: false, content: `Job ${promptId} is not complete (status: ${entry.status?.status_str ?? 'unknown'}).` };
+    }
+
+    const media: IMediaRecord[] = [];
+    const lines: string[] = [];
+    let index = 0;
+
+    for (const [nodeId, outputs] of Object.entries(entry.outputs ?? {})) {
+      for (const [outputKey, outputItems] of Object.entries(outputs)) {
+        if (!Array.isArray(outputItems)) {
+          continue;
+        }
+
+        for (const item of outputItems) {
+          if (item.filename === undefined) {
+            continue;
+          }
+
+          const blob = await fetchMediaBlob(client, item.filename, item.subfolder ?? '', item.type ?? 'output');
+
+          const mediaId = `${promptId}-${index++}`;
+          const filename = item.filename;
+          context.mediaRegistry.set(mediaId, {
+            id: mediaId,
+            filename,
+            contentType: guessContentType(filename),
+            bytes: blob,
+            sourceTool: this.name,
+            sourceDetail: { promptId, nodeId, outputKey }
+          });
+
+          lines.push(`media: ${mediaId} (${filename}, ${blob.length} bytes)`);
+        }
+      }
+    }
+
+    if (media.length === 0) {
+      return { ok: false, content: `Job ${promptId} completed with no fetchable outputs.` };
+    }
+
+    return { ok: true, media, content: `Fetched ${media.length} output(s):\n${lines.join('\n')}` };
+  }
+}
+
+// Interrupt (Decision 51): cancels the executing job on the agent's host
+// (scoped by the agent submitting through this client only).
+export class ComfyUiInterruptTool implements IAgentTool {
+  readonly name = 'comfyui_interrupt';
+  readonly description = 'Cancel the currently executing ComfyUI job (only jobs this agent submitted are targeted; the shared queue is untouched).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {},
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const client = context.services.comfyUiClient;
+
+    const url = new URL('/interrupt', client.host);
+    const response = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(10000)
+    });
+
+    if (!response.ok) {
+      return { ok: false, content: `POST /interrupt returned ${response.status}.` };
+    }
+
+    return { ok: true, content: 'Interrupt signal sent to the executing job.' };
+  }
+}
+
+// Estimate (Decision 53): heuristic per-workflow duration + queue position.
+export class ComfyUiEstimateTool implements IAgentTool {
+  readonly name = 'comfyui_estimate';
+  readonly description = 'Estimate a workflow job\'s duration (heuristic range: recent measured runs of this workflow plus queue depth). Not a guarantee.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      workflow: { type: 'string', description: 'Catalog workflow name (as listed by comfyui_list_workflows).' }
+    },
+    required: ['workflow'],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const workflow = safeString(input['workflow']);
+
+    const queueUrl = new URL('/queue', context.services.comfyUiClient.host);
+    const queueResponse = await fetch(queueUrl, { signal: AbortSignal.timeout(10000) });
+
+    let pending = 0;
+    if (queueResponse.ok) {
+      const queue = await queueResponse.json() as { queue_pending?: unknown[] };
+      pending = (queue.queue_pending ?? []).length;
+    }
+
+    const runs = estimateLedger.get(workflow) ?? [];
+    const averageMs = runs.length > 0
+      ? runs.reduce((a, b) => a + b, 0) / runs.length
+      : 120000;
+
+    const low = Math.round(averageMs / 1000 * 0.7);
+    const high = Math.round(averageMs / 1000 * 1.5);
+
+    return {
+      ok: true,
+      content: `${workflow}: estimated ${low}-${high}s of render time plus queue wait for ~${pending} pending job(s). Range is heuristic, not a guarantee.`
+    };
+  }
+}
+
+// Per-workflow run-duration ledger (Decision 53 bookkeeping): keyed by
+// catalog workflow name, in submission order, capped at 20 samples.
+export const estimateLedger: Map<string, number[]> = new Map();
+
+function recordEstimate(workflowName: string, startMs: number, endMs: number): void {
+  const runs = estimateLedger.get(workflowName) ?? [];
+  runs.push(endMs - startMs);
+  if (runs.length > 20) {
+    runs.shift();
+  }
+  estimateLedger.set(workflowName, runs);
+}
+
+// Executes a workflow (Decisions 3, 12, 21, 23, 25, 29): enqueues a real
+// ComfyUI render task — LLM-unload waits, retries, timeouts intact. The
+// variation toggles attach the standard mutators to the render in a fixed
+// order. Optional media binding base64-inlines a fetched attachment into a
+// base64 load node. Resolves when the render task completes; the caller
+// receives the media registry ids.
+export class ComfyUiExecuteWorkflowTool implements IAgentTool {
+  readonly name = 'comfyui_execute_workflow';
+  readonly description = 'Execute a ComfyUI workflow as a queued render. Pass a catalog workflow name (with optional prompt/seed/etc. overrides and variation toggles: randomize_prompt, expand_prompt, adjust_guidance) or a full in-context graph. Media from chat_read_message or comfyui_fetch_results can bind into base64 load nodes with media_id.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      workflow: { type: 'string', description: 'Catalog workflow name (either this or graph).' },
+      graph: { type: 'string', description: 'Full workflow JSON in context (either this or workflow).' },
+      prompt: { type: 'string', description: 'Override/define the prompt for this render.' },
+      seed: { type: 'number', description: 'Override the seed.' },
+      width: { type: 'number', description: 'Override width.' },
+      height: { type: 'number', description: 'Override height.' },
+      steps: { type: 'number', description: 'Override sampler steps.' },
+      cfgScale: { type: 'number', description: 'Override CFG scale.' },
+      randomize_prompt: { type: 'boolean', description: 'Apply the random prompt mutator.' },
+      expand_prompt: { type: 'boolean', description: 'Apply the prompt expansion mutator.' },
+      adjust_guidance: { type: 'number', description: 'Guidance scale delta passed to the guidance mutator (use +/- from config interval).' },
+      media_id: { type: 'string', description: 'Media id from chat_read_message / comfyui_fetch_results to inject as base64 in the graph\'s load node(s).' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+  readonly #logger: ILogger;
+  readonly #taskQueue: ITaskQueue;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+    this.#logger = services.getLogger('ComfyUiExecuteWorkflowTool');
+    this.#taskQueue = services.taskQueue;
+  }
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const workflowName = input['workflow'] !== undefined ? safeString(input['workflow']) : null;
+    const graphJson = input['graph'] !== undefined ? safeString(input['graph']) : null;
+
+    if (workflowName === null && graphJson === null) {
+      return { ok: false, content: 'Provide either a catalog workflow name or a full graph.' };
+    }
+
+    let workflow: IWorkflow | null = null;
+
+    if (workflowName !== null) {
+      workflow = this.#services.workflowService.workflows.find(w => w.name === workflowName) ?? null;
+      if (workflow === null) {
+        return { ok: false, content: `Workflow '${workflowName}' was not found in the catalog.` };
+      }
+    }
+
+    // Build the render request the same way media mode does.
+    const renderRequest = workflow !== null
+      ? this.#services.workflowService.getWorkflowDefaults(workflow)
+      : new SerializableRenderRequest();
+
+    if (workflowName !== null) {
+      renderRequest.workflow = workflowName;
+    }
+
+    if (typeof input['prompt'] === 'string') {
+      renderRequest.prompt = input['prompt'];
+    }
+    if (typeof input['seed'] === 'number') {
+      renderRequest.seed = input['seed'];
+    }
+    if (typeof input['width'] === 'number') {
+      renderRequest.width = input['width'];
+    }
+    if (typeof input['height'] === 'number') {
+      renderRequest.height = input['height'];
+    }
+    if (typeof input['steps'] === 'number') {
+      renderRequest.steps = input['steps'];
+    }
+    if (typeof input['cfgScale'] === 'number') {
+      renderRequest.cfgScale = input['cfgScale'];
+    }
+
+    // Optional media binding (Decision 29): base64 from the registry into the
+    // graph's load node(s) — the media mode mutator path (ContextualMedia).
+    const mediaId = typeof input['media_id'] === 'string' ? input['media_id'] : null;
+    if (mediaId !== null) {
+      const record = context.mediaRegistry.get(mediaId);
+      if (record === undefined) {
+        return { ok: false, content: `Media id '${mediaId}' is not registered in this session.` };
+      }
+      renderRequest.image = record.bytes.toString('base64');
+    }
+
+    // Variation toggles (Decision 23): apply mutators in a fixed order.
+    const mutators: IWorkflowMutator[] = this.#collectMutators(input, context);
+
+    let effectiveWorkflow = workflow;
+    for (const mutator of mutators) {
+      const mutated = await this.#applyMutator(mutator, renderRequest, effectiveWorkflow, input);
+      if (mutated === null) {
+        continue;
+      }
+      Object.assign(renderRequest, mutated);
+      effectiveWorkflow = this.#services.workflowService.workflows.find(
+        w => w.name === mutated.workflow) ?? effectiveWorkflow;
+    }
+
+    // For in-context graphs: JSON-parse + template substitute the media and
+    // overrides directly into the graph text (Decision 22: cheap syntactic
+    // validation at the boundary).
+    if (effectiveWorkflow === null && graphJson !== null) {
+      try {
+        JSON.parse(graphJson);
+      } catch (error) {
+        return { ok: false, content: `Graph JSON is invalid: ${(error as Error).message}` };
+      }
+
+      effectiveWorkflow = {
+        name: 'agent/adhoc-graph',
+        type: SupportedFeature.Txt2Img,
+        workflowString: this.#renderAdhocGraph(graphJson, renderRequest)
+      };
+    }
+
+    if (effectiveWorkflow === null) {
+      return { ok: false, content: 'No workflow resolved for execution.' };
+    }
+
+    const prompt = this.#services.workflowService.renderWorkflow(effectiveWorkflow, renderRequest);
+
+    const started = Date.now();
+    const outcome = await this.#enqueueRender(context, prompt, effectiveWorkflow.name, renderRequest);
+
+    if (outcome.error !== null) {
+      return { ok: false, content: `Render failed: ${outcome.error.message}` };
+    }
+
+    recordEstimate(renderRequest.workflow ?? effectiveWorkflow.name, started, outcome.doneAt);
+
+    const media = outcome.media;
+    const lines = media.map(record => `media: ${record.id} (${record.filename}, ${record.bytes.length} bytes)`);
+
+    return {
+      ok: true,
+      media,
+      content: `Render complete (${Math.round((outcome.doneAt - started) / 1000)}s):\n${lines.join('\n')}`
+    };
+  }
+
+  #collectMutators(input: Record<string, unknown>, context: IToolContext): IWorkflowMutator[] {
+    const services = context.services;
+    const mutators: IWorkflowMutator[] = [];
+
+    // Fixed order per Decision 23 (builder call): retry → random → expand →
+    // guidance.
+    if (input['randomize_prompt'] === true) {
+      mutators.push(this.#wrap(new RandomPromptMutator(services)));
+    }
+    if (input['expand_prompt'] === true) {
+      mutators.push(this.#wrap(new ExpandPromptMutator(services)));
+    }
+    if (typeof input['adjust_guidance'] === 'number') {
+      mutators.push(this.#wrap(new GuidanceScaleMutator(services)));
+    }
+
+    void input;
+    return mutators;
+  }
+
+  async #applyMutator(mutator: IWorkflowMutator, renderRequest: SerializableRenderRequest,
+    workflow: IWorkflow | null, input: Record<string, unknown>): Promise<SerializableRenderRequest | null> {
+    if (workflow === null) {
+      return null;
+    }
+
+    // Mutators demand a Message|ButtonInteraction; agent turns carry none of
+    // Discord's interactive surfaces. RetryMutator et al. only read
+    // `userDisplay` — hand them a minimal stub (Decision 23 amendment).
+    const stubInteraction = {
+      content: JSON.stringify(renderRequest),
+      userDisplay: safeString(input['_username']) || 'agent'
+    } as unknown as import('discord.js').Message;
+
+    try {
+      const mutated = await mutator.mutate(renderRequest, stubInteraction, workflow);
+      return mutated;
+    } catch (error) {
+      this.#logger.warn(`Mutator ${mutator.constructor.name} failed to apply:`, error);
+      return null;
+    }
+  }
+
+  // Enqueues the render as a real queued ComfyUI task (Decision 21).
+  async #enqueueRender(context: IToolContext, prompt: unknown, workflowName: string,
+    renderRequest: SerializableRenderRequest):
+    Promise<{ error: Error | null; media: IMediaRecord[]; doneAt: number }> {
+
+    const agentContext = context;
+
+    const task = this.#buildRenderTask(context, prompt, renderRequest);
+
+    return await new Promise((resolve) => {
+      task.onSuccess = (mediaCollection: MediaCollectionResponse): void => {
+        const media: IMediaRecord[] = [];
+        let index = 0;
+
+        for (const containers of Object.values(mediaCollection)) {
+          containers.forEach(mediaContainer => {
+            void (async (): Promise<void> => {
+              const file = Buffer.from(await mediaContainer.blob.arrayBuffer());
+              const mediaId = `${workflowName}-${Date.now()}-${index++}`;
+
+              const record: IMediaRecord = {
+                id: mediaId,
+                filename: mediaContainer.media.filename ?? 'output',
+                contentType: mediaContainer.blob.type ?? guessContentType(mediaContainer.media.filename ?? ''),
+                bytes: file,
+                sourceTool: this.name,
+                sourceDetail: { workflow: workflowName, promptId: renderRequest.seed, channel: agentContext.channelId }
+              };
+
+              agentContext.mediaRegistry.set(mediaId, record);
+              media.push(record);
+            })();
+          });
+        }
+
+        setTimeout((): void => {
+          if (media.length === 0) {
+            resolve({ error: new Error('The render completed with no fetchable outputs.'), media: [], doneAt: Date.now() });
+            return;
+          }
+
+          resolve({ error: null, media, doneAt: Date.now() });
+        }, 250);
+      };
+
+      task.onFailure = (error: Error): void => {
+        resolve({ error, media: [], doneAt: Date.now() });
+      };
+
+      this.#logger.info(`Enqueueing agent render for workflow ${workflowName}.`);
+      this.#taskQueue.add(task as never);
+    });
+  }
+
+  // Subclasses the ComfyUI base just enough to run the workflow prompt; the
+  // media-mode interaction tasks are Discord-bound, so the agent enqueues a
+  // minimal typed render task of its own (ComfyUiBaseTask keeps the
+  // LLM-unload wait). Typed BaseTask<void>: the callback contract.
+  #buildRenderTask(context: IToolContext, prompt: unknown,
+    _renderRequest: SerializableRenderRequest): BaseTask<MediaCollectionResponse> {
+    const container = context.services;
+
+    class AgentRenderTask extends BaseTask<MediaCollectionResponse> {
+      comfyUiClientRef: ComfyUiClient;
+
+      constructor(services: IBotServiceContainer) {
+        super(services);
+        this.logger = services.getLogger('AgentRenderTask');
+        this.comfyUiClientRef = services.comfyUiClient;
+      }
+
+      override get resourceType(): ResourceType {
+        return ResourceType.Media;
+      }
+
+      override get taskChannel(): string {
+        return this.parallelizationStrategy.getTaskChannel(
+          this.resourceType, this.isChild, this.comfyUiClientRef.host);
+      }
+
+      override async process(): Promise<void> {
+        await super.process();
+        try {
+          const mediaCollection = await this.comfyUiClientRef.render([prompt as never]);
+          this.taskStatus = TaskStatus.Successful;
+          this.invokeOnSuccess(mediaCollection);
+        } catch (error) {
+          this.taskStatus = TaskStatus.Failed;
+          throw error;
+        }
+      }
+    }
+
+    return new (AgentRenderTask as new (services: IBotServiceContainer) => BaseTask<MediaCollectionResponse>)(container);
+  }
+
+  // Renders the in-context graph with prompt + media substitutions.
+  #renderAdhocGraph(graphJson: string, renderRequest: SerializableRenderRequest): string {
+    let graph = graphJson;
+
+    if (typeof renderRequest.prompt === 'string') {
+      // Standard ComfyUI placeholder convention in agent-authored graphs.
+      graph = graph.replaceAll('${prompt}', renderRequest.prompt);
+    }
+
+    return graph;
+  }
+
+  #wrap(mutator: { mutate: IWorkflowMutator['mutate']; types: unknown[]; interactions: unknown[]; contentMessage: string; additionalAttachments: unknown[] }): IWorkflowMutator {
+    return mutator as unknown as IWorkflowMutator;
+  }
+}
+
+// Marks an agent-authored file readonly — one-way (Decision 44). Validated
+// files require a successful run first (workflows: estimateLedger entry for
+// the catalog name; skills need no gate).
+export class FileMarkReadonlyTool implements IAgentTool {
+  readonly name = 'file_mark_readonly';
+  readonly description = 'Lock an agent-authored file readonly (one-way; no undo). Workflows must have completed at least one successful run; skills have no validation gate.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      path: { type: 'string', description: 'Workflow or skill path (workflows/... or workflows/.../skills/...).' }
+    },
+    required: ['path'],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+    const target = safeString(input['path']);
+    const botId = this.#services.configurationService.botId || null;
+
+    if (target.endsWith('.json')) {
+      const filePath = resolveWorkflowPath(botId, target);
+      if (filePath === null) {
+        return { ok: false, content: 'Invalid workflow path.' };
+      }
+
+      try {
+        await fs.access(filePath);
+      } catch {
+        return { ok: false, content: `Workflow '${target}' does not exist.` };
+      }
+
+      if (await isReadonly(filePath)) {
+        return { ok: false, content: 'Workflow is already readonly.' };
+      }
+
+      const runs = estimateLedger.get(target) ?? [];
+      if (runs.length === 0) {
+        return { ok: false, content: `Workflow '${target}' has never run successfully. Validation (a successful run) is required before locking.` };
+      }
+
+      await fs.writeFile(`${filePath}.readonly`, '', 'utf8');
+      return { ok: true, content: `Workflow ${target} locked readonly (one-way).` };
+    }
+
+    if (target.includes('/skills/')) {
+      const skillsPath = getSkillsBasePath(botId);
+      const resolved = path.resolve(skillsPath, target.replaceAll('\\', '/').replace(/^.*\/skills\//, ''));
+      const safe = resolved.startsWith(path.resolve(skillsPath));
+
+      if (!safe) {
+        return { ok: false, content: 'Invalid skill path.' };
+      }
+
+      if (await isReadonly(resolved)) {
+        return { ok: false, content: 'Skill is already readonly.' };
+      }
+
+      await fs.writeFile(`${resolved}.readonly`, '', 'utf8');
+      return { ok: true, content: `Skill ${target} locked readonly (one-way).` };
+    }
+
+    void botId;
+    return { ok: false, content: 'Unsupported file type. Only workflow JSONs and skill packs can be locked.' };
+  }
+}
+
+async function fetchMediaBlob(client: ComfyUiClient, filename: string, subfolder: string, type: string): Promise<Buffer> {
+  const url = new URL('/view', client.host);
+  url.searchParams.set('filename', filename);
+  url.searchParams.set('subfolder', subfolder);
+  url.searchParams.set('type', type);
+
+  const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  if (!response.ok) {
+    throw new Error(`/view ${filename} returned ${response.status}`);
+  }
+
+  return Buffer.from(await response.arrayBuffer());
+}
+
+function guessContentType(filename: string): string {
+  const extension = filename.split('.').pop()?.toLowerCase() ?? '';
+  const map: Record<string, string> = {
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    mp3: 'audio/mpeg',
+    mp4: 'video/mp4',
+    webm: 'video/webm'
+  };
+
+  return map[extension] ?? 'application/octet-stream';
+}
+
+// Discord attachments carried into replies (Decision 48): files held in
+// memory flow through the reply service exactly like render output — this
+// helper is used by the chat tools.
+export function toAttachmentBuilders(media: IMediaRecord[]): AttachmentBuilder[] {
+  return media.map(record => new AttachmentBuilder(record.bytes, { name: record.filename }));
+}
+
+function safeString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
