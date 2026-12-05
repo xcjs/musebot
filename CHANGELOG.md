@@ -2,6 +2,12 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [10.2.1] — 2026-12-05
+
+### Fixed
+
+- **Media help documents video generation controls.** The media help article skipped its video section, so instances with txt2vid workflows generated video without any button-bar documentation: clicking Help never listed the retry, guidance scale, source, expand prompt, and randomize controls that video results present. The Video Generation section now appears directly after Image Generation and reuses the same action rows the runtime attaches to video results.
+
 ## [10.2.0] — 2026-12-02
 
 ### Added

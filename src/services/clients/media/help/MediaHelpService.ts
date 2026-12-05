@@ -82,6 +82,12 @@ export class MediaHelpService extends BaseHelpService implements IHelpService {
       helpArticle += await this.buildHelpArticleFromActionRows(actionRows);
     }
 
+    if(this.#featureService.hasFeature(SupportedFeature.Txt2Vid)) {
+      const actionRows = new StatefulImageGenerationActionRows(this.#services, null);
+      helpArticle += '## Video Generation\n\n';
+      helpArticle += await this.buildHelpArticleFromActionRows(actionRows);
+    }
+
     if(this.#featureService.hasFeature(SupportedFeature.Img2Img)) {
       const actionRows = new Img2ImgActionRow(this.#services);
       helpArticle += '## Image to Image Generation\n\n';

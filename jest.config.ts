@@ -192,8 +192,14 @@ const config: Config = {
   //    on every transform; the code compiles and runs correctly under Jest,
   //    and tsconfig.json must stay untouched, so the warning is silenced
   //    here only.
+  //  - 2823 ("import attributes are only supported when 'module' is
+  //    esnext/node18/node20/nodenext/preserve") — same root cause: ts-jest
+  //    overrides "module" to CommonJS when emitting for Jest, so the
+  //    `{ type: 'json' }` attribute is reported as an error rather than a
+  //    warning. The attribute is stripped on emit and the JSON import
+  //    resolves correctly at runtime, so this code is silenced only here.
   transform: {
-  "^.+.tsx?$": ["ts-jest", { diagnostics: { ignoreCodes: [151002] } }],
+  "^.+.tsx?$": ["ts-jest", { diagnostics: { ignoreCodes: [151002, 2823] } }],
   },
 
   // An array of regexp pattern strings that are matched against all source file paths, matched files will skip transformation
