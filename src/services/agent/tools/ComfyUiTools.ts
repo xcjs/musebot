@@ -469,14 +469,14 @@ export class ComfyUiListModelsTool implements IAgentTool {
     const objectInfo = await fetchObjectInfo(context.services) as Record<string, unknown>;
 
     const modelNodes = [
-      'CheckpointLoaderSimple', 'LoraLoader', 'VAELoader', 'CLIPLoader',
-      'UnetLoaderGGUF', 'CLIPLoaderGGUF', 'ControlNetLoader', 'UpscaleModelLoader'
+      'CheckpointLoaderSimple', 'CheckpointLoader', 'LoraLoader', 'LoraLoaderModelOnly',
+      'VAELoader', 'CLIPLoader', 'UNETLoader', 'ControlNetLoader', 'UpscaleModelLoader'
     ];
 
     const lines: string[] = [];
     for (const nodeName of modelNodes) {
       const schema = objectInfo[nodeName] as {
-        input?: { required?: Record<string, [unknown, unknown]> }
+        input?: { required?: Record<string, unknown> }
       } | undefined;
 
       const required = schema?.input?.required;
@@ -485,12 +485,16 @@ export class ComfyUiListModelsTool implements IAgentTool {
       }
 
       for (const [inputName, spec] of Object.entries(required)) {
-        const enumValues = (spec?.[1] as { values?: string[] })?.values;
-        if (enumValues === undefined || !Array.isArray(enumValues)) {
+        const tuple = spec as [unknown, { values?: unknown }];
+        // Combo inputs come in two shapes across backends and custom nodes:
+        // stock ComfyUI emits [values, options], some custom nodes emit
+        // [inputType, { values }].
+        const values = Array.isArray(tuple[0]) ? tuple[0] : tuple[1]?.values;
+        if (!Array.isArray(values)) {
           continue;
         }
 
-        lines.push(`${nodeName}.${inputName}: ${enumValues.slice(0, 40).join(' | ')}`);
+        lines.push(`${nodeName}.${inputName}: ${(values as string[]).slice(0, 40).join(' | ')}`);
       }
     }
 
@@ -638,7 +642,33 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
     }
 
     if (entry.status?.completed !== true) {
-      return { ok: false, content: `Job ${promptId} is not complete (status: ${entry.status?.status_str ?? 'unknown'}).` };
+      const statusStr = entry.status?.status_str ?? 'unknown';
+
+      if (statusStr === 'error') {
+        // Errored jobs carry execution_error status messages with the failing
+        // node and exception — surface them instead of dead-ending.
+        const errors = (entry.status?.messages ?? [])
+          .filter((message): message is [string, Record<string, unknown>] =>
+            Array.isArray(message) && message[0] === 'execution_error')
+          .map(([kind, detail]) => {
+            void kind;
+            const nodeType = detail['node_type'];
+            const nodeId = detail['node_id'];
+            const node = typeof nodeType === 'string'
+              ? nodeType
+              : (typeof nodeId === 'string' ? nodeId : 'unknown node');
+            const rawMessage = detail['exception_message'] ?? 'unknown error';
+            const message = typeof rawMessage === 'string' ? rawMessage : JSON.stringify(rawMessage);
+            return `- ${node}: ${message}`;
+          });
+
+        return {
+          ok: false,
+          content: `Job ${promptId} errored server-side; there are no results to fetch.\n${errors.join('\n') || 'No execution_error details were recorded in history.'}`
+        };
+      }
+
+      return { ok: false, content: `Job ${promptId} is not complete yet (status: ${statusStr}).` };
     }
 
     const media: IMediaRecord[] = [];
