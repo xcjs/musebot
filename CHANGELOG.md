@@ -2,6 +2,30 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [10.2.2] — 2026-12-06
+
+### Fixed
+
+- **Replies and JSON prompts no longer load attached image data into txt2 renders or embed it in the Prompt.dat state attachment.** When a reply carried its own image attachment — or a JSON prompt message included one — the message task fell through to a random txt2 workflow, which silently ignored the image, while the base64 payload was saved unconditionally into the render request, serialized into Prompt.dat, and copied through every subsequent button interaction — randomize, retry, expand prompt, guidance scale — into each new result's state file. Reply messages now route their own attachments the same way as direct image messages: contextual img2img when prompt text and the ContextualImg2Img feature allow, otherwise the image action rows. The render loop records image data only for contextual img2img interactions, and the interaction task clears any stale image from saved state before rendering any txt2 workflow, so previously polluted Prompt.dat files heal on their next use.
+- **Reply interactions can no longer resolve to txt2music workflows.** The txt2 workflow picker previously drew from every txt2 feature except txt2txt for both plain messages and replies, but the music mutator is paired only with the plain message interaction, so a reply that resolved to a music workflow had no configured mutator and the interaction failed. Replies now pick from txt2audio, txt2img, and txt2vid, leaving music generation to plain (non-reply) messages.
+
+## [10.2.1] — 2026-12-05
+
+### Fixed
+
+- **Media help documents video generation controls.** The media help article skipped its video section, so instances with txt2vid workflows generated video without any button-bar documentation: clicking Help never listed the retry, guidance scale, source, expand prompt, and randomize controls that video results present. The Video Generation section now appears directly after Image Generation and reuses the same action rows the runtime attaches to video results.
+
+## [10.2.0] — 2026-12-02
+
+### Added
+
+- **Workflow skill files.** A workflow can carry an optional Markdown skill file next to its JSON (`<workflow-name>.md` alongside `<workflow-name>.json` under the `workflows/` tree); `WorkflowService` loads it as the workflow's `skillString`, and `MessageToMusicMutator` appends its guidance to song-prompt instructions. The per-model prompt guidance formerly embedded in the code was removed in favor of these files, unreadable skill files produce a warning instead of failing the workflow load, and the bundled music workflows (ACE-Step, MiniMax Music 3, YuE2) now ship skill files. `TimeSignature` values in song prompts are validated to the documented `4`, `3`, and `6`. Documented in the media docs.
+- **Refreshed bundled workflow catalog.** New txt2music workflows for YuE2, YuE2 remastered, MiniMax Music 3, MiniMax Music 3 remastered, ACE-Step 1.5 SFT XL, and ACE-Step 1.5 SFT XL remastered (renamed from `ace-step-1.5-xl`); a new MiniMax H3 txt2vid workflow; txt2music duration bounds raised to 150–390 seconds; two-space JSON formatting normalized across the catalog; and refreshed bundled image workflow examples (wallpaperer, tallpaperer, Flux, DreamShaper, Pixel, and the shared img2img set).
+
+### Fixed
+
+- **Serial mode frees ComfyUI memory before child LLM tasks.** Child LLM tasks spawned by media tasks (e.g. expand-prompt jobs) skipped `comfyUiClient.free()` because their busy companion media channel was actually their own parent media task awaiting the child's result rather than rendering, so the previous render's models stayed resident in VRAM across every sequential LLM call. Child tasks now always free ComfyUI before calling the LLM — safe in serial mode, where no render can be in flight while a child LLM task runs.
+
 ## [10.1.4] — 2026-11-28
 
 ### Fixed

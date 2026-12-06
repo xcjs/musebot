@@ -483,6 +483,56 @@ describe('ComfyUiInteractionTask', () => {
     });
   });
 
+  describe('process() — stale image handling (the fix)', () => {
+    it('should strip a stale base64 image when rendering a txt2 workflow', async (): Promise<void> => {
+      const workflow = createWorkflow('test-workflow', SupportedFeature.Txt2Img);
+      mockWorkflowService.workflows = [workflow];
+      const inputReq = createBaseRenderRequest({ workflow: 'test-workflow', image: 'stale-base64' });
+      const stateAttachment = { url: 'http://example.com/Prompt.dat' } as never;
+      mockReplyService.getAttachmentsByName = jest.fn(() => [stateAttachment]);
+
+      const mockJson = JSON.stringify([inputReq]);
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = jest.fn<(url: unknown) => Promise<{ arrayBuffer: () => Promise<ArrayBuffer> }>>()
+        .mockResolvedValue({
+          arrayBuffer: (): Promise<ArrayBuffer> => Promise.resolve(new TextEncoder().encode(mockJson).buffer)
+        }) as never;
+
+      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'test-workflow', image: 'stale-base64' }));
+      mockGetWorkflowMutator = jest.fn(() => mockMutator);
+
+      await createTask().process();
+
+      const renderedRequest = mockWorkflowService.renderWorkflow.mock.calls[0][1];
+      expect(renderedRequest.image).toBeUndefined();
+      globalThis.fetch = originalFetch;
+    });
+
+    it('should preserve the image when rendering a non-txt2 workflow', async (): Promise<void> => {
+      const workflow = createWorkflow('ctx-wf', SupportedFeature.ContextualImg2Img);
+      mockWorkflowService.workflows = [workflow];
+      const inputReq = createBaseRenderRequest({ workflow: 'ctx-wf', image: 'valid-base64' });
+      const stateAttachment = { url: 'http://example.com/Prompt.dat' } as never;
+      mockReplyService.getAttachmentsByName = jest.fn(() => [stateAttachment]);
+
+      const mockJson = JSON.stringify([inputReq]);
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = jest.fn<(url: unknown) => Promise<{ arrayBuffer: () => Promise<ArrayBuffer> }>>()
+        .mockResolvedValue({
+          arrayBuffer: (): Promise<ArrayBuffer> => Promise.resolve(new TextEncoder().encode(mockJson).buffer)
+        }) as never;
+
+      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'ctx-wf', image: 'valid-base64' }));
+      mockGetWorkflowMutator = jest.fn(() => mockMutator);
+
+      await createTask().process();
+
+      const renderedRequest = mockWorkflowService.renderWorkflow.mock.calls[0][1];
+      expect(renderedRequest.image).toBe('valid-base64');
+      globalThis.fetch = originalFetch;
+    });
+  });
+
   describe('postProcess()', () => {
     it('should call replyWithError when taskStatus is Dead', async (): Promise<void> => {
       mockReplyService.replyWithError = jest.fn<(interaction: ButtonInteraction) => Promise<void>>().mockResolvedValue(undefined);
