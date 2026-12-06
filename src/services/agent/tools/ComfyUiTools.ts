@@ -1025,6 +1025,16 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
         super(services);
         this.logger = services.getLogger('AgentRenderTask');
         this.comfyUiClientRef = services.comfyUiClient;
+
+        // The parent agent loop task busy-waits on this render's completion
+        // promise (#enqueueRender resolves via onSuccess/onFailure). Marking
+        // the render a child task routes it to the '_child' channel, which is
+        // always distinct from the parent's channel — keeping the render
+        // runnable even when the serial strategy forces every LLM and media
+        // task onto one queue (mirrors LlmMessageTask's prompt-expansion
+        // children). The serial-mode VRAM guard still sees it: the companion
+        // busy check scans child channels too.
+        this.isChild = true;
       }
 
       override get resourceType(): ResourceType {
@@ -1045,6 +1055,20 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
         } catch (error) {
           this.taskStatus = TaskStatus.Failed;
           throw error;
+        }
+      }
+
+      override async postProcess(): Promise<void> {
+        await super.postProcess();
+
+        // The awaiting #enqueueRender promise only settles via onSuccess or
+        // onFailure. The queue calls postProcess once the task is terminal —
+        // dead at attempts-exhausted or after a terminal error, successful
+        // otherwise — so surface the failure here and let the agent turn
+        // report it to the model instead of hanging on the promise forever.
+        if (this.taskStatus === TaskStatus.Dead
+          || this.taskStatus === TaskStatus.Failed) {
+          this.invokeOnFailure(this.lastError ?? new Error('The render task failed without a captured error.'));
         }
       }
     }
