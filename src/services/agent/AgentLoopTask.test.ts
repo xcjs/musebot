@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer,IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { Message as DiscordMessage } from 'discord.js';
@@ -125,65 +128,77 @@ describe('AgentLoopTask', () => {
   }, 30000);
 
   it('dispatches a real registered tool (skill_list) and replays its result before the final answer', async () => {
-    const sentReplies: string[] = [];
-    scriptedResponses = [
-      {
-        choices: [{
-          message: {
-            content: '',
-            tool_calls: [{
-              id: 'call_0',
-              function: { name: 'skill_list', arguments: '{}' }
-            }]
-          }
-        }]
-      },
-      {
-        choices: [{ message: { content: 'No skill packs installed.' } }]
-      }
-    ];
+    // skill_list walks workflows/[botId/]skills relative to the process CWD.
+    // Skills installed in a developer's environment must not leak into this
+    // test, so pin the CWD to an ephemeral workspace with no skills tree.
+    const originalCwd = process.cwd();
+    const workspace = mkdtempSync(join(tmpdir(), 'musebot-agent-loop-test-'));
+    process.chdir(workspace);
 
-    const base = createMockServiceContainer();
-    const services = {
-      ...base,
-      configurationService: {
-        ...base.configurationService,
-        botFunction: 'agent',
-        llmSystemPrompt: '',
-        discordChannels: ['channel-1'],
-        discordChannelsDisallowed: []
-      },
-      discordClient: { channels: { fetch: (): Promise<unknown> => Promise.resolve(null) } },
-      llmClient: { host: new URL(baseUrl) },
-      getLogger: base.getLogger,
-      getReplyService: () => ({
-        getMessageWithoutBotMentions: (message: DiscordMessage): string => message.content,
-        reply: (_interaction: unknown, reply: { content?: string }): Promise<void> => {
-          sentReplies.push(reply.content ?? '');
-          return Promise.resolve();
+    try {
+      const sentReplies: string[] = [];
+      scriptedResponses = [
+        {
+          choices: [{
+            message: {
+              content: '',
+              tool_calls: [{
+                id: 'call_0',
+                function: { name: 'skill_list', arguments: '{}' }
+              }]
+            }
+          }]
+        },
+        {
+          choices: [{ message: { content: 'No skill packs installed.' } }]
         }
-      })
-    } as never;
+      ];
 
-    const task = new AgentLoopTask(services, makeMessage());
-    await task.process();
+      const base = createMockServiceContainer();
+      const services = {
+        ...base,
+        configurationService: {
+          ...base.configurationService,
+          botFunction: 'agent',
+          llmSystemPrompt: '',
+          discordChannels: ['channel-1'],
+          discordChannelsDisallowed: []
+        },
+        discordClient: { channels: { fetch: (): Promise<unknown> => Promise.resolve(null) } },
+        llmClient: { host: new URL(baseUrl) },
+        getLogger: base.getLogger,
+        getReplyService: () => ({
+          getMessageWithoutBotMentions: (message: DiscordMessage): string => message.content,
+          reply: (_interaction: unknown, reply: { content?: string }): Promise<void> => {
+            sentReplies.push(reply.content ?? '');
+            return Promise.resolve();
+          }
+        })
+      } as never;
 
-    // Two turns: dispatch + replay + final.
-    expect(requestBodies.length).toBe(2);
+      const task = new AgentLoopTask(services, makeMessage());
+      await task.process();
 
-    const secondRequestBody = JSON.parse(requestBodies[1]) as {
-      messages: Array<{ role: string; content: string }>;
-    };
+      // Two turns: dispatch + replay + final.
+      expect(requestBodies.length).toBe(2);
 
-    const replayContents = secondRequestBody.messages
-      .filter(message => message.role === 'user')
-      .map(message => message.content);
+      const secondRequestBody = JSON.parse(requestBodies[1]) as {
+        messages: Array<{ role: string; content: string }>;
+      };
 
-    expect(replayContents.some(content => content.includes('tool_calls_dispatched')
-      && content.includes('skill_list'))).toBe(true);
-    expect(replayContents.some(content => content.includes('tool_result')
-      && content.includes('No skill packs'))).toBe(true);
+      const replayContents = secondRequestBody.messages
+        .filter(message => message.role === 'user')
+        .map(message => message.content);
 
-    expect(sentReplies).toEqual(['No skill packs installed.']);
+      expect(replayContents.some(content => content.includes('tool_calls_dispatched')
+        && content.includes('skill_list'))).toBe(true);
+      expect(replayContents.some(content => content.includes('tool_result')
+        && content.includes('No skill packs'))).toBe(true);
+
+      expect(sentReplies).toEqual(['No skill packs installed.']);
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(workspace, { recursive: true, force: true });
+    }
   }, 30000);
 });

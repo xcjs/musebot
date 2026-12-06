@@ -102,7 +102,7 @@ export class ComfyUiListWorkflowsTool implements IAgentTool {
 
     const workflows = this.#services.workflowService.workflows;
     const lines = workflows.map((workflow: IWorkflow) =>
-      `- ${workflow.name} (${workflow.type})${workflow.skillString !== undefined ? ' [has skill note]' : ''}`);
+      `- ${workflow.name} (${workflow.type})`);
 
     if (lines.length === 0) {
       return { ok: true, content: 'No workflows are loaded. Check the workflows/ tree.' };
@@ -141,13 +141,13 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
       return { ok: false, content: `Workflow '${name}' was not found in the catalog.` };
     }
 
-    const skillNote = workflow.skillString !== undefined
-      ? `\n--- companion skill note ---\n${workflow.skillString.slice(0, 4000)}`
-      : '';
-
+    // Media mode attaches prompting guides as sidecar `.md` files beside each
+    // workflow, but agent tool calls source skills exclusively from the
+    // `workflows/skills` tree (skill_list / skill_read) — sidecar content
+    // never enters agent tool output.
     const body = workflow.workflowString.slice(0, 30000);
     void context;
-    return { ok: true, content: body + skillNote };
+    return { ok: true, content: body };
   }
 }
 
