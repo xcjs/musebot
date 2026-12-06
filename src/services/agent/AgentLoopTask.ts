@@ -171,22 +171,19 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     return await this.#postViaClient(body);
   }
 
-  // Posts through the LlmClient's endpoint + dispatcher configuration.
-  // LlmClient keeps its JSON plumbing private, so the loop builds its own
-  // fetch against the same host with the shared headers convention (auth
-  // optional bearer token) — kept in one place for the tools baseline.
+  // Posts through the LlmClient surface: the selected host URL and its
+  // configured token, sent with the shared Bearer convention (the client
+  // keeps its JSON plumbing private, so the loop builds its own fetch —
+  // kept in one place for the tools baseline).
   async #postViaClient(body: Record<string, unknown>): Promise<unknown> {
-    const client = this.llmClient as unknown as {
-      host: URL;
-      '#endpointBase': never;
-    };
-
-    const host = client.host;
+    const host = this.llmClient.host;
     const base = host.href.endsWith('/') ? host.href.slice(0, -1) : host.href;
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const token = process.env['LLM_TOKEN_OVERRIDE'];
-    void token;
+    const token = this.llmClient.hostToken;
+    if (token !== null) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
 
     const response = await fetch(`${base}/chat/completions`, {
       method: 'POST',

@@ -48,6 +48,10 @@ export class LlmClient implements ILlmClient {
     return this.#host.url;
   }
 
+  get hostToken(): string | null {
+    return this.#host.token;
+  }
+
   get model(): string {
     return this.#model;
   }

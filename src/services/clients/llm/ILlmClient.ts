@@ -10,6 +10,7 @@ import { LlmStreamChunk } from './models/LlmStreamChunk.js';
 
 export interface ILlmClient {
   readonly host: URL;
+  readonly hostToken: string | null;
   readonly model: string;
   generate(prompt: string, temperature?: number): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
   generateStructured<TOutput>(prompt: string, requestData: IStructuredRequestData): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>>;
