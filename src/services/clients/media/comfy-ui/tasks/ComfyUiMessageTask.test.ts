@@ -323,6 +323,116 @@ describe('ComfyUiMessageTask', () => {
     });
   });
 
+  describe('process() — reply image attachments (the fix)', () => {
+    it('should use ImageMessageWithPrompt when a reply carries its own images and a text prompt', async (): Promise<void> => {
+      mockFeatureService = createMockFeatureService({ [SupportedFeature.ContextualImg2Img]: true });
+      mockMessage = createMockMessage({ type: MessageType.Reply });
+      const prevMessage = createMockMessage();
+      const imageAttachment = { url: 'http://example.com/img.png' } as never;
+      mockReplyService.getPreviousMessage = jest.fn<(message: Message) => Promise<Message | null>>().mockResolvedValue(prevMessage);
+      mockReplyService.getImageAttachments = jest.fn((msg: Message): unknown[] => {
+        return msg === mockMessage ? [imageAttachment] : [];
+      }) as never;
+      mockReplyService.getAttachedImagesAsBase64 = jest.fn<(message: Message) => Promise<string[]>>().mockResolvedValue(['base64data']);
+      const workflow = createWorkflow('ctx-wf', SupportedFeature.ContextualImg2Img);
+      mockWorkflowService.workflows = [workflow];
+      mockWorkflowService.getWorkflowDefaults = jest.fn(() => createBaseRenderRequest({ num: 1 }));
+      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'ctx-wf' }));
+      mockGetWorkflowMutator = jest.fn(() => mockMutator);
+
+      await createTask().process();
+
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.ImageMessageWithPrompt, workflow);
+
+      const mutatedRequest = mockMutator.mutate.mock.calls[0][0];
+      expect(mutatedRequest.image).toBe('base64data');
+    });
+
+    it('should use ImageMessage when a reply carries its own images without a text prompt', async (): Promise<void> => {
+      mockFeatureService = createMockFeatureService({ [SupportedFeature.ContextualImg2Img]: true });
+      mockMessage = createMockMessage({ type: MessageType.Reply });
+      const prevMessage = createMockMessage();
+      const imageAttachment = { url: 'http://example.com/img.png' } as never;
+      mockReplyService.getPreviousMessage = jest.fn<(message: Message) => Promise<Message | null>>().mockResolvedValue(prevMessage);
+      mockReplyService.getImageAttachments = jest.fn((msg: Message): unknown[] => {
+        return msg === mockMessage ? [imageAttachment] : [];
+      }) as never;
+      mockReplyService.getMessageWithoutBotMentions = jest.fn(() => '');
+
+      await createTask().process();
+
+      expect(mockComfyUiReplyService.replyWithImageActionRows).toHaveBeenCalledWith(mockMessage, [imageAttachment]);
+      expect(mockComfyUiClient.render).not.toHaveBeenCalled();
+    });
+
+    it('should use ImageMessage when a reply carries its own images without the ContextualImg2Img feature', async (): Promise<void> => {
+      mockMessage = createMockMessage({ type: MessageType.Reply });
+      const imageAttachment = { url: 'http://example.com/img.png' } as never;
+      mockReplyService.getImageAttachments = jest.fn(() => [imageAttachment]);
+
+      await createTask().process();
+
+      expect(mockComfyUiReplyService.replyWithImageActionRows).toHaveBeenCalledWith(mockMessage, [imageAttachment]);
+      expect(mockComfyUiClient.render).not.toHaveBeenCalled();
+    });
+
+    it('should not set image on the render request for the JsonMessage path', async (): Promise<void> => {
+      const jsonReq = createBaseRenderRequest({ prompt: 'json prompt', workflow: 'json-wf' });
+      mockReplyService.getMessageWithoutBotMentions = jest.fn(() => JSON.stringify(jsonReq));
+      const imageAttachment = { url: 'http://example.com/img.png' } as never;
+      mockReplyService.getImageAttachments = jest.fn(() => [imageAttachment]);
+      mockReplyService.getAttachedImagesAsBase64 = jest.fn<(message: Message) => Promise<string[]>>().mockResolvedValue(['base64data']);
+      const workflow = createWorkflow('json-wf', SupportedFeature.Txt2Img);
+      mockWorkflowService.workflows = [workflow];
+      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'json-wf' }));
+      mockGetWorkflowMutator = jest.fn(() => mockMutator);
+
+      await createTask().process();
+
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.JsonMessage, workflow);
+
+      const mutatedRequest = mockMutator.mutate.mock.calls[0][0];
+      expect(mutatedRequest.image).toBeUndefined();
+    });
+  });
+
+  describe('process() — reply music handling (the fix)', () => {
+    it('should exclude txt2music workflows from Reply interactions', async (): Promise<void> => {
+      mockMessage = createMockMessage({ type: MessageType.Reply });
+      const imageWorkflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);
+      const musicWorkflow = createWorkflow('txt2music-wf', SupportedFeature.Txt2Music);
+      mockWorkflowService.workflows = [musicWorkflow, imageWorkflow];
+      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2img-wf' }));
+      mockGetWorkflowMutator = jest.fn(() => mockMutator);
+
+      await createTask().process();
+
+      expect(mockGetWorkflowMutator).toHaveBeenCalledTimes(1);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Reply, imageWorkflow);
+    });
+
+    it('should return early when a Reply has no non-music txt2 workflows', async (): Promise<void> => {
+      mockMessage = createMockMessage({ type: MessageType.Reply });
+      mockWorkflowService.workflows = [createWorkflow('txt2music-wf', SupportedFeature.Txt2Music)];
+
+      await createTask().process();
+
+      expect(mockGetWorkflowMutator).not.toHaveBeenCalled();
+      expect(mockComfyUiClient.render).not.toHaveBeenCalled();
+    });
+
+    it('should still allow txt2music workflows for plain Message interactions', async (): Promise<void> => {
+      const musicWorkflow = createWorkflow('txt2music-wf', SupportedFeature.Txt2Music);
+      mockWorkflowService.workflows = [musicWorkflow];
+      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2music-wf' }));
+      mockGetWorkflowMutator = jest.fn(() => mockMutator);
+
+      await createTask().process();
+
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Message, musicWorkflow);
+    });
+  });
+
   describe('process() — null handling (the fix)', () => {
     it('should continue when mutator.mutate() returns null instead of crashing', async (): Promise<void> => {
       const workflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);

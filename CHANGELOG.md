@@ -2,6 +2,13 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [10.2.2] — 2026-12-06
+
+### Fixed
+
+- **Replies and JSON prompts no longer load attached image data into txt2 renders or embed it in the Prompt.dat state attachment.** When a reply carried its own image attachment — or a JSON prompt message included one — the message task fell through to a random txt2 workflow, which silently ignored the image, while the base64 payload was saved unconditionally into the render request, serialized into Prompt.dat, and copied through every subsequent button interaction — randomize, retry, expand prompt, guidance scale — into each new result's state file. Reply messages now route their own attachments the same way as direct image messages: contextual img2img when prompt text and the ContextualImg2Img feature allow, otherwise the image action rows. The render loop records image data only for contextual img2img interactions, and the interaction task clears any stale image from saved state before rendering any txt2 workflow, so previously polluted Prompt.dat files heal on their next use.
+- **Reply interactions can no longer resolve to txt2music workflows.** The txt2 workflow picker previously drew from every txt2 feature except txt2txt for both plain messages and replies, but the music mutator is paired only with the plain message interaction, so a reply that resolved to a music workflow had no configured mutator and the interaction failed. Replies now pick from txt2audio, txt2img, and txt2vid, leaving music generation to plain (non-reply) messages.
+
 ## [10.2.1] — 2026-12-05
 
 ### Fixed

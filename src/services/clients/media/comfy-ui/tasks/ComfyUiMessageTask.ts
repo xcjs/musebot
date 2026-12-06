@@ -64,10 +64,11 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
         const previousMessage = await this.#replyService.getPreviousMessage(this.#message);
 
         if(previousMessage !== null) {
-          imageAttachments = this.#replyService.getImageAttachments(previousMessage);
+          const previousImageAttachments = this.#replyService.getImageAttachments(previousMessage);
 
-          if(imageAttachments.length > 0) {
+          if(previousImageAttachments.length > 0) {
             interactionType = BotInteraction.ContextualReply;
+            imageAttachments = previousImageAttachments;
             imagesAsBase64 = await this.#replyService.getAttachedImagesAsBase64(previousMessage);
           } else {
             interactionType = BotInteraction.Reply;
@@ -76,6 +77,20 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
       }
       else {
         interactionType = BotInteraction.Reply;
+      }
+
+      // If the contextual path did not apply, an image attached to the reply
+      // itself must be routed like a non-reply image message. Otherwise it
+      // would be silently dropped into a txt2 workflow and its base64 data
+      // would leak into the state file.
+      if((interactionType === BotInteraction.Message
+        || interactionType === BotInteraction.Reply)
+        && imageAttachments.length > 0) {
+        if(textPrompt.length > 0 && this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img)) {
+          interactionType = BotInteraction.ImageMessageWithPrompt;
+        } else {
+          interactionType = BotInteraction.ImageMessage;
+        }
       }
     } else if(textPrompt.startsWith('{')) {
       interactionType = BotInteraction.JsonMessage;
@@ -112,10 +127,17 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
         defaultRenderRequest = SerializableRenderRequest.fromJson(textPrompt);
         workflow = this.workflowService.workflows.find(x => x.name === defaultRenderRequest.workflow) || null;
         break;
-      default:
+      default: {
+        // Reply interactions do not support music generation: the only
+        // Txt2Music mutator pairing is with the plain Message interaction,
+        // so a music workflow selected here would fail later with no
+        // configured mutator.
+        const isReply = interactionType === BotInteraction.Reply;
+
         workflow = getRandomArrayEntry(this.workflowService.workflows.filter(x =>
           x.type.startsWith('txt2')
-          && x.type !== SupportedFeature.Txt2Txt));
+          && x.type !== SupportedFeature.Txt2Txt
+          && (!isReply || x.type !== SupportedFeature.Txt2Music)));
 
         if (workflow === null) {
           return;
@@ -123,6 +145,7 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
 
         defaultRenderRequest = this.workflowService.getWorkflowDefaults(workflow);
         break;
+      }
     }
 
     if (workflow === null) {
@@ -137,7 +160,13 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
     let content = '';
 
     for (let i = 0; i < defaultRenderRequest.num; i++) {
-      defaultRenderRequest.image = imagesAsBase64[i];
+      // Only contextual interactions render an attached image. Assigning it
+      // unconditionally leaked base64 image data into the state file for
+      // txt2 and JSON flows.
+      if(interactionType === BotInteraction.ContextualReply
+        || interactionType === BotInteraction.ImageMessageWithPrompt) {
+        defaultRenderRequest.image = imagesAsBase64[i];
+      }
 
       if (workflow === null) {
         continue;
