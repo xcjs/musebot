@@ -95,6 +95,13 @@ export class ComfyUiInteractionTask extends ComfyUiBaseTask {
         mutatedWorkflow = potentialWorkflow;
       }
 
+      // A state file written by an older bug can carry a base64 image for a
+      // txt2 workflow, where it does nothing but bloat the state. Drop it so
+      // it cannot propagate into new results.
+      if(mutatedWorkflow.type.startsWith('txt2')) {
+        renderRequest.image = undefined;
+      }
+
       const prompt = this.workflowService.renderWorkflow(mutatedWorkflow, renderRequest);
 
       content = mutator.contentMessage;
