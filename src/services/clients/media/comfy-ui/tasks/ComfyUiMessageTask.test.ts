@@ -396,6 +396,43 @@ describe('ComfyUiMessageTask', () => {
     });
   });
 
+  describe('process() — reply music handling (the fix)', () => {
+    it('should exclude txt2music workflows from Reply interactions', async (): Promise<void> => {
+      mockMessage = createMockMessage({ type: MessageType.Reply });
+      const imageWorkflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);
+      const musicWorkflow = createWorkflow('txt2music-wf', SupportedFeature.Txt2Music);
+      mockWorkflowService.workflows = [musicWorkflow, imageWorkflow];
+      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2img-wf' }));
+      mockGetWorkflowMutator = jest.fn(() => mockMutator);
+
+      await createTask().process();
+
+      expect(mockGetWorkflowMutator).toHaveBeenCalledTimes(1);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Reply, imageWorkflow);
+    });
+
+    it('should return early when a Reply has no non-music txt2 workflows', async (): Promise<void> => {
+      mockMessage = createMockMessage({ type: MessageType.Reply });
+      mockWorkflowService.workflows = [createWorkflow('txt2music-wf', SupportedFeature.Txt2Music)];
+
+      await createTask().process();
+
+      expect(mockGetWorkflowMutator).not.toHaveBeenCalled();
+      expect(mockComfyUiClient.render).not.toHaveBeenCalled();
+    });
+
+    it('should still allow txt2music workflows for plain Message interactions', async (): Promise<void> => {
+      const musicWorkflow = createWorkflow('txt2music-wf', SupportedFeature.Txt2Music);
+      mockWorkflowService.workflows = [musicWorkflow];
+      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2music-wf' }));
+      mockGetWorkflowMutator = jest.fn(() => mockMutator);
+
+      await createTask().process();
+
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Message, musicWorkflow);
+    });
+  });
+
   describe('process() — null handling (the fix)', () => {
     it('should continue when mutator.mutate() returns null instead of crashing', async (): Promise<void> => {
       const workflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);

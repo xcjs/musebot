@@ -127,10 +127,17 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
         defaultRenderRequest = SerializableRenderRequest.fromJson(textPrompt);
         workflow = this.workflowService.workflows.find(x => x.name === defaultRenderRequest.workflow) || null;
         break;
-      default:
+      default: {
+        // Reply interactions do not support music generation: the only
+        // Txt2Music mutator pairing is with the plain Message interaction,
+        // so a music workflow selected here would fail later with no
+        // configured mutator.
+        const isReply = interactionType === BotInteraction.Reply;
+
         workflow = getRandomArrayEntry(this.workflowService.workflows.filter(x =>
           x.type.startsWith('txt2')
-          && x.type !== SupportedFeature.Txt2Txt));
+          && x.type !== SupportedFeature.Txt2Txt
+          && (!isReply || x.type !== SupportedFeature.Txt2Music)));
 
         if (workflow === null) {
           return;
@@ -138,6 +145,7 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
 
         defaultRenderRequest = this.workflowService.getWorkflowDefaults(workflow);
         break;
+      }
     }
 
     if (workflow === null) {
