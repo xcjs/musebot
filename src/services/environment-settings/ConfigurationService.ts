@@ -267,8 +267,15 @@ Detected environment variables: ${envVarList}`);
       if (!this.comfyUiHosts || this.comfyUiHosts.length === 0) {
         throw new Error('Media mode requires at least one ComfyUI host configured in comfyUi.hosts.');
       }
+    } else if (mode === BotMode.Agent) {
+      if (!this.llmHosts || this.llmHosts.length === 0) {
+        throw new Error('Agent mode requires at least one LLM host configured in llm.hosts.');
+      }
+      if (!this.llmModels || this.llmModels.length === 0) {
+        throw new Error('Agent mode requires at least one LLM model (tool calling) configured in llm.models.');
+      }
     } else {
-      throw new Error(`Invalid mode: ${mode as string}. Must be 'chat' or 'media'.`);
+      throw new Error(`Invalid mode: ${mode as string}. Must be 'chat', 'media', or 'agent'.`);
     }
 
     if ((this.#botConfig.llm as { visionModels?: string[] } | undefined)?.visionModels !== undefined) {

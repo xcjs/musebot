@@ -12,6 +12,7 @@ import { BotInteraction } from '../enums/BotInteraction.js';
 import { BotMode } from '../enums/BotMode.js';
 import { IHttpExchange } from '../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../models/IHttpExchangeWithAttachedData.js';
+import { AgentLoopTask } from './agent/AgentLoopTask.js';
 import { ComfyUiReplyService } from './clients/chat/discord/comfy-ui/ComfyUiReplyService.js';
 import { ActionRowBuilderFactory } from './clients/chat/discord/components/ActionRowBuilderFactory.js';
 import { IActionRowBuilderFactory } from './clients/chat/discord/components/IActionRowBuilderFactory.js';
@@ -22,6 +23,7 @@ import { DiscordCodeBlockSplitFilter } from './clients/chat/discord/filters/Disc
 import { DiscordMarkdownTableFilter } from './clients/chat/discord/filters/DiscordMarkdownTableFilter.js';
 import { DiscordMemoryInputFilter } from './clients/chat/discord/filters/DiscordMemoryInputFilter.js';
 import { DiscordMessageSplitFilter } from './clients/chat/discord/filters/DiscordMessageSplitFilter.js';
+import { GenerativeAgentChatClient } from './clients/chat/discord/GenerativeAgentChatClient.js';
 import { GenerativeChatClient } from './clients/chat/discord/GenerativeChatClient.js';
 import { GenerativeMediaChatClient } from './clients/chat/discord/GenerativeMediaChatClient.js';
 import { DiscordChatMessageFactory } from './clients/chat/discord/llm/DiscordChatMessageFactory.js';
@@ -38,6 +40,7 @@ import { IOutputChatMessageFilter } from './clients/chat/IOutputChatMessageFilte
 import { IReplyService } from './clients/chat/IReplyService.js';
 import { ITypingService } from './clients/chat/ITypingService.js';
 import { ShowHelpTask } from './clients/internal/tasks/ShowHelpTask.js';
+import { AgentHelpService } from './clients/llm/help/AgentHelpService.js';
 import { ChatHelpService } from './clients/llm/help/ChatHelpService.js';
 import { ILlmClient } from './clients/llm/ILlmClient.js';
 import { LlmClient } from './clients/llm/LlmClient.js';
@@ -337,6 +340,8 @@ export class BotServiceContainer implements IBotServiceContainer {
         return new LlmMessageTask(this, message) as BaseTask<unknown>;
       case BotMode.Media:
         return new ComfyUiMessageTask(this, message) as BaseTask<unknown>;
+      case BotMode.Agent:
+        return new AgentLoopTask(this, message) as BaseTask<unknown>;
       default:
         throw this.#taskNotConfiguredError;
     }
@@ -424,6 +429,10 @@ export class BotServiceContainer implements IBotServiceContainer {
       case BotMode.Media:
         this.#helpService = new MediaHelpService(this);
         this.#generativeChatClient = new GenerativeMediaChatClient(this);
+        break;
+      case BotMode.Agent:
+        this.#helpService = new AgentHelpService(this);
+        this.#generativeChatClient = new GenerativeAgentChatClient(this);
         break;
       default:
         throw new Error('An invalid BotMode was selected.');

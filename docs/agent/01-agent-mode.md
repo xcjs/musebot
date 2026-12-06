@@ -1,0 +1,64 @@
+# Agent Mode
+
+Agent mode turns Musebot into a Discord-based agent harness: an LLM loop that
+decides when to call tools, with a deliberately limited, closed tool registry.
+
+Enable it per bot in `config.jsonc`:
+
+```jsonc
+"mode": "agent"
+```
+
+## What the agent can do
+
+- **Chat** — reply in its configured channels (reaction/mention gated exactly
+  like chat mode).
+- **Read its channel** — search your own messages (`chat_channel_search`),
+  fetch recent traffic (`chat_read_recent`, `chat_read_since`), read the message
+  it was asked about (`chat_read_message` — sender info, attachment metadata,
+  and the attachment contents held in memory), and inspect channel/server
+  metadata (`chat_read_channel`, `chat_read_server`).
+- **Web** — `web_fetch` (readable page text) and `web_search` across bundled
+  providers (Tavily, Marginalia, DuckDuckGo, Firecrawl, FreeSerp, and the
+  Wikipedia / Stack Exchange / Hacker News verticals; see
+  `web_search_list_providers`). Pagination supported.
+- **Memory** — when long-term memory is enabled and you opted in via `/memory`:
+  `memory_search`, `memory_read`, `memory_create`, `memory_update`,
+  `memory_delete`. Everything is author-scoped; there is no agent-side consent
+  toggle.
+- **Skills** — markdown instruction packs under `workflows/[botId/]skills/`.
+  The agent can list, read, search, create, update, and delete packs; bundled
+  and locked packs are protected. No skill content enters the prompt unless
+  the agent reads it by tool (progressive disclosure).
+- **ComfyUI** — when hosts + workflows are configured: list/read/create/
+  update/delete/validate workflows (readonly protects the bundled examples and
+  anything the agent locked with `file_mark_readonly` — one-way, validation-
+  gated), `comfyui_execute_workflow` (with optional variation toggles
+  `randomize_prompt` / `expand_prompt` / `adjust_guidance`, seed/prompt
+  overrides, and optional media binding via `media_id`),
+  `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
+  `comfyui_fetch_results` / `comfyui_interrupt` / `comfyui_system_stats` /
+  `comfyui_estimate`.
+- **LLM** — `llm_list_models`, `llm_subagent` (one-shot completion, optional
+  per-call model), `llm_analyze_media` (vision on fetched image attachments).
+
+## Hard limits
+
+- No process execution.
+- No arbitrary filesystem reads/writes — tools are tree-scoped.
+- Renders attach to replies; media bytes are held in memory, never written
+  to disk.
+- The agent is reactive: it acts only when engaged.
+
+## Requirements
+
+- A tool-capable model is required (Ollama ≥ 0.8.0, llama.cpp ≥ 2025-01-30
+  with `--jinja` default-on, or any OpenAI-compatible host that returns
+  `tool_calls`).
+
+## Configuration
+
+Agent mode reuses the chat-mode LLM configuration (`llm.hosts`, `llm.models`,
+`llm.systemPrompt`, embedding settings) and the media-mode ComfyUI
+configuration when present. Long-term memory gates `memory_*` and skill tools
+are always available (empty tree tolerated).

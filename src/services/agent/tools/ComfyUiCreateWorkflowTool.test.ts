@@ -1,0 +1,71 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+
+import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
+import { ComfyUiCreateWorkflowTool } from './ComfyUiTools.js';
+
+function makeContext(): import('./IAgentTool.js').IToolContext {
+  return {
+    services: null as never,
+    channelId: 'channel-1',
+    guildId: null,
+    userId: 'user-1',
+    username: 'tester',
+    originMessageId: null,
+    mediaRegistry: new Map()
+  };
+}
+
+describe('ComfyUiCreateWorkflowTool', () => {
+  let workspace: string;
+  let originalCwd: string;
+  let services: never;
+
+  beforeEach(() => {
+    workspace = mkdtempSync(join(tmpdir(), 'musebot-workflow-create-test-'));
+    originalCwd = process.cwd();
+    process.chdir(workspace);
+
+    services = {
+      ...createMockServiceContainer(),
+      configurationService: { ...createMockServiceContainer().configurationService, botId: '' },
+      workflowService: { loadWorkflows: (): Promise<void> => Promise.resolve(undefined) }
+    } as never;
+  });
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    rmSync(workspace, { recursive: true, force: true });
+  });
+
+  it('scaffolds a $musebotDefaults template and rejects duplicates/unknown types', async () => {
+    const tool = new ComfyUiCreateWorkflowTool(services);
+
+    const created = await tool.execute({
+      name: 'my-portrait-lora',
+      featureType: 'txt2img',
+      defaults: { prompt: 'a cozy portrait', steps: 24 }
+    }, makeContext());
+
+    expect(created.ok).toBe(true);
+
+    const filePath = join(workspace, 'workflows', 'txt2img', 'my-portrait-lora.json');
+    const scaffold = JSON.parse(readFileSync(filePath, 'utf8')) as {
+      $musebotDefaults: { prompt: string; workflow: string; steps: number }
+    };
+
+    expect(scaffold.$musebotDefaults.prompt).toBe('a cozy portrait');
+    expect(scaffold.$musebotDefaults.workflow).toBe('txt2img/my-portrait-lora');
+    expect(scaffold.$musebotDefaults.steps).toBe(24);
+
+    const duplicate = await tool.execute({ name: 'my-portrait-lora', featureType: 'txt2img' }, makeContext());
+    expect(duplicate.ok).toBe(false);
+    expect(duplicate.content).toContain('already exists');
+
+    const unknownType = await tool.execute({ name: 'other', featureType: 'not-a-feature' }, makeContext());
+    expect(unknownType.ok).toBe(false);
+  });
+});

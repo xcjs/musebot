@@ -69,6 +69,35 @@ describe('MemoryDatabase', () => {
     expect(db.getTotalMemoryCount()).toBe(0);
   });
 
+  it('creates, reads, updates, and deletes agent memory entries scoped by user', () => {
+    const entryId = db.createMemoryEntry('user-1', 'server-a', 'hello world');
+    db.createMemoryEntry('user-2', 'server-a', 'other user');
+
+    const entries = db.getMemoryEntriesById([entryId], 'user-1');
+    expect(entries).toHaveLength(1);
+    expect(entries[0].id).toBe(entryId);
+    expect(entries[0].text).toBe('hello world');
+
+    expect(db.updateMemoryEntry(entryId, 'user-1', 'edited')).toBe(true);
+    expect(db.getMemoryEntriesById([entryId], 'user-1')[0].text).toBe('edited');
+
+    expect(db.updateMemoryEntry(entryId, 'user-2', 'hijack')).toBe(false);
+    expect(db.deleteMemoryEntry(entryId, 'user-2')).toBe(false);
+    expect(db.deleteMemoryEntry(entryId, 'user-1')).toBe(true);
+    expect(db.getMemoryEntriesById([entryId], 'user-1')).toHaveLength(0);
+  });
+
+  it('queries user-scoped memories across servers', () => {
+    db.storeMemory('{"id":"u1"}', 'user vector one', 'user-1', 'server-a', false, 'model', 'dm-u1', [1, 0, 0, 0]);
+    db.storeMemory('{"id":"u2"}', 'other user vector', 'user-2', 'server-a', false, 'model', 'dm-u2', [1, 0, 0, 0]);
+    db.storeMemory('{"id":"u3"}', 'user vector in dm', 'user-1', null, false, 'model', 'dm-u3', [0.98, 0.1, 0, 0]);
+
+    const results = db.queryUserMemoriesAcrossServers([1, 0, 0, 0], 'user-1', 'model', 2);
+    expect(results).toHaveLength(2);
+    // msg.content carries the stored JSON payload; assert against ids.
+    expect(results.map(record => (JSON.parse(record.content) as { id: string }).id).sort()).toEqual(['u1', 'u3']);
+  });
+
   it('stores the message datetime as createdAt', () => {
     const messageDatetime = '2025-06-15T12:30:00.000Z';
 
