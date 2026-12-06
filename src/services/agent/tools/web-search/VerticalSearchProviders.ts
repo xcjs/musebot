@@ -5,10 +5,13 @@
 import { ISearchResult } from '../IAgentTool.js';
 import { ISearchProvider, ISearchProviderResponse, ISearchRequest } from './ISearchProvider.js';
 
-// Wikipedia: official keyless REST search API.
+// Wikipedia: official keyless REST search API. Wikimedia's UA policy 403s
+// requests without a descriptive User-Agent, so one is attached.
 export class WikipediaSearchProvider implements ISearchProvider {
   readonly name = 'wikipedia';
   readonly availability = 'always' as const;
+
+  static readonly #userAgent = 'Mozilla/5.0 (compatible; Musebot/10.1; +https://github.com/xcjs/musebot)';
 
   async search(request: ISearchRequest): Promise<ISearchProviderResponse> {
     const page = request.pagination?.page ?? 1;
@@ -31,7 +34,10 @@ export class WikipediaSearchProvider implements ISearchProvider {
       classic.searchParams.set('origin', '*');
       classic.searchParams.set('formatversion', '2');
 
-      const classicResponse = await fetch(classic, { signal: AbortSignal.timeout(15000) });
+      const classicResponse = await fetch(classic, {
+        headers: { 'User-Agent': WikipediaSearchProvider.#userAgent },
+        signal: AbortSignal.timeout(15000)
+      });
       if (!classicResponse.ok) {
         throw new Error(`Wikipedia search failed with status ${classicResponse.status}.`);
       }
@@ -49,7 +55,10 @@ export class WikipediaSearchProvider implements ISearchProvider {
       return { results, nextCursor: results.length === pageSize ? `page:${page + 1}` : null };
     }
 
-    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const response = await fetch(url, {
+      headers: { 'User-Agent': WikipediaSearchProvider.#userAgent },
+      signal: AbortSignal.timeout(15000)
+    });
     if (!response.ok) {
       throw new Error(`Wikipedia search failed with status ${response.status}.`);
     }

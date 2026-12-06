@@ -6,26 +6,28 @@
 
 import { IAgentTool, ISearchPagination, IToolContext, IToolParameters,IToolResult } from './IAgentTool.js';
 import { DuckDuckGoSearchProvider } from './web-search/DuckDuckGoSearchProvider.js';
-import { FirecrawlSearchProvider } from './web-search/FirecrawlSearchProvider.js';
-import { FreeSerpSearchProvider } from './web-search/FreeSerpSearchProvider.js';
 import { ISearchProvider, ISearchRequest } from './web-search/ISearchProvider.js';
-import { MarginaliaSearchProvider } from './web-search/MarginaliaSearchProvider.js';
-import { TavilySearchProvider } from './web-search/TavilySearchProvider.js';
 import { HackerNewsSearchProvider, StackExchangeSearchProvider, WikipediaSearchProvider } from './web-search/VerticalSearchProviders.js';
 
 export class WebSearchTool implements IAgentTool {
   readonly name = 'web_search';
 
+  // Bundled providers are keyless AND alive: Tavily and Firecrawl moved to
+  // key-gated access, Marginalia's public API shut down (404), and FreeSerp
+  // redirects to a 404 — all removed (partner call, spec Decision 66).
   readonly #providers: ISearchProvider[] = [
-    new TavilySearchProvider(),
-    new MarginaliaSearchProvider(),
     new DuckDuckGoSearchProvider(),
-    new FirecrawlSearchProvider(),
-    new FreeSerpSearchProvider(),
     new WikipediaSearchProvider(),
     new StackExchangeSearchProvider(),
     new HackerNewsSearchProvider()
   ];
+
+  // Snapshot for web_search_list_providers: provider names + availability,
+  // no secret material. Public because ES #private fields cannot be read
+  // from outside the class.
+  getProviders(): readonly ISearchProvider[] {
+    return this.#providers;
+  }
 
   get description(): string {
     return 'Search the web. Each result is annotated with its source provider '
@@ -138,10 +140,7 @@ export class WebSearchListProvidersTool implements IAgentTool {
 
   async execute(_input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
     await Promise.resolve();
-    const toolNames = this.#webSearchTool['parameters']['properties']['providers'].enum ?? [];
-    void toolNames;
-
-    const lines = (this.#webSearchTool as unknown as { '#providers': ISearchProvider[] })['#providers']
+    const lines = this.#webSearchTool.getProviders()
       .map(provider => `- ${provider.name}: ${provider.availability}`);
 
     return { ok: true, content: lines.join('\n') };

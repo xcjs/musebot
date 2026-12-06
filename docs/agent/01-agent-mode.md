@@ -19,9 +19,8 @@ Enable it per bot in `config.jsonc`:
   and the attachment contents held in memory), and inspect channel/server
   metadata (`chat_read_channel`, `chat_read_server`).
 - **Web** — `web_fetch` (readable page text) and `web_search` across bundled
-  providers (Tavily, Marginalia, DuckDuckGo, Firecrawl, FreeSerp, and the
-  Wikipedia / Stack Exchange / Hacker News verticals; see
-  `web_search_list_providers`). Pagination supported.
+  providers (DuckDuckGo, and the Wikipedia / Stack Exchange / Hacker News
+  verticals; see `web_search_list_providers`). Pagination supported.
 - **Memory** — when long-term memory is enabled and you opted in via `/memory`:
   `memory_search`, `memory_read`, `memory_create`, `memory_update`,
   `memory_delete`. Everything is author-scoped; there is no agent-side consent

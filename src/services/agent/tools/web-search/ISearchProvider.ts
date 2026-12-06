@@ -1,9 +1,8 @@
 // Web search provider interface (Decisions 62–65): provider-common, paginated.
 //
-// Bundled providers: Tavily (keyless first, keyed optional), Marginalia
-// (keyless), Firecrawl (keyless), FreeSerp (keyless), DuckDuckGo (returns its
-// entire HTML results page as a single unparsed result), and keyless
-// structured verticals: Wikipedia, Stack Exchange, Hacker News (Algolia).
+// Bundled providers (Decision 66 set): DuckDuckGo (returns its entire HTML
+// results page as a single unparsed result) and the keyless structured
+// verticals: Wikipedia, Stack Exchange, Hacker News (Algolia).
 // SearXNG is rejected (Decision 63). All bundled providers are `always`
 // available — no host probes.
 
