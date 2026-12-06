@@ -26,7 +26,7 @@ export class AgentSystemPromptBuilder {
       '',
       'Hard limits:',
       '- No process execution, ever.',
-      '- No arbitrary filesystem access: every file tool is scoped to the workflows/skills trees.',
+      '- No arbitrary filesystem access: every file tool is scoped to the bot\'s skills tree and workflow directories.',
       '- Tool arguments are validated cheaply at each boundary; deeper schema errors surface from the host.',
       '',
       'Untrusted-content discipline:',

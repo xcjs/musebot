@@ -1,7 +1,7 @@
 // Skill pack tools (Decisions 8, 14, 18-19, 26, 37-38, 41): markdown data,
-// tool-only access, progressive disclosure. Tree: workflows/[botId/]skills/
-// with `workflows/skills/` fallback. Bundled packs and .readonly-marked
-// packs are protected from delete/update.
+// tool-only access, progressive disclosure. Tree: workflows/<botId>/skills/
+// (instance-scoped; `workflows/skills/` only when no botId is configured).
+// Bundled packs and .readonly-marked packs are protected from delete/update.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -41,25 +41,12 @@ interface ISkillIndexEntry {
 // Walks the skills tree and indexes packs (SKILL.md files inside their own
 // directories). Empty-tolerant (Decision 19).
 export async function indexSkills(botId: string | null): Promise<ISkillIndexEntry[]> {
-  // Decision 37: the per-bot tree takes precedence, with the global
-  // `workflows/skills/` tree as fallback — both are indexed, so global packs
-  // remain visible when a per-bot tree exists. Name collisions resolve in
-  // favor of the per-bot pack (it is indexed last, overwriting the global
-  // entry in the name-keyed map).
-  const roots: string[] = [resolveSkillsBasePath(null)];
-
-  if (botId !== null) {
-    roots.push(resolveSkillsBasePath(botId));
-  }
-
-  const byName = new Map<string, ISkillIndexEntry>();
-  for (const base of roots) {
-    for (const entry of await indexSkillsTree(base)) {
-      byName.set(entry.name, entry);
-    }
-  }
-
-  return Array.from(byName.values());
+  // Decision 14 (amended): the skills tree is instance-scoped — exactly one
+  // root applies. The per-bot `workflows/<botId>/skills/` tree when botId is
+  // configured; the botId-less `workflows/skills/` root otherwise (mirroring
+  // the workflow folder fallback convention). The botId-less tree is never
+  // co-indexed when a per-bot tree exists.
+  return await indexSkillsTree(resolveSkillsBasePath(botId));
 }
 
 async function indexSkillsTree(basePath: string): Promise<ISkillIndexEntry[]> {

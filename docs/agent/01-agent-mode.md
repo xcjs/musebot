@@ -26,7 +26,7 @@ Enable it per bot in `config.jsonc`:
   `memory_search`, `memory_read`, `memory_create`, `memory_update`,
   `memory_delete`. Everything is author-scoped; there is no agent-side consent
   toggle.
-- **Skills** — markdown instruction packs under `workflows/[botId/]skills/`.
+- **Skills** — markdown instruction packs under `workflows/<botId>/skills/`.
   The agent can list, read, search, create, update, and delete packs; bundled
   and locked packs are protected. No skill content enters the prompt unless
   the agent reads it by tool (progressive disclosure).

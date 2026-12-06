@@ -143,8 +143,9 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
 
     // Media mode attaches prompting guides as sidecar `.md` files beside each
     // workflow, but agent tool calls source skills exclusively from the
-    // `workflows/skills` tree (skill_list / skill_read) — sidecar content
-    // never enters agent tool output.
+    // instance skills tree (`skill_list` / `skill_read` over
+    // `workflows/<botId>/skills`) — sidecar content never enters agent tool
+    // output.
     const body = workflow.workflowString.slice(0, 30000);
     void context;
     return { ok: true, content: body };

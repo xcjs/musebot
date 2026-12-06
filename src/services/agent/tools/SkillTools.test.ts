@@ -93,7 +93,7 @@ describe('SkillTools (empty tree + full lifecycle)', () => {
     expect(oversized.ok).toBe(false);
   });
 
-  it('finds packs in either the global or per-bot tree', async () => {
+  it('scopes the skills tree to the configured botId instance only', async () => {
     const globalRoot = resolveSkillsBasePath(null);
     mkdirSync(join(globalRoot, 'global-pack'), { recursive: true });
     writeFileSync(join(globalRoot, 'global-pack', 'SKILL.md'), 'global pack body');
@@ -107,8 +107,14 @@ describe('SkillTools (empty tree + full lifecycle)', () => {
     mkdirSync(join(botRoot, 'bot-pack'), { recursive: true });
     writeFileSync(join(botRoot, 'bot-pack', 'SKILL.md'), 'bot pack body');
 
+    // The botId-less tree is not co-indexed when a botId is configured.
     const listed = await new SkillListTool(botServices).execute({}, makeContext());
-    expect(listed.content).toContain('global-pack');
     expect(listed.content).toContain('bot-pack');
+    expect(listed.content).not.toContain('global-pack');
+
+    // With no botId, the botId-less root applies (workflow folder fallback
+    // convention).
+    const rootless = await new SkillListTool(services()).execute({}, makeContext());
+    expect(rootless.content).toContain('global-pack');
   });
 });

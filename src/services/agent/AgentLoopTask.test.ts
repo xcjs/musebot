@@ -104,7 +104,7 @@ describe('AgentLoopTask', () => {
       discordClient: {
         channels: { fetch: (): Promise<unknown> => Promise.resolve(null) }
       },
-      llmClient: { host: new URL(baseUrl) },
+      llmClient: { host: new URL(baseUrl), hostToken: null },
       getLogger: base.getLogger,
       getReplyService: () => ({
         getMessageWithoutBotMentions: (message: DiscordMessage): string => message.content,
@@ -128,7 +128,8 @@ describe('AgentLoopTask', () => {
   }, 30000);
 
   it('dispatches a real registered tool (skill_list) and replays its result before the final answer', async () => {
-    // skill_list walks workflows/[botId/]skills relative to the process CWD.
+    // skill_list walks the instance skills tree (workflows/<botId>/skills)
+    // relative to the process CWD.
     // Skills installed in a developer's environment must not leak into this
     // test, so pin the CWD to an ephemeral workspace with no skills tree.
     const originalCwd = process.cwd();
@@ -165,7 +166,7 @@ describe('AgentLoopTask', () => {
           discordChannelsDisallowed: []
         },
         discordClient: { channels: { fetch: (): Promise<unknown> => Promise.resolve(null) } },
-        llmClient: { host: new URL(baseUrl) },
+        llmClient: { host: new URL(baseUrl), hostToken: null },
         getLogger: base.getLogger,
         getReplyService: () => ({
           getMessageWithoutBotMentions: (message: DiscordMessage): string => message.content,
