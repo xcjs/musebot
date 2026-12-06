@@ -83,8 +83,10 @@ describe('memory tools against the real MemoryService stack', () => {
     };
   });
 
-  afterEach(() => {
-    memoryService.closeDatabase().catch((): void => {
+  afterEach(async (): Promise<void> => {
+    // Windows cannot unlink a file that still has an open SQLite handle;
+    // wait for the database to close before deleting the workspace.
+    await memoryService.closeDatabase().catch((): void => {
       // Ignore shutdown failures in teardown.
     });
     process.chdir(originalCwd);
