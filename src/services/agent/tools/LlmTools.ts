@@ -2,6 +2,7 @@
 // (one-shot completion; no tools granted), and llm_analyze_media (the
 // multimodal one-shot with a media payload).
 
+import { joinUrl } from '../../../utilities/url-utilities.js';
 import { LlmHostFlavor } from '../../clients/llm/enums/LlmHostFlavor.js';
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
 import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
@@ -30,7 +31,7 @@ export class LlmListModelsTool implements IAgentTool {
         const classification = this.#services.llmHostFlavorRegistry.resolve(host);
 
         if (classification.flavor === LlmHostFlavor.Ollama) {
-          const tagsUrl = new URL('/api/tags', host.url);
+          const tagsUrl = joinUrl(host.url, 'api/tags');
           const response = await fetch(tagsUrl, { signal: AbortSignal.timeout(10000) });
           if (!response.ok) {
             lines.push(`${host.url}: /api/tags returned ${response.status}.`);
@@ -41,7 +42,7 @@ export class LlmListModelsTool implements IAgentTool {
           continue;
         }
 
-        const modelsUrl = new URL('/models', host.url);
+        const modelsUrl = joinUrl(host.url, 'models');
         const response = await fetch(modelsUrl, {
           headers: host.token !== null ? { Authorization: `Bearer ${host.token}` } : {},
           signal: AbortSignal.timeout(10000)

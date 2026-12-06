@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import { AttachmentBuilder } from 'discord.js';
 
+import { joinUrl } from '../../../utilities/url-utilities.js';
 import { ComfyUiClient } from '../../clients/media/comfy-ui/ComfyUiClient.js';
 import { MediaCollectionResponse } from '../../clients/media/comfy-ui/extensions/MediaResponse.js';
 import { IWorkflow } from '../../clients/media/comfy-ui/models/IWorkflow.js';
@@ -440,7 +441,7 @@ export class ComfyUiValidateWorkflowTool implements IAgentTool {
 
 async function fetchObjectInfo(services: IBotServiceContainer): Promise<unknown> {
   const client = services.comfyUiClient;
-  const hostUrl = new URL('/object_info', client.host);
+  const hostUrl = joinUrl(client.host, 'object_info');
   const response = await fetch(hostUrl, { signal: AbortSignal.timeout(20000) });
   if (!response.ok) {
     throw new Error(`GET /object_info returned ${response.status}`);
@@ -518,7 +519,7 @@ export class ComfyUiListNodesTool implements IAgentTool {
     const nodeClass = input['node_class'];
 
     if (typeof nodeClass === 'string' && nodeClass.length > 0) {
-      const url = new URL(`/object_info/${encodeURIComponent(nodeClass)}`, context.services.comfyUiClient.host);
+      const url = joinUrl(context.services.comfyUiClient.host, `object_info/${encodeURIComponent(nodeClass)}`);
       const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
 
       if (!response.ok) {
@@ -570,8 +571,8 @@ export class ComfyUiQueueStatusTool implements IAgentTool {
   async execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const client = context.services.comfyUiClient;
 
-    const queueUrl = new URL('/queue', client.host);
-    const historyUrl = new URL('/history?max_items=5', client.host);
+    const queueUrl = joinUrl(client.host, 'queue');
+    const historyUrl = joinUrl(client.host, 'history?max_items=5');
 
     const [queueResponse, historyResponse] = await Promise.all([
       fetch(queueUrl, { signal: AbortSignal.timeout(10000) }),
@@ -618,7 +619,7 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
     const promptId = safeString(input['prompt_id']);
     const client = context.services.comfyUiClient;
 
-    const url = new URL('/history', client.host);
+    const url = joinUrl(client.host, 'history');
     url.searchParams.set('max_items', '20');
     const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
 
@@ -696,7 +697,7 @@ export class ComfyUiInterruptTool implements IAgentTool {
   async execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const client = context.services.comfyUiClient;
 
-    const url = new URL('/interrupt', client.host);
+    const url = joinUrl(client.host, 'interrupt');
     const response = await fetch(url, {
       method: 'POST',
       signal: AbortSignal.timeout(10000)
@@ -726,7 +727,7 @@ export class ComfyUiEstimateTool implements IAgentTool {
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const workflow = safeString(input['workflow']);
 
-    const queueUrl = new URL('/queue', context.services.comfyUiClient.host);
+    const queueUrl = joinUrl(context.services.comfyUiClient.host, 'queue');
     const queueResponse = await fetch(queueUrl, { signal: AbortSignal.timeout(10000) });
 
     let pending = 0;
@@ -1172,7 +1173,7 @@ export class FileMarkReadonlyTool implements IAgentTool {
 }
 
 async function fetchMediaBlob(client: ComfyUiClient, filename: string, subfolder: string, type: string): Promise<Buffer> {
-  const url = new URL('/view', client.host);
+  const url = joinUrl(client.host, 'view');
   url.searchParams.set('filename', filename);
   url.searchParams.set('subfolder', subfolder);
   url.searchParams.set('type', type);
