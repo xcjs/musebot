@@ -1,5 +1,6 @@
 import { ILlmResponseFormat } from './ILlmResponseFormat.js';
 import { ILlmStreamOptions } from './ILlmStreamOptions.js';
+import { ILlmToolDefinition } from './ILlmToolDefinition.js';
 import { LlmWireMessage } from './LlmWireMessage.js';
 
 export interface LlmWireChatCompletionRequest {
@@ -9,4 +10,5 @@ export interface LlmWireChatCompletionRequest {
   response_format?: ILlmResponseFormat;
   stream?: boolean;
   stream_options?: ILlmStreamOptions;
+  tools?: ILlmToolDefinition[];
 }

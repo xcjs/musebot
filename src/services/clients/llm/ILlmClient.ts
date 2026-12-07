@@ -1,6 +1,7 @@
 import { IHttpExchange } from '../../../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../../../models/IHttpExchangeWithAttachedData.js';
 import { ILlmRequest } from './models/ILlmRequest.js';
+import { ILlmStreamTurnOptions } from './models/ILlmStreamTurnOptions.js';
 import { IStructuredRequestData } from './models/IStructuredRequestData.js';
 import { LlmChatResult } from './models/LlmChatResult.js';
 import { LlmGenerateResult } from './models/LlmGenerateResult.js';
@@ -16,6 +17,7 @@ export interface ILlmClient {
   generateStructured<TOutput>(prompt: string, requestData: IStructuredRequestData): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>>;
   sendMessage(prompt: string, context: LlmMessage[], images?: string[]): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmChatResult, LlmMessage[]>>;
   sendMessageAndGetStream(prompt: string, context: LlmMessage[], images?: string[]): Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>;
+  streamChatTurn(messages: LlmMessage[], options?: ILlmStreamTurnOptions): Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>;
   embed(input: string): Promise<number[]>;
   embedBatch(inputs: string[]): Promise<number[][]>;
   interpretImages(images: string[], contextPrompt?: string): Promise<string>;

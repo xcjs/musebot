@@ -20,11 +20,13 @@ import { ILlmEmbeddingsRequest } from './models/ILlmEmbeddingsRequest.js';
 import { ILlmHost } from './models/ILlmHost.js';
 import { ILlmRequest } from './models/ILlmRequest.js';
 import { ILlmShowRequest } from './models/ILlmShowRequest.js';
+import { ILlmStreamTurnOptions } from './models/ILlmStreamTurnOptions.js';
 import { IStructuredRequestData } from './models/IStructuredRequestData.js';
 import { LlmChatCompletionResponse } from './models/LlmChatCompletionResponse.js';
 import { LlmChatResult } from './models/LlmChatResult.js';
 import { LlmEmbeddingsResponse } from './models/LlmEmbeddingsResponse.js';
 import { LlmGenerateResult } from './models/LlmGenerateResult.js';
+import { LlmHttpError } from './models/LlmHttpError.js';
 import { LlmImageContentPart } from './models/LlmImageContentPart.js';
 import { LlmMessage } from './models/LlmMessage.js';
 import { LlmShowResponse } from './models/LlmShowResponse.js';
@@ -204,7 +206,7 @@ export class LlmClient implements ILlmClient {
       const response = await this.#fetchResponse(path, this.#toWireRequest(request));
 
       if (!response.ok) {
-        throw new Error(await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+        throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
       }
 
       if (response.body === null) {
@@ -222,6 +224,44 @@ export class LlmClient implements ILlmClient {
       this.#logger.error('An error occurred while sending the LLM a message and retrieving a stream:', error);
       throw new Error('Failed to send the LLM a message and retrieve a stream.', { cause: error });
     }
+  }
+
+  // One streamed agent turn (Decision 83): the message list is complete (the
+  // agent loop shapes every entry, including tool replay), `tools` rides on
+  // the body, and the optional signal bounds the attempt (Decision 82 —
+  // agents retry per turn, not per generation). Unlike the chat stream
+  // methods this rethrows transport errors unwrapped, so the caller can
+  // classify them (LlmHttpError status, AbortError) for its retry policy.
+  async streamChatTurn(messages: LlmMessage[], options?: ILlmStreamTurnOptions):
+    Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>
+  {
+    const request: ILlmRequest = {
+      ...this.#buildChatRequest(messages),
+      stream: true,
+      stream_options: { include_usage: true },
+      ...(options?.tools !== undefined && options.tools.length > 0 ? { tools: options.tools } : {})
+    };
+
+    this.#logger.info(`Calling the LLM API for a streamed agent turn with ${messages.length} message(s).`);
+
+    const path = '/chat/completions';
+    const response = await this.#fetchResponse(path, this.#toWireRequest(request), options?.signal);
+
+    if (!response.ok) {
+      throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+    }
+
+    if (response.body === null) {
+      return null;
+    }
+
+    return {
+      exchange: {
+        request,
+        response: this.#streamChunks(response.body.getReader() as import('node:stream/web').ReadableStreamDefaultReader<Uint8Array>)
+      },
+      data: messages
+    };
   }
 
   async embed(input: string): Promise<number[]> {
@@ -326,7 +366,7 @@ export class LlmClient implements ILlmClient {
       });
 
       if (!response.ok) {
-        throw new Error(await this.#statusMessage(showUrl.href, response));
+        throw new LlmHttpError(response.status, await this.#statusMessage(showUrl.href, response));
       }
 
       return await response.json() as LlmShowResponse;
@@ -377,13 +417,25 @@ export class LlmClient implements ILlmClient {
             const delta = parsed.choices?.[0]?.delta;
             const content = delta?.content ?? '';
             const reasoning = this.#extractStreamReasoning(delta);
+            const toolCalls = (delta?.tool_calls ?? []).map((call) => {
+              // Streamed tool_call fragments (Decision 83): the id and
+              // function name appear in the first fragment of a call, and
+              // the JSON arguments arrive incrementally. The assembling
+              // caller (AgentLoopTask) folds them by `index`.
+              return {
+                index: call.index ?? 0,
+                ...(call.id !== undefined ? { id: call.id } : {}),
+                ...(call.function?.name !== undefined ? { name: call.function.name } : {}),
+                ...(call.function?.arguments !== undefined ? { argumentsDelta: call.function.arguments } : {})
+              };
+            });
 
             if (parsed.usage !== undefined) {
               promptTokens = parsed.usage.prompt_tokens;
               completionTokens = parsed.usage.completion_tokens;
             }
 
-            if (content.length === 0 && reasoning.length === 0) {
+            if (content.length === 0 && reasoning.length === 0 && toolCalls.length === 0) {
               continue;
             }
 
@@ -392,7 +444,8 @@ export class LlmClient implements ILlmClient {
               done: false,
               promptTokens,
               completionTokens,
-              ...(reasoning.length > 0 ? { reasoning } : {})
+              ...(reasoning.length > 0 ? { reasoning } : {}),
+              ...(toolCalls.length > 0 ? { toolCalls } : {})
             };
           } catch (error) {
             this.#logger.warn('Failed to parse an SSE chunk from the LLM stream:', error);
@@ -482,7 +535,7 @@ export class LlmClient implements ILlmClient {
     const response = await this.#fetchResponse(path, request);
 
     if (!response.ok) {
-      throw new Error(await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+      throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
     }
 
     return await response.json() as TResponse;
@@ -506,7 +559,7 @@ export class LlmClient implements ILlmClient {
     return `The LLM API at ${url} responded with status ${response.status}: ${body}`;
   }
 
-  async #fetchResponse(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest | ILlmShowRequest): Promise<UndiciResponse> {
+  async #fetchResponse(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest | ILlmShowRequest, signal?: AbortSignal): Promise<UndiciResponse> {
     // Non-streamed completions produce no response headers until the entire
     // generation finishes (llama.cpp and similar hosts), which can take
     // arbitrarily long for reasoning models. undici's default ~300 s
@@ -518,7 +571,8 @@ export class LlmClient implements ILlmClient {
       method: 'POST',
       headers: this.#headers(),
       body: JSON.stringify(request),
-      dispatcher: this.#llmDispatcher
+      dispatcher: this.#llmDispatcher,
+      ...(signal !== undefined ? { signal } : {})
     });
   }
 

@@ -15,7 +15,9 @@ import { LlamaCppSingleLifecycleStrategy } from './lifecycle/LlamaCppSingleLifec
 import { NullLifecycleStrategy } from './lifecycle/NullLifecycleStrategy.js';
 import { OllamaLifecycleStrategy } from './lifecycle/OllamaLifecycleStrategy.js';
 import { LlmClient } from './LlmClient.js';
+import { ILlmToolDefinition } from './models/ILlmToolDefinition.js';
 import { IStructuredRequestData } from './models/IStructuredRequestData.js';
+import { LlmHttpError } from './models/LlmHttpError.js';
 import { LlmMessage } from './models/LlmMessage.js';
 import { LlmStreamChunk } from './models/LlmStreamChunk.js';
 import { LlmWireChatCompletionRequest } from './models/LlmWireChatCompletionRequest.js';
@@ -676,7 +678,8 @@ describe('LlmClient', (): void => {
 
       expect(error).toBeInstanceOf(Error);
       expect(error.message).toBe('Failed to send the LLM a message and retrieve a stream.');
-      expect(error.cause).toBeInstanceOf(Error);
+      expect(error.cause).toBeInstanceOf(LlmHttpError);
+      expect((error.cause as LlmHttpError).status).toBe(500);
       expect((error.cause as Error).message)
         .toBe('The LLM API at http://localhost:11434/v1/chat/completions responded with status 500: {"error":"server exploded"}');
     });
@@ -722,6 +725,173 @@ describe('LlmClient', (): void => {
       await expect(client.sendMessageAndGetStream('Hi', []))
         .rejects.toThrow('Failed to send the LLM a message and retrieve a stream.');
       await expect(client.sendMessageAndGetStream('Hi', [])).rejects.toMatchObject({ cause });
+    });
+
+    it('surfaces streamed tool_call fragments from delta.tool_calls', async (): Promise<void> => {
+      const sseBody = [
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"web_fetch","arguments":"{\\"u"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"rl\\": \\"https://example.com\\"}"}}]}}]}\n\n',
+        'data: [DONE]\n\n'
+      ];
+      fetchMock.mockResolvedValue(sseResponse(sseBody));
+
+      const result = await client.sendMessageAndGetStream('Hi', []);
+
+      expect(result).not.toBeNull();
+
+      const chunks: LlmStreamChunk[] = [];
+      for await (const chunk of (result as { exchange: { response: AsyncIterable<LlmStreamChunk> } }).exchange.response) {
+        chunks.push(chunk);
+      }
+
+      expect(chunks[0].toolCalls).toEqual([{ index: 0, id: 'call_1', name: 'web_fetch', argumentsDelta: '{"u' }]);
+      expect(chunks[1].toolCalls).toEqual([{ index: 0, argumentsDelta: 'rl": "https://example.com"}' }]);
+      expect(chunks[2].done).toBe(true);
+    });
+
+    it('yields tool-call-only deltas alongside interleaved reasoning', async (): Promise<void> => {
+      const sseBody = [
+        'data: {"choices":[{"delta":{"reasoning":"thinking about tools"}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"echo_tool","arguments":"{}"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":1,"id":"call_2","function":{"name":"skill_list","arguments":"{\\"query\\":\\"docs\\"}"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"calling tools"}}]}\n\n',
+        'data: [DONE]\n\n'
+      ];
+      fetchMock.mockResolvedValue(sseResponse(sseBody));
+
+      const result = await client.sendMessageAndGetStream('Hi', []);
+
+      const chunks: LlmStreamChunk[] = [];
+      for await (const chunk of (result as { exchange: { response: AsyncIterable<LlmStreamChunk> } }).exchange.response) {
+        chunks.push(chunk);
+      }
+
+      expect(chunks).toHaveLength(5);
+      expect(chunks[0].reasoning).toBe('thinking about tools');
+      expect(chunks[1].toolCalls).toEqual([{ index: 0, id: 'call_1', name: 'echo_tool', argumentsDelta: '{}' }]);
+      expect(chunks[2].toolCalls).toEqual([{ index: 1, id: 'call_2', name: 'skill_list', argumentsDelta: '{"query":"docs"}' }]);
+      expect(chunks[3].content).toBe('calling tools');
+      expect(chunks[4].done).toBe(true);
+    });
+  });
+
+  describe('streamChatTurn()', (): void => {
+    beforeEach((): void => {
+      client = makeClient();
+    });
+
+    it('posts the agent messages verbatim with tools and stream options, and returns the messages as data', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(sseResponse([
+        'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n',
+        'data: [DONE]\n\n'
+      ]));
+
+      const tools: ILlmToolDefinition[] = [{
+        type: 'function',
+        function: { name: 'web_fetch', description: 'Fetches a web page.', parameters: { type: 'object' } }
+      }];
+      const messages: LlmMessage[] = [
+        { role: LlmRole.System, content: 'You are a helpful assistant.' },
+        { role: LlmRole.User, content: 'Hello' }
+      ];
+
+      const result = await client.streamChatTurn(messages, { tools });
+
+      expect(result).not.toBeNull();
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.model).toBe('test-model');
+      expect(body.messages).toEqual([
+        { role: LlmRole.System, content: 'You are a helpful assistant.' },
+        { role: LlmRole.User, content: 'Hello' }
+      ]);
+      expect(body.tools).toEqual(tools);
+      expect(body).not.toHaveProperty('tool_choice');
+      expect(body.stream).toBe(true);
+      expect(body.stream_options).toEqual({ include_usage: true });
+
+      const chunks: LlmStreamChunk[] = [];
+      for await (const chunk of (result as { exchange: { response: AsyncIterable<LlmStreamChunk> } }).exchange.response) {
+        chunks.push(chunk);
+      }
+
+      expect(chunks.map(chunk => chunk.content)).toEqual(['Hi', '']);
+      expect((result as { data: LlmMessage[] }).data).toBe(messages);
+    });
+
+    it('consolidates split system messages like the chat path', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(sseResponse(['data: [DONE]\n\n']));
+
+      const messages: LlmMessage[] = [
+        { role: LlmRole.System, content: 'One.' },
+        { role: LlmRole.System, content: 'Two.' },
+        { role: LlmRole.User, content: 'Hello' }
+      ];
+
+      await client.streamChatTurn(messages);
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.messages).toEqual([
+        { role: LlmRole.System, content: 'One.\n\nTwo.' },
+        { role: LlmRole.User, content: 'Hello' }
+      ]);
+    });
+
+    it('omits the tools field when no tools are provided', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(sseResponse(['data: [DONE]\n\n']));
+
+      await client.streamChatTurn([{ role: LlmRole.User, content: 'Hi' }]);
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      expect(body.tools).toBeUndefined();
+      expect(body.tool_choice).toBeUndefined();
+    });
+
+    it('rejects with LlmHttpError carrying the status when the response is non-ok', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({ error: 'nope' }, 503));
+
+      const rejection = await client.streamChatTurn([{ role: LlmRole.User, content: 'Hi' }])
+        .catch((reason: unknown): unknown => reason);
+
+      expect(rejection).toBeInstanceOf(LlmHttpError);
+      expect((rejection as LlmHttpError).status).toBe(503);
+      expect((rejection as Error).message)
+        .toBe('The LLM API at http://localhost:11434/v1/chat/completions responded with status 503: {"error":"nope"}');
+    });
+
+    it('returns null when the response body is missing', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+      const result = await client.streamChatTurn([{ role: LlmRole.User, content: 'Hi' }]);
+
+      expect(result).toBeNull();
+    });
+
+    it('rethrows fetch failures unwrapped so callers can classify them', async (): Promise<void> => {
+      const abortError = new Error('The operation was aborted.');
+      abortError.name = 'AbortError';
+      fetchMock.mockRejectedValue(abortError);
+
+      const rejection = await client.streamChatTurn([{ role: LlmRole.User, content: 'Hi' }])
+        .catch((reason: unknown): unknown => reason);
+
+      expect(rejection).toBe(abortError);
+      expect((rejection as Error).name).toBe('AbortError');
+    });
+
+    it('passes the caller signal through to the underlying fetch', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(sseResponse(['data: [DONE]\n\n']));
+
+      const controller = new AbortController();
+      const messages: LlmMessage[] = [{ role: LlmRole.User, content: 'Hi' }];
+
+      await client.streamChatTurn(messages, { signal: controller.signal });
+
+      const [, init] = fetchMock.mock.calls[0];
+      expect(init.signal).toBe(controller.signal);
     });
   });
 
