@@ -11,6 +11,7 @@ import { LlmAnalyzeMediaTool, LlmListModelsTool, LlmSubagentTool } from './tools
 import { MediaDescribeTool, MediaListTool, MediaReleaseTool } from './tools/MediaTools.js';
 import { MemoryCreateTool, MemoryDeleteTool, MemoryReadTool, MemorySearchTool, MemoryUpdateTool } from './tools/MemoryTools.js';
 import { SkillCreateTool, SkillDeleteTool, SkillListTool, SkillReadTool, SkillSearchTool, SkillUpdateTool } from './tools/SkillTools.js';
+import { WebCrawlTool } from './tools/WebCrawlTool.js';
 import { WebFetchTool } from './tools/WebFetchTool.js';
 import { WebSearchListProvidersTool, WebSearchTool } from './tools/WebSearchTool.js';
 
@@ -46,6 +47,7 @@ export class AgentToolRegistry {
     tools.push(new WebSearchListProvidersTool(new WebSearchTool()));
 
     tools.push(new WebFetchTool(this.#services.webContentService));
+    tools.push(new WebCrawlTool(this.#services.webContentService));
     tools.push(new MediaListTool());
     tools.push(new MediaDescribeTool());
     tools.push(new MediaReleaseTool());
