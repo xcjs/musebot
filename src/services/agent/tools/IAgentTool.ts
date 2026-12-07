@@ -13,6 +13,8 @@ export interface IToolParameterProperty {
   default?: unknown;
   minimum?: number;
   maximum?: number;
+  minItems?: number;
+  maxItems?: number;
 }
 
 export interface IToolParameters {
