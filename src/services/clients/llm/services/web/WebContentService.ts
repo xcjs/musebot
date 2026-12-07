@@ -11,6 +11,13 @@ export interface WebContentResult {
   readonly content: string;
 }
 
+// Optional per-call fetch options. `accept` overrides the hardcoded header
+// when a caller is doing content negotiation (agent-supplied, Decision 79);
+// the User-Agent stays code-owned regardless.
+export interface WebContentFetchOptions {
+  readonly accept?: string;
+}
+
 export class WebContentService {
   readonly #logger: ILogger;
 
@@ -23,11 +30,11 @@ export class WebContentService {
     return matches ?? [];
   }
 
-  async fetchContent(url: string): Promise<WebContentResult | null> {
+  async fetchContent(url: string, options?: WebContentFetchOptions): Promise<WebContentResult | null> {
     try {
       const response = await fetch(url, {
         headers: {
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept': options?.accept ?? 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'User-Agent': 'Musebot/1.0 (+https://github.com/xcjs/musebot)'
         },
         redirect: 'follow',

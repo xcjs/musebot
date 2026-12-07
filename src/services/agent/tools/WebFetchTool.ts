@@ -3,18 +3,21 @@
 // non-HTML/JSON resources into the session media registry (Decision 48:
 // files held in memory), returning a media id the model can attach with
 // chat_reply, analyze with llm_analyze_media, or bind into workflows.
+// Both modes honor an optional agent-supplied Accept header (Decision 79);
+// the User-Agent stays code-owned.
 
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
 import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, tryRegisterMedia } from './IAgentTool.js';
 
 export class WebFetchTool implements IAgentTool {
   readonly name = 'web_fetch';
-  readonly description = 'Fetch a web resource. Default: a web page\'s readable text (HTML pages only). With binary=true: download a non-HTML/non-JSON file (image, audio, document, ...) into memory and return a media id usable for chat_reply attachments, llm_analyze_media, or ComfyUI media bindings.';
+  readonly description = 'Fetch a web resource. Default: a web page\'s readable text (HTML pages only). With binary=true: download a non-HTML/non-JSON file (image, audio, document, ...) into memory and return a media id usable for chat_reply attachments, llm_analyze_media, or ComfyUI media bindings. Optionally set the HTTP Accept header the server sees.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       url: { type: 'string', description: 'The http(s) URL to fetch.' },
-      binary: { type: 'boolean', description: 'Download as a binary file into the media registry instead of extracting page text.' }
+      binary: { type: 'boolean', description: 'Download as a binary file into the media registry instead of extracting page text.' },
+      accept: { type: 'string', description: 'Optional HTTP Accept header for content negotiation (e.g. image/png, application/pdf, application/rdf+xml). Omit for a sensible default. Text mode still extracts HTML page text regardless.' }
     },
     required: ['url'],
     additionalProperties: false
@@ -43,11 +46,16 @@ export class WebFetchTool implements IAgentTool {
       return { ok: false, content: 'Only http(s) URLs are fetchable.' };
     }
 
-    if (input['binary'] === true) {
-      return await this.#fetchBinary(parsed, context);
+    const accept = this.#normalizeAccept(input['accept']);
+    if (accept === undefined) {
+      return { ok: false, content: 'The accept parameter must be a printable single-line header value (no control characters, 256 characters or fewer).' };
     }
 
-    const result = await this.#webContentService.fetchContent(parsed.toString());
+    if (input['binary'] === true) {
+      return await this.#fetchBinary(parsed, accept, context);
+    }
+
+    const result = await this.#webContentService.fetchContent(parsed.toString(), accept !== null ? { accept } : undefined);
 
     if (result === null) {
       return { ok: false, content: 'The page could not be fetched as HTML text (timeout, error, or non-HTML content).' };
@@ -56,13 +64,43 @@ export class WebFetchTool implements IAgentTool {
     return { ok: true, content: result.content.slice(0, 30000) };
   }
 
+  // Validates the optional agent-supplied Accept header. null means "not
+  // supplied"; undefined means invalid — the header is written verbatim into
+  // the fetch request, so control characters (header smuggling) and
+  // unreasonable lengths are rejected outright.
+  #normalizeAccept(raw: unknown): string | null | undefined {
+    if (raw === undefined || raw === null) {
+      return null;
+    }
+
+    if (typeof raw !== 'string') {
+      return undefined;
+    }
+
+    const accept = raw.trim();
+    if (accept.length === 0) {
+      return null;
+    }
+
+    if (accept.length > 256 || /[\u0000-\u001f\u007f]/.test(accept)) {
+      return undefined;
+    }
+
+    return accept;
+  }
+
   // Downloads a binary resource into the session media registry. HTML and
   // JSON responses are refused — a web page (or an SPA catch-all error
   // page) is content for the text mode, not something to attach as a file.
-  async #fetchBinary(parsed: URL, context: IToolContext): Promise<IToolResult> {
+  // `accept` is null when the model did not supply one (no Accept header is
+  // sent, letting the server choose its default representation).
+  async #fetchBinary(parsed: URL, accept: string | null, context: IToolContext): Promise<IToolResult> {
     let response: Response;
     try {
-      response = await fetch(parsed.toString(), { signal: AbortSignal.timeout(30000) });
+      response = await fetch(parsed.toString(), {
+        ...(accept !== null ? { headers: { 'Accept': accept } } : {}),
+        signal: AbortSignal.timeout(30000)
+      });
     } catch (error) {
       return { ok: false, content: `The download failed: ${(error as Error).message}` };
     }

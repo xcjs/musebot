@@ -20,7 +20,8 @@ Enable it per bot in `config.jsonc`:
   metadata (`chat_read_channel`, `chat_read_server`).
 - **Web** — `web_fetch` (readable page text — or, with `binary: true`, download a
   non-HTML/non-JSON file into the session media registry and get back a media
-  id) and `web_search` across bundled providers (DuckDuckGo, and the
+  id; both modes take an optional `accept` HTTP header for content
+  negotiation) and `web_search` across bundled providers (DuckDuckGo, and the
   Wikipedia / Stack Exchange / Hacker News verticals; see
   `web_search_list_providers`). Pagination supported.
 - **Media registry** — everything the agent holds in memory this session

@@ -121,3 +121,86 @@ describe('web_fetch text mode (unchanged)', () => {
     expect(registry.size).toBe(0);
   });
 });
+
+describe('web_fetch Accept header (Decision 79)', () => {
+  it('sends the agent-supplied Accept header in binary mode', async () => {
+    const { registry, ...context } = makeContext();
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    fetchSpy.mockResolvedValue(new Response(Buffer.from([0x01]), {
+      status: 200,
+      headers: { 'content-type': 'image/webp' }
+    }));
+
+    const result = await new WebFetchTool({ fetchContent: () => null } as never)
+      .execute({ url: 'https://example.com/pictures/cat', binary: true, accept: 'image/webp, image/*' }, context);
+
+    expect(result.ok).toBe(true);
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ headers: { 'Accept': 'image/webp, image/*' } });
+    expect(registry.size).toBe(1);
+  });
+
+  it('omits the Accept header entirely when not supplied in binary mode', async () => {
+    const { registry, ...context } = makeContext();
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    fetchSpy.mockResolvedValue(new Response(Buffer.from([0x01]), {
+      status: 200,
+      headers: { 'content-type': 'image/png' }
+    }));
+
+    const result = await new WebFetchTool({ fetchContent: () => null } as never)
+      .execute({ url: 'https://example.com/cat.png', binary: true }, context);
+
+    expect(result.ok).toBe(true);
+    expect(fetchSpy.mock.calls[0]?.[1]).not.toHaveProperty('headers');
+    expect(registry.size).toBe(1);
+  });
+
+  it('rejects Accept values carrying control characters (header injection)', async () => {
+    const { registry, ...context } = makeContext();
+    const { fetch: fetchMock } = makeInjectableFetch();
+
+    const result = await new WebFetchTool({ fetchContent: () => null } as never)
+      .execute({ url: 'https://example.com/cat.png', binary: true, accept: 'image/png\r\nX-Injected: yes' }, context);
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('printable single-line');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(registry.size).toBe(0);
+  });
+
+  it('rejects overlong Accept values', async () => {
+    const { registry, ...context } = makeContext();
+    const { fetch: fetchMock } = makeInjectableFetch();
+
+    const result = await new WebFetchTool({ fetchContent: () => null } as never)
+      .execute({ url: 'https://example.com/cat.png', binary: true, accept: 'a'.repeat(257) }, context);
+
+    expect(result.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(registry.size).toBe(0);
+  });
+
+  it('passes the Accept value through to the text mode service call', async () => {
+    const { registry, ...context } = makeContext();
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const fetchContentMock = jest.fn<(url: string, options?: unknown) => Promise<{ url: string; content: string } | null>>()
+      .mockResolvedValue({ url: 'https://example.com/page', content: 'Readable body.' });
+
+    const result = await new WebFetchTool({ fetchContent: fetchContentMock } as never)
+      .execute({ url: 'https://example.com/page', accept: 'text/html' }, context);
+
+    expect(result.ok).toBe(true);
+    expect(fetchContentMock).toHaveBeenCalledWith('https://example.com/page', { accept: 'text/html' });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(registry.size).toBe(0);
+  });
+});
+
+// Installs a jest.fn for global.fetch without a pinned response so callers
+// can install their own, and lets rejection paths assert it never ran.
+function makeInjectableFetch(): { fetch: jest.Mock } {
+  const fetchMock = jest.fn();
+  global.fetch = fetchMock as unknown as typeof fetch;
+  return { fetch: fetchMock };
+}
