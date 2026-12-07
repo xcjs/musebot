@@ -37,6 +37,7 @@ export class AgentHelpService extends BaseHelpService implements IHelpService {
       + `Highlights:\n\n`
       + `- Ask it to generate media ("make a watercolor cat") and it executes a workflow, then attaches the result.\n`
       + `- Attach images and ask it to analyze or remix them.\n`
+      + `- It can analyze media it holds (images, audio (wav/mp3), and video) with \`llm_analyze_media\`, optionally naming a specific model.\n`
       + `- Say "remember this" is not needed: your own memories are searchable when you opt in via /memory.\n`
       + `- It fetches web pages on request and can quote them.\n`
       + `- Skill packs (markdown instructions) can be listed, read, created, edited, and deleted with its skill_* tools.\n`

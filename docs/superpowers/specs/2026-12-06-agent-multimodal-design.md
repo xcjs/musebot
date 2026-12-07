@@ -1,6 +1,6 @@
 # Agent Multimodal Analysis & Per-Request Model Routing — Design
 
-Date: 2026-12-06 · Branch: `feature/agent-mode` · Status: draft (partner-approved approach, pending review)
+Date: 2026-12-06 · Branch: `feature/agent-mode` · Status: approved (implemented; see docs/superpowers/plans/2026-12-06-agent-multimodal.md)
 
 ## Intent and why
 
