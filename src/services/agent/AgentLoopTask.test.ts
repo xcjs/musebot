@@ -617,13 +617,13 @@ describe('AgentLoopTask', () => {
     }
   }, 30000);
 
-  it('renders the reasoning view through the display-only status before the answer streams', async (): Promise<void> => {
+  it('does not render reasoning in agent turns; the answer streams as it arrives', async (): Promise<void> => {
     const streamBatches: string[] = [];
     const statusViews: string[] = [];
     // Pacing: MaxStreamingEditsPerSecond is 1 → minimumEditIntervalMs is
-    // 1000ms. The first chunk is paced out; the second (after a wide gap)
-    // spends the interval's edit on the reasoning view; the answer chunk
-    // after another gap flushes live and rewrites the tail.
+    // 1000ms. Reasoning-only chunks render nothing in agent turns (reasoning
+    // views stay chat-mode-only); the answer chunk after a wide gap flushes
+    // live onto the live tail.
     const streamChatTurn = jest.fn((): unknown => makeStreamedExchange([
       { chunk: { content: '', done: false, reasoning: 'I should list the skills first.' } },
       { chunk: { content: '', done: false, reasoning: 'Still thinking about it.' }, waitMs: 1050 },
@@ -635,13 +635,10 @@ describe('AgentLoopTask', () => {
     const task = new AgentLoopTask(services, makeMessage());
     await task.process();
 
-    // Reasoning views render display-only (showStatus), never reply().
-    expect(statusViews).toHaveLength(1);
-    expect(statusViews[0]).toContain('🤔 *Thinking…*');
-    expect(statusViews[0]).toContain('Still thinking about it.');
-    expect(statusViews[0]).toContain('```markdown');
+    // Reasoning deltas are held: no status line, no reply, no pacing spend.
+    expect(statusViews).toEqual([]);
 
-    // The answer rewrites the tail, then the done flush runs.
+    // The answer flushes live at its wide gap, then the done flush runs.
     expect(streamBatches).toEqual(['Final answer text.|live', '|done']);
   }, 30000);
 

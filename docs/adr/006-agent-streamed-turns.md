@@ -21,7 +21,7 @@ Agent turns POSTed non-streamed: the loop's `#sendTurn` built its own
 loop — or a single slow turn behind a cold model — showed nothing in the
 channel until the final answer (issue #51). Chat mode already streams through
 `LlmClient.sendMessageAndGetStream` → `LlmStreamingReplyService`, with edit
-pacing, a sliding reasoning view, and a chat-transport render pipeline, so
+pacing and a chat-transport render pipeline, so
 most of the machinery existed; what was missing was the tool surface:
 
 - The chat stream methods do not send `tools`, and `#streamChunks` parses
@@ -30,7 +30,7 @@ most of the machinery existed; what was missing was the tool surface:
   streamed turn must assemble partial `delta.tool_calls` fragments into the
   same dispatchable records the non-streamed mapping produces.
 - The agent loop renders across MULTIPLE LLM iterations, while chat streaming
-  renders one generation. Prior agent reasoning/answer content must stay on
+  renders one generation. Prior agent answer content must stay on
   screen (append-only) rather than being rewritten per iteration.
 - Decision 82's per-turn timeout/retry hardening applies to streamed turns
   too — an attempt covers fetch + drain, and a retry that resends content the
@@ -38,9 +38,10 @@ most of the machinery existed; what was missing was the tool surface:
   `resetAccumulation` posture does not carry over blindly).
 
 Constraints carried from the chat stream design stand: Discord edit pacing
-(`DiscordConstants.MaxStreamingEditsPerSecond`), `ContentMaxLength` message
-splitting, and display-only reasoning rendering under the configured
-`reasoningViewLines` cap.
+(`DiscordConstants.MaxStreamingEditsPerSecond`) and `ContentMaxLength` message
+splitting. The reasoning view stays chat-mode-only — agent turns render
+display-only 🛠️ tool status lines instead (post-implementation review with the
+partner: reasoning traces are not useful during tool calls).
 
 ## Decision
 
@@ -67,11 +68,12 @@ splitting, and display-only reasoning rendering under the configured
    collapse (`safeParseArguments`, now exported) the non-streamed mapping
    uses. `buildToolWireDefinitions` types as `ILlmToolDefinition[]` and
    `buildToolReplayMessages` as `LlmMessage[]`.
-4. **The reasoning renderer is shared** — the chat drain's private
+4. **The reasoning renderer is shared in chat mode** — the chat drain's private
    `#renderReasoningView` extracts to
    `src/services/clients/chat/discord/llm/ReasoningView.ts`
-   (`renderReasoningView(reasoning, maxReasoningViewLines)`), used unchanged
-   by `LlmMessageTask` and by the agent drain.
+   (`renderReasoningView(reasoning, maxReasoningViewLines)`), still used by
+   `LlmMessageTask`; the agent drain does not render reasoning (post-
+   implementation review, see Context).
 5. **`LlmStreamingReplyService.showStatus(message, view)`** — a display-only
    view substituted in place of the live tail message (last reply target);
    with no replies yet it replies with the view. Nothing accumulates and no
@@ -81,8 +83,8 @@ splitting, and display-only reasoning rendering under the configured
    `configurationService.llmStreamsResponse` (and a per-task
    `#streamingAvailable` flag), `#sendTurn` routes to
    `#sendTurnStreamed`, which transports via `streamChatTurn` and drains with
-   the chat loop's pacing/latch/holds ported (reasoning only before content
-   starts, `isOnlyWhitespace`/`endsWithWhitespace`/`hasOnly('*')` batch
+   the chat loop's pacing/holds ported (nothing renders until content starts,
+   `isOnlyWhitespace`/`endsWithWhitespace`/`hasOnly('*')` batch
    holds, done always flushes through `reply(batch, true)`). The
    accumulator is NEVER reset between iterations: the answer appends across
    the whole task, and the split filter continues into a fresh reply past
@@ -103,19 +105,19 @@ splitting, and display-only reasoning rendering under the configured
 
 ## Consequences
 
-- Agent channels show progress during long turns: reasoning slides, tool
-  status appears while renders run, and answers stream; multi-message
+- Agent channels show progress during long turns: tool status appears while
+  renders run, and answers stream; multi-message
   append at the 2000-char limit is inherited from the split filter rather
   than newly implemented.
 - `streamChatTurn` becomes the agent-loop's only `LlmClient` dependence for
   streamed turns; the non-streamed POST path (Decision 82) remains the
   fallback and stays byte-compatible with scripted host behavior.
-- The chat and agent streaming paths share one renderer and one status sink,
-  so reasoning-view changes apply to both modes.
+- The chat and agent streaming paths share one display-only status sink
+  (`showStatus`); reasoning views stay chat-mode-only.
 - Tests cover fragment folding (index order, first-fragment-wins ids,
   malformed arguments), body shaping (tools present, `tool_choice` absent,
   stream options, signal pass-through), and the agent loop: append-only
-  batches, reasoning/status views, mid-stream terminal failures, invisible
+  batches, tool-status views, mid-stream terminal failures, invisible
   retries, and the fallback.
 
 ## Caveats

@@ -21,8 +21,7 @@ indefinitely.
 With `bots[].llm.streamsResponse` enabled, agent turns render live through the
 same streaming path chat mode uses: the answer appends across tool iterations
 into one self-editing reply (a fresh reply starts once Discord's message limit
-is exceeded), recent model reasoning shows as a sliding view while it streams,
-and a `🛠️ Running <tool>…` status line appears while tools execute. A final
+is exceeded), and a `🛠️ Running <tool>…` status line appears while tools execute. A final
 answer that already streamed is not reposted. If the stream fails before
 anything is visible, the turn falls back to the non-streamed transport (with
 its timeout/retry hardening); failures after content is on screen are

@@ -21,8 +21,9 @@
 // through LlmClient.streamChatTurn and render live through the same
 // streaming pipeline chat mode uses — the answer appends across iterations
 // into one self-editing reply (a fresh reply message starts once Discord's
-// message limit is exceeded), reasoning views and tool status lines are
-// display-only, and a final answer already streamed is not re-posted. A
+// message limit is exceeded), tool status lines render display-only in
+// place (reasoning views stay chat-mode-only), and a final answer already
+// streamed is not re-posted. A stream request that fails before anything
 // stream request that fails before anything rendered falls back to the
 // non-streamed transport for the rest of the task; failures after content
 // became visible are terminal.
@@ -35,7 +36,6 @@ import {
 
 import { endsWithWhitespace, hasOnly, isOnlyWhitespace } from '../../utilities/string-utilities.js';
 import { DiscordConstants } from '../clients/chat/discord/enums/DiscordConstants.js';
-import { renderReasoningView } from '../clients/chat/discord/llm/ReasoningView.js';
 import { DiscordAttachmentService } from '../clients/chat/discord/services/DiscordAttachmentService.js';
 import { IReplyService } from '../clients/chat/IReplyService.js';
 import { LlmRole } from '../clients/llm/enums/LlmRole.js';
@@ -147,7 +147,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
       // While streaming the tool-call turn's text is already visible through
       // the pipeline; show which tools are running while they execute. The
-      // next turn's reasonings/answer will rewrite the live tail in place.
+      // next turn's answer will rewrite the live tail in place.
       if (turn.deliveredInline) {
         await this.#showToolStatus(turn.toolCalls);
       }
@@ -230,9 +230,9 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // One streamed agent turn (Decision 83): transports via
   // LlmClient.streamChatTurn (tools on the body, no tool_choice) and renders
   // the turn live through the rendering loop ported from chat-mode streaming
-  // (LlmMessageTask): edit pacing against DiscordConstants, a sliding
-  // reasoning view while nothing else has rendered, whitespace/asterisk
-  // batch holds, and a final flush with done. Answer content appends into
+  // (LlmMessageTask): edit pacing against DiscordConstants, whitespace/
+  // asterisk batch holds, and a final flush with done. Answer content
+  // appends into
   // the streaming pipeline's accumulator across the whole task — the loop
   // never resets accumulation, so earlier iterations stay on screen and the
   // split filter continues into a fresh reply at Discord's message limit.
@@ -253,8 +253,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     const wireTools = buildToolWireDefinitions(tools);
 
     for (let attempt = 0; ; attempt++) {
-      // A retried attempt re-renders from zero: fresh tool-call assembly,
-      // reasoning, and batches — and nothing rendered yet (see visible).
+      // A retried attempt re-renders from zero: fresh tool-call assembly
+      // and batches — and nothing rendered yet (see visible).
       const assembler = createStreamedToolCallAssembler();
       const controller = new AbortController();
       const abortTimer = timeoutMs > 0
@@ -267,8 +267,6 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
       let fullResponse = '';
       let responseBatch = '';
-      let reasoning = '';
-      let lastReasoningView: string | null = null;
       let contentStarted = false;
       let visible = false;
 
@@ -287,12 +285,6 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
           if (response.toolCalls !== undefined && response.toolCalls.length > 0) {
             assembler.accept(response.toolCalls);
-          }
-
-          // Reasoning deltas stop contributing to the view once the answer
-          // has started; an earlier iteration's answer is already streaming.
-          if (response.reasoning !== undefined && response.reasoning.length > 0 && !contentStarted) {
-            reasoning += response.reasoning;
           }
 
           if (response.content.trim().length > 0) {
@@ -314,29 +306,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
             }
 
             if (!contentStarted) {
-              // Reasoning phase: no answer text yet, so the live tail shows
-              // the recent reasoning as a sliding view (display-only; the
-              // answer rewrites it in place once content starts). A
-              // non-positive line cap disables the reasoning view outright.
-              if (reasoning.length === 0
-                || this.configurationService.llmReasoningViewLines <= 0
-              ) {
-                continue;
-              }
-
-              const view = renderReasoningView(reasoning, this.configurationService.llmReasoningViewLines);
-
-              if (view === lastReasoningView) {
-                continue;
-              }
-
-              lastReasoningView = view;
-              await this.llmStreamingReplyService.showStatus(this.#message, view);
-              visible = true;
-
-              endTime = performance.now();
-              averageResponseInMs = (averageResponseInMs + endTime - startTime) / 2;
-              this.logger.debug(`The average streaming response time is ${averageResponseInMs}ms.`);
+              // Nothing renders until answer content starts (tool status
+              // lines are display-only and short-lived across turns).
               continue;
             }
 
@@ -361,35 +332,14 @@ export class AgentLoopTask extends LlmBaseTask<void> {
           }
 
           if (response.done && !contentStarted) {
-            // The stream ended during the reasoning phase: finalize the
-            // reasoning view — there is no answer text to send.
-            if (reasoning.length > 0 && this.configurationService.llmReasoningViewLines > 0) {
-              const finalView = renderReasoningView(reasoning, this.configurationService.llmReasoningViewLines);
-
-              if (finalView !== lastReasoningView) {
-                lastReasoningView = finalView;
-                await this.llmStreamingReplyService.showStatus(this.#message, finalView);
-                visible = true;
-              }
-            }
-          } else {
-            // A delta that carried reasoning alongside the first answer
-            // content may hold reasoning the view never showed; surface it
-            // right before the answer edit lands and replaces it.
-            if (response.done && contentStarted && reasoning.length > 0
-              && this.configurationService.llmReasoningViewLines > 0
-              && lastReasoningView === null
-            ) {
-              const finalView = renderReasoningView(reasoning, this.configurationService.llmReasoningViewLines);
-              lastReasoningView = finalView;
-              await this.llmStreamingReplyService.showStatus(this.#message, finalView);
-              visible = true;
-            }
-
-            await this.llmStreamingReplyService.reply(this.#message, responseBatch, response.done);
-            visible = true;
-            responseBatch = '';
+            // The stream ended before any answer text: nothing has been
+            // rendered, so there is nothing to flush here.
+            continue;
           }
+
+          await this.llmStreamingReplyService.reply(this.#message, responseBatch, response.done);
+          visible = true;
+          responseBatch = '';
 
           endTime = performance.now();
           averageResponseInMs = (averageResponseInMs + endTime - startTime) / 2;
