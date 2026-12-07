@@ -31,6 +31,7 @@ import { TaskStatus } from '../../tasks/enums/TaskStatus.js';
 import { ITaskQueue } from '../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../tasks/models/BaseTask.js';
 import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, tryRegisterMedia } from './IAgentTool.js';
+import { guessContentType, resolveContentType } from './MediaContentType.js';
 
 // Read-only marker file namespace: per-file X-companion holds the marker
 // (Decision 44 mechanics): a JSON file next to the artifact whose name is
@@ -1017,7 +1018,7 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
               const record: IMediaRecord = {
                 id: mediaId,
                 filename: mediaContainer.media.filename ?? 'output',
-                contentType: mediaContainer.blob.type ?? guessContentType(mediaContainer.media.filename ?? ''),
+                contentType: resolveContentType(mediaContainer.blob.type, mediaContainer.media.filename ?? ''),
                 bytes: file,
                 sourceTool: this.name,
                 sourceDetail: { workflow: workflowName, promptId: renderRequest.seed, channel: agentContext.channelId },
@@ -1227,22 +1228,6 @@ async function fetchMediaBlob(client: ComfyUiClient, filename: string, subfolder
   }
 
   return Buffer.from(await response.arrayBuffer());
-}
-
-function guessContentType(filename: string): string {
-  const extension = filename.split('.').pop()?.toLowerCase() ?? '';
-  const map: Record<string, string> = {
-    png: 'image/png',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    webp: 'image/webp',
-    gif: 'image/gif',
-    mp3: 'audio/mpeg',
-    mp4: 'video/mp4',
-    webm: 'video/webm'
-  };
-
-  return map[extension] ?? 'application/octet-stream';
 }
 
 // Discord attachments carried into replies (Decision 48): files held in

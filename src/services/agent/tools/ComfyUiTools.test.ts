@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
 import { FileMarkReadonlyTool } from './ComfyUiTools.js';
+import { guessContentType, resolveContentType } from './MediaContentType.js';
 import { resolveSkillsBasePath, SkillDeleteTool } from './SkillTools.js';
 
 describe('FileMarkReadonlyTool', () => {
@@ -118,6 +119,40 @@ describe('readonly guards (create/update/delete)', () => {
     const remove = await new SkillDeleteTool(services).execute({ name: 'my-pack' }, makeContext());
     expect(remove.ok).toBe(false);
     expect(existsSync(join(packDir, 'SKILL.md'))).toBe(true);
+  });
+});
+
+describe('media content types', () => {
+  it('maps audio extensions', (): void => {
+    expect(guessContentType('song.wav')).toBe('audio/wav');
+    expect(guessContentType('song.flac')).toBe('audio/flac');
+    expect(guessContentType('song.ogg')).toBe('audio/ogg');
+    expect(guessContentType('song.m4a')).toBe('audio/mp4');
+  });
+
+  it('keeps the existing image, video, and audio maps', (): void => {
+    expect(guessContentType('render.png')).toBe('image/png');
+    expect(guessContentType('photo.jpeg')).toBe('image/jpeg');
+    expect(guessContentType('clip.webp')).toBe('image/webp');
+    expect(guessContentType('frame.gif')).toBe('image/gif');
+    expect(guessContentType('voice.mp3')).toBe('audio/mpeg');
+    expect(guessContentType('clip.mp4')).toBe('video/mp4');
+    expect(guessContentType('clip.webm')).toBe('video/webm');
+  });
+
+  it('derives the type from the filename when the blob type is empty or generic', (): void => {
+    expect(resolveContentType('application/octet-stream', 'clip.mp4')).toBe('video/mp4');
+    expect(resolveContentType('', 'voice.wav')).toBe('audio/wav');
+  });
+
+  it('passes a real content type through untouched', (): void => {
+    expect(resolveContentType('image/png', 'x.wav')).toBe('image/png');
+    expect(resolveContentType('audio/ogg', 'clip.wav')).toBe('audio/ogg');
+  });
+
+  it('falls back to application/octet-stream for unmappable files', (): void => {
+    expect(resolveContentType('application/octet-stream', 'mystery.bin')).toBe('application/octet-stream');
+    expect(resolveContentType('', 'archive.bin')).toBe('application/octet-stream');
   });
 });
 
