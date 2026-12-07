@@ -4,10 +4,15 @@ import { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Message as DiscordMessage } from 'discord.js';
 
 import { createMockServiceContainer } from '../../test-utils/mockBotServiceContainer.js';
+import { LlmRole } from '../clients/llm/enums/LlmRole.js';
+import { LlmHttpError } from '../clients/llm/models/LlmHttpError.js';
+import { LlmMessage } from '../clients/llm/models/LlmMessage.js';
+import { LlmStreamChunk } from '../clients/llm/models/LlmStreamChunk.js';
+import { LlmStreamToolCall } from '../clients/llm/models/LlmStreamToolCall.js';
 import type { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { AgentLoopTask } from './AgentLoopTask.js';
 import { breakIntoFinalReplies, TURN_BREAK_MARKERS } from './AgentReplyFormatting.js';
@@ -148,7 +153,7 @@ describe('AgentLoopTask', () => {
     } as unknown as DiscordMessage;
   }
 
-  function makeServices(overrides: Record<string, unknown> = {}): IBotServiceContainer {
+  function makeServices(overrides: Record<string, unknown> = {}, containerOverrides: Record<string, unknown> = {}): IBotServiceContainer {
     const base = createMockServiceContainer();
     return {
       ...base,
@@ -165,6 +170,7 @@ describe('AgentLoopTask', () => {
         channels: { fetch: (): Promise<unknown> => Promise.resolve(null) }
       },
       llmClient: { host: new URL(baseUrl), hostToken: null },
+      ...containerOverrides,
       getLogger: base.getLogger,
       getReplyService: () => ({
         getMessageWithoutBotMentions: (message: DiscordMessage): string => message.content,
@@ -384,5 +390,357 @@ describe('AgentLoopTask', () => {
 
     expect(requestBodies.length).toBe(1);
     expect(sentReplies).toEqual([]);
+  }, 30000);
+
+  // ---- Streaming (Decision 83, bots[].llm.streamsResponse) ----------------
+  //
+  // Streamed turns transport through llmClient.streamChatTurn (never the raw
+  // POST server), render through the streaming reply service (content
+  // batches append into its accumulator, status views are display-only),
+  // and a streamed final answer is not re-posted through #replyFinal.
+
+  function contentChunk(content: string): LlmStreamChunk {
+    return { content, done: false };
+  }
+
+  function toolCallChunk(toolCalls: LlmStreamToolCall[]): LlmStreamChunk {
+    return { content: '', done: false, toolCalls };
+  }
+
+  function doneChunk(): LlmStreamChunk {
+    return { content: '', done: true };
+  }
+
+  interface StreamedEntry {
+    waitMs?: number;
+    chunk: LlmStreamChunk;
+  }
+
+  function makeStreamedExchange(entries: StreamedEntry[]): unknown {
+    return {
+      exchange: {
+        response: (async function* (): AsyncGenerator<LlmStreamChunk> {
+          for (const entry of entries) {
+            if (entry.waitMs !== undefined) {
+              await new Promise((resolve) => setTimeout(resolve, entry.waitMs));
+            }
+
+            yield entry.chunk;
+          }
+        })()
+      },
+      data: []
+    };
+  }
+
+  function makeStreamedExchangeFromGenerator(response: AsyncIterable<LlmStreamChunk>): unknown {
+    return { exchange: { response }, data: [] };
+  }
+
+  // Transient streaming-reply service fake: records content flushes (the
+  // batch argument plus live/done) and display-only status views. Content
+  // accumulation itself lives in the real service; the loop under test only
+  // hands it batches, so batch-level recording captures the loop behavior
+  // (holds, pacing, done flushes) exactly.
+  function makeStreamingService(streamBatches: string[], statusViews: string[]): Record<string, unknown> {
+    return {
+      reply: (_message: unknown, batch: string, done: boolean): Promise<unknown[]> => {
+        streamBatches.push(`${batch}|${done ? 'done' : 'live'}`);
+        return Promise.resolve([]);
+      },
+      showStatus: (_message: unknown, view: string): Promise<void> => {
+        statusViews.push(view);
+        return Promise.resolve();
+      },
+      resetAccumulation: (): void => {
+        streamBatches.push('__reset__');
+      },
+      clearState: (): void => {
+        streamedCleared = true;
+      }
+    };
+  }
+
+  let streamedCleared = false;
+
+  function makeStreamedServices(
+    streamChatTurn: jest.Mock,
+    streamBatches: string[],
+    statusViews: string[],
+    overrides: Record<string, unknown> = {}
+  ): IBotServiceContainer {
+    return makeServices({
+      llmStreamsResponse: true,
+      ...overrides
+    }, {
+      llmStreamingReplyService: makeStreamingService(streamBatches, statusViews),
+      llmClient: { host: new URL(baseUrl), hostToken: null, model: 'test-model', streamChatTurn }
+    });
+  }
+
+  it('streams a final tool-less turn through the pipeline without re-posting it', async (): Promise<void> => {
+    // The raw POST server would answer a fallback attempt; assert it is
+    // never reached: the whole turn is streamed end-to-end.
+    scriptedResponses = [{ choices: [{ message: { content: 'non-streamed fallback' } }] }];
+
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    const streamChatTurn = jest.fn((): unknown => makeStreamedExchange([
+      { chunk: contentChunk('Hello ') },
+      // A pacing gap wide enough for a live flush (MaxStreamingEditsPerSecond
+      // is 1 → minimumEditIntervalMs is 1000ms).
+      { chunk: contentChunk('streamed world.'), waitMs: 1050 },
+      { chunk: doneChunk() }
+    ]));
+
+    const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews);
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(streamChatTurn).toHaveBeenCalledTimes(1);
+    // The trailing-whitespace hold pushed 'Hello ' into the next batch,
+    // which then flushed live; the done flush runs with the reset batch.
+    expect(streamBatches).toEqual(['Hello streamed world.|live', '|done']);
+    expect(statusViews).toEqual([]);
+    expect(streamedCleared).toBe(false);
+    // The streamed final is delivered inline: #replyFinal does not run.
+    expect(sentReplies).toEqual([]);
+    expect(requestBodies).toEqual([]);
+  }, 30000);
+
+  it('assembles streamed tool_call fragments and shows the tool status while tools run', async (): Promise<void> => {
+    // skill_list walks the instance skills tree relative to the process CWD —
+    // pin an ephemeral workspace with no skills tree for a clean result.
+    const originalCwd = process.cwd();
+    const workspace = mkdtempSync(join(tmpdir(), 'musebot-agent-loop-test-'));
+    process.chdir(workspace);
+
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    const fragments: LlmStreamToolCall[] = [
+      { index: 0, id: 'call_sk', name: 'skill_list', argumentsDelta: '{"det' },
+      { index: 0, argumentsDelta: 'ail": "all"}' }
+    ];
+    const streamChatTurn = jest.fn()
+      .mockImplementationOnce((): unknown => makeStreamedExchange([
+        { chunk: toolCallChunk(fragments) },
+        { chunk: doneChunk() }
+      ]))
+      .mockImplementationOnce((): unknown => makeStreamedExchange([
+        { chunk: contentChunk('No skill packs installed.'), waitMs: 1 },
+        { chunk: doneChunk() }
+      ]));
+
+    try {
+      const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews);
+      const task = new AgentLoopTask(services, makeMessage());
+      await task.process();
+
+      expect(streamChatTurn).toHaveBeenCalledTimes(2);
+
+      // Display-only status substituted in place of the live tail after the
+      // streamed tool-call turn, before the tools execute.
+      expect(statusViews).toEqual(['🛠️ *Running skill_list…*']);
+
+      // The fragments folded by index into the dispatched call (parsed args
+      // replay to the model on the next streamed turn).
+      const secondTurnMessages = streamChatTurn.mock.calls[1][0] as LlmMessage[];
+      const replay = secondTurnMessages
+        .map((message) => message.content)
+        .filter((content: string): boolean => content.includes('tool_calls_dispatched'));
+
+      expect(replay).toHaveLength(1);
+      expect(JSON.parse(replay[0])).toEqual({
+        type: 'tool_calls_dispatched',
+        calls: [{ id: 'call_sk', tool: 'skill_list', arguments: { detail: 'all' } }]
+      });
+
+      // Turn 2 is the streamed final, delivered inline (single done flush
+      // after the pacing hold); #replyFinal does not run.
+      expect(streamBatches).toEqual(['No skill packs installed.|done']);
+      expect(sentReplies).toEqual([]);
+      expect(streamedCleared).toBe(false);
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  }, 30000);
+
+  it('appends streamed content across iterations into one answer without resetting the accumulator', async (): Promise<void> => {
+    // skill_list walks the instance skills tree relative to the process CWD —
+    // pin an ephemeral workspace with no skills tree for a clean result.
+    const originalCwd = process.cwd();
+    const workspace = mkdtempSync(join(tmpdir(), 'musebot-agent-loop-test-'));
+    process.chdir(workspace);
+
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    const streamChatTurn = jest.fn()
+      .mockImplementationOnce((): unknown => makeStreamedExchange([
+        { chunk: contentChunk('Part A ') },
+        { chunk: toolCallChunk([{ index: 0, id: 'call_sk', name: 'skill_list', argumentsDelta: '{}' }]) },
+        { chunk: doneChunk() }
+      ]))
+      .mockImplementationOnce((): unknown => makeStreamedExchange([
+        { chunk: contentChunk('Part B'), waitMs: 1050 },
+        { chunk: doneChunk() }
+      ]));
+
+    try {
+      const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews);
+      const task = new AgentLoopTask(services, makeMessage());
+      await task.process();
+
+      expect(streamChatTurn).toHaveBeenCalledTimes(2);
+      // Turn 1: the trailing-whitespace hold delays the batch, so 'Part A '
+      // flushes at done. Turn 2 runs a paced live flush of its own content,
+      // then the done flush with the reset batch. No resetAccumulation ever
+      // happens in between (no '__reset__' entries): the real service
+      // accumulates turn 1's answer and turn 2 appends onto it.
+      expect(streamBatches).toEqual(['Part A |done', 'Part B|live', '|done']);
+      expect(statusViews).toEqual(['🛠️ *Running skill_list…*']);
+      expect(streamedCleared).toBe(false);
+
+      // The turn-2 replay carries turn 1's streamed text as the assistant
+      // turn — the loop's answer continuity across a streamed iteration.
+      const secondTurnMessages = streamChatTurn.mock.calls[1][0] as LlmMessage[];
+      const assistantPart = secondTurnMessages
+        .filter((message) => message.role === LlmRole.Assistant)
+        .map((message) => message.content)
+        .join('');
+
+      expect(assistantPart).toContain('Part A ');
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  }, 30000);
+
+  it('renders the reasoning view through the display-only status before the answer streams', async (): Promise<void> => {
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    // Pacing: MaxStreamingEditsPerSecond is 1 → minimumEditIntervalMs is
+    // 1000ms. The first chunk is paced out; the second (after a wide gap)
+    // spends the interval's edit on the reasoning view; the answer chunk
+    // after another gap flushes live and rewrites the tail.
+    const streamChatTurn = jest.fn((): unknown => makeStreamedExchange([
+      { chunk: { content: '', done: false, reasoning: 'I should list the skills first.' } },
+      { chunk: { content: '', done: false, reasoning: 'Still thinking about it.' }, waitMs: 1050 },
+      { chunk: contentChunk('Final answer text.'), waitMs: 1050 },
+      { chunk: doneChunk() }
+    ]));
+
+    const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews);
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    // Reasoning views render display-only (showStatus), never reply().
+    expect(statusViews).toHaveLength(1);
+    expect(statusViews[0]).toContain('🤔 *Thinking…*');
+    expect(statusViews[0]).toContain('Still thinking about it.');
+    expect(statusViews[0]).toContain('```markdown');
+
+    // The answer rewrites the tail, then the done flush runs.
+    expect(streamBatches).toEqual(['Final answer text.|live', '|done']);
+  }, 30000);
+
+  it('falls back to the non-streamed transport when the stream fails with nothing visible', async (): Promise<void> => {
+    scriptedResponses = [{ choices: [{ message: { content: 'non-streamed fallback answer' } }] }];
+
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    const streamChatTurn = jest.fn((): unknown =>
+      Promise.reject(new LlmHttpError(500, 'The LLM API at http://x/v1/chat/completions responded with status 500')));
+
+    // Retries: 0 — a single setup failure exhausts the budget immediately.
+    const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews,
+      { llmAgentTurnRetries: 0 });
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(streamChatTurn).toHaveBeenCalledTimes(1);
+
+    // The retry loop ran against the raw POST transport and got the final.
+    expect(requestBodies.length).toBe(1);
+    expect(JSON.parse(requestBodies[0])).toMatchObject({ model: 'test-model' });
+    expect(sentReplies).toEqual(['non-streamed fallback answer']);
+    expect(streamBatches).toEqual([]);
+  }, 30000);
+
+  it('retries an invisible streamed turn failure and succeeds on the next attempt', async (): Promise<void> => {
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    const abortError = new Error('This operation was aborted');
+    abortError.name = 'AbortError';
+
+    const streamChatTurn = jest.fn()
+      .mockImplementationOnce((): unknown => Promise.reject(abortError))
+      .mockImplementation((): unknown => makeStreamedExchange([
+        { chunk: contentChunk('after abort retry') },
+        { chunk: doneChunk() }
+      ]));
+
+    const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews,
+      { llmAgentTurnRetries: 2 });
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(streamChatTurn).toHaveBeenCalledTimes(2);
+    expect(streamBatches).toEqual(['after abort retry|done']);
+    expect(sentReplies).toEqual([]);
+  }, 30000);
+
+  it('treats a mid-stream failure after visible content as terminal (no retry, no fallback)', async (): Promise<void> => {
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    const streamChatTurn = jest.fn((): unknown => makeStreamedExchangeFromGenerator(
+      (async function* (): AsyncGenerator<LlmStreamChunk> {
+        yield contentChunk('visible part');
+        // A pacing gap so the visible part actually flushed before the crash.
+        await new Promise((resolve) => setTimeout(resolve, 1050));
+        yield contentChunk(' and more content');
+        throw new Error('stream collapsed');
+      })()
+    ));
+
+    const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews,
+      { llmAgentTurnRetries: 2 });
+
+    const task = new AgentLoopTask(services, makeMessage());
+
+    await expect(task.process()).rejects.toThrow('stream collapsed');
+
+    expect(streamChatTurn).toHaveBeenCalledTimes(1);
+    expect(requestBodies.length).toBe(0);
+    expect(sentReplies).toEqual([]);
+    expect(streamBatches).toEqual(['visible part and more content|live']);
+  }, 30000);
+
+  it('posts the iteration cap notice through the reply transport under streaming', async (): Promise<void> => {
+    // Every streamed turn carries tool calls; the cap (2) stops the loop and
+    // the notice is a non-streamed final (#replyFinal route).
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    const streamChatTurn = jest.fn((): unknown => makeStreamedExchange([
+      { chunk: toolCallChunk([{ index: 0, id: 'call_0', name: 'echo_tool', argumentsDelta: '{"text":"hi"}' }]) },
+      { chunk: doneChunk() }
+    ]));
+
+    const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews,
+      { llmAgentMaxIterations: 2 });
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(streamChatTurn).toHaveBeenCalledTimes(2);
+    expect(statusViews).toEqual([
+      '🛠️ *Running echo_tool…*',
+      '🛠️ *Running echo_tool…*'
+    ]);
+    expect(sentReplies.join('\n')).toContain('Iteration cap');
+    expect(streamBatches).toEqual([]);
   }, 30000);
 });

@@ -7,7 +7,14 @@
 //  - buildToolWireDefinitions: the OpenAI `tools` array (function shape).
 //  - buildToolReplayMessages: an in-band assistant/user pair carrying the
 //    calls and their results (type-tagged JSON).
+//  - createStreamedToolCallAssembler: folds streamed tool_calls fragments
+//    (Decision 83) into the same IToolCallRecord shape the non-streamed
+//    turn mapping produces.
 
+import { LlmRole } from '../../clients/llm/enums/LlmRole.js';
+import { ILlmToolDefinition } from '../../clients/llm/models/ILlmToolDefinition.js';
+import { LlmMessage } from '../../clients/llm/models/LlmMessage.js';
+import { LlmStreamToolCall } from '../../clients/llm/models/LlmStreamToolCall.js';
 import { IAgentTool, IToolParameterProperty } from '../tools/IAgentTool.js';
 
 export interface IToolCallRecord {
@@ -16,14 +23,7 @@ export interface IToolCallRecord {
   id: string;
 }
 
-export function buildToolWireDefinitions(tools: IAgentTool[]): Array<{
-  type: 'function';
-  function: {
-    name: string;
-    description: string;
-    parameters: unknown;
-  };
-}> {
+export function buildToolWireDefinitions(tools: IAgentTool[]): ILlmToolDefinition[] {
   return tools.map(tool => ({
     type: 'function' as const,
     function: {
@@ -34,16 +34,85 @@ export function buildToolWireDefinitions(tools: IAgentTool[]): Array<{
   }));
 }
 
-export function buildToolReplayMessages(toolCalls: IToolCallRecord[]): Array<{ role: string; content: string }> {
+export function buildToolReplayMessages(toolCalls: IToolCallRecord[]): LlmMessage[] {
   return [
     {
-      role: 'user',
+      role: LlmRole.User,
       content: JSON.stringify({
         type: 'tool_calls_dispatched',
         calls: toolCalls.map(call => ({ id: call.id, tool: call.name, arguments: call.arguments }))
       })
     }
   ];
+}
+
+// Parses a tool call's raw arguments string; malformed payloads collapse to
+// an empty object (tool implementations validate their own inputs).
+export function safeParseArguments(value: string | undefined): Record<string, unknown> {
+  if (value === undefined || value.length === 0) {
+    return {};
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(value);
+
+    if (parsed !== null && typeof parsed === 'object') {
+      return parsed as Record<string, unknown>;
+    }
+
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+// Folds streamed tool_call fragments (delta.tool_calls) into complete calls.
+// Fragments arrive keyed by `index` — the id and function name appear once in
+// the first fragment of a call, and the JSON arguments string arrives
+// incrementally across subsequent fragments. materialize() returns calls in
+// index order, parsed, with the same `call_<i>` id fallback the
+// non-streamed turn mapping uses and empty-name calls dropped.
+export function createStreamedToolCallAssembler(): {
+  accept: (toolCalls: LlmStreamToolCall[] | undefined) => void;
+  materialize: () => IToolCallRecord[];
+} {
+  const callsByIndex = new Map<number, { id: string | undefined; name: string | undefined; arguments: string }>();
+
+  return {
+    accept: (toolCalls: LlmStreamToolCall[] | undefined): void => {
+      if (toolCalls === undefined) {
+        return;
+      }
+
+      for (const fragment of toolCalls) {
+        const entry = callsByIndex.get(fragment.index) ?? { id: undefined, name: undefined, arguments: '' };
+
+        if (entry.id === undefined && fragment.id !== undefined) {
+          entry.id = fragment.id;
+        }
+
+        if (entry.name === undefined && fragment.name !== undefined) {
+          entry.name = fragment.name;
+        }
+
+        if (fragment.argumentsDelta !== undefined) {
+          entry.arguments += fragment.argumentsDelta;
+        }
+
+        callsByIndex.set(fragment.index, entry);
+      }
+    },
+    materialize: (): IToolCallRecord[] => {
+      return [...callsByIndex.entries()]
+        .sort((left, right) => left[0] - right[0])
+        .map(([index, entry]) => ({
+          id: entry.id ?? `call_${index}`,
+          name: entry.name ?? '',
+          arguments: safeParseArguments(entry.arguments)
+        }))
+        .filter(call => call.name.length > 0);
+    }
+  };
 }
 
 // Property descriptions flatten into the schema verbatim — hosts pass the

@@ -10,6 +10,7 @@ import { ITaskQueue } from '../../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../../tasks/models/BaseTask.js';
 import { TerminalTaskError } from '../../../tasks/TerminalTaskError.js';
 import { DiscordConstants } from '../../chat/discord/enums/DiscordConstants.js';
+import { renderReasoningView } from '../../chat/discord/llm/ReasoningView.js';
 import { DiscordAttachmentService } from '../../chat/discord/services/DiscordAttachmentService.js';
 import { IInputChatMessageFilter } from '../../chat/IInputChatMessageFilter.js';
 import { LLM_TEMPERATURE_DEFAULT } from '../constants/LlmConstants.js';
@@ -285,69 +286,10 @@ export class LlmMessageTask extends LlmBaseTask<void> {
     }
   }
 
-  // Renders the ephemeral reasoning view: a label above a code-fenced tail
-  // of the most recent reasoning, always under Discord's 2000 character
-  // message limit and locked to the configured line count. Rendered fresh
-  // on every flush so the sliding window follows the model's thinking.
+  // Renders the ephemeral reasoning view (chat streaming): delegates to the
+  // shared renderer (see ReasoningView.ts, also used by agent streaming).
   #renderReasoningView(reasoning: string): string {
-    const reasoningLabel = '🤔 *Thinking…*';
-    // Reasoning must survive alongside the eventual answer, so hold a small
-    // margin under Discord's message character limit.
-    const maxReasoningViewChars = DiscordConstants.ContentMaxLength - 200;
-    const maxReasoningViewLines = this.configurationService.llmReasoningViewLines;
-
-    if (reasoning.length === 0) {
-      return reasoningLabel;
-    }
-
-    // Neutralize code fences: the content is wrapped in a fence below, so a
-    // fence in the reasoning itself would otherwise terminate the block.
-    const lines = reasoning.replace(/`{3,}/gu, '\u2026').split('\n');
-    const tailLines: string[] = [];
-    // Fixed scaffold: "\n\n```markdown\n" after the label and "\n```" before
-    // the message end.
-    let budget = maxReasoningViewChars - reasoningLabel.length - 18;
-
-    for (let i = lines.length - 1; i >= 0 && budget > 0 && tailLines.length < maxReasoningViewLines; i -= 1) {
-      const line = lines[i].length > 600 ? lines[i].slice(-600) : lines[i];
-
-      // Blank lines (including the one a trailing newline leaves behind)
-      // render as dangling empty rows; skip them without spending budget.
-      if (line.length === 0) {
-        continue;
-      }
-
-      const cost = line.length + 1; // a trailing newline
-
-      if (cost > budget) {
-        if (tailLines.length === 0) {
-          tailLines.push(line.slice(-Math.max(0, budget - 2)));
-        }
-
-        break;
-      }
-
-      tailLines.push(line);
-      budget -= cost;
-    }
-
-    tailLines.reverse();
-
-    // Lock the view height: pad blank rows above the tail when reasoning is
-    // shorter than the configured line count, so the box never resizes
-    // mid-stream.
-    const paddingRows = Math.min(Math.max(0, maxReasoningViewLines - tailLines.length), budget);
-    const body: string[] = [];
-
-    for (let i = 0; i < paddingRows; i += 1) {
-      body.push('');
-    }
-
-    for (const line of tailLines) {
-      body.push(line);
-    }
-
-    return `${reasoningLabel}\n\n\`\`\`markdown\n${body.join('\n')}\n\`\`\``;
+    return renderReasoningView(reasoning, this.configurationService.llmReasoningViewLines);
   }
 
   async #storeMemories(llmChatMessage: LlmChatMessage, botResponseContent: string): Promise<void> {

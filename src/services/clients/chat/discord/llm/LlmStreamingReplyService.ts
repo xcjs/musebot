@@ -59,6 +59,27 @@ export class LlmStreamingReplyService {
     this.#replies = await this.#factory.updateMessages(message, this.#replies, chatMessages);
   }
 
+  // Display-only status for agent streaming (Decision 83): reasoning
+  // views mid-loop and 🛠️ tool status lines while tools execute. Shown in
+  // place of the live tail message; when a multi-message stream is open
+  // only the tail is substituted (earlier messages stay visible). The next
+  // content flush rewrites the tail from the accumulated answer, so nothing
+  // shown here persists. With no replies yet, the view is replied directly,
+  // like showReasoning. Nothing accumulates and no output filters run.
+  async showStatus(message: Message, view: string): Promise<void> {
+    const chatMessages: IChatMessage[] = [{
+      content: view,
+      attachments: []
+    }];
+
+    if (this.#replies.length > 0) {
+      await this.#factory.updateMessages(message, [this.#replies[this.#replies.length - 1]], chatMessages);
+      return;
+    }
+
+    this.#replies = await this.#factory.updateMessages(message, this.#replies, chatMessages);
+  }
+
   // A retried attempt re-renders into the same Discord messages. Clear the
   // accumulated answer so the retry streams fresh content into those
   // messages in place, instead of appending the aborted attempt's text onto
