@@ -98,9 +98,13 @@ export class WebSearchTool implements IAgentTool {
       if (outcome.status === 'fulfilled') {
         successful.push(selected[i].name);
         for (const result of outcome.value.results) {
+          // Full snippet text, untrimmed: providers like DuckDuckGo
+          // (Decision 63) return their entire HTTP response body as one
+          // result, and slicing here would cut it to a head-only fragment.
+          // Size is guarded by the tool-result cap below instead.
           annotations.push(result.title.length === 0 && result.url.length === 0
             ? `- [${result.provider}] ${result.snippet}`
-            : `- [${result.provider}] ${result.title} — ${result.url}\n  ${result.snippet.slice(0, 300)}`);
+            : `- [${result.provider}] ${result.title} — ${result.url}\n  ${result.snippet}`);
         }
       } else {
         failed.push(selected[i].name);
