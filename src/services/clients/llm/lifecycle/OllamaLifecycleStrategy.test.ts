@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { LlmModality } from '../enums/LlmModality.js';
 import { ILlmHost } from '../models/ILlmHost.js';
 import { OllamaLifecycleStrategy } from './OllamaLifecycleStrategy.js';
 
@@ -93,10 +94,16 @@ describe('OllamaLifecycleStrategy', () => {
     expect(await strategy.getContextWindow()).toBe(100000);
   });
 
-  it('hasVisionCapability() true when capabilities includes vision', async (): Promise<void> => {
+  it('hasInputModality() true for image when capabilities includes vision', async (): Promise<void> => {
     fetchMock.mockResolvedValue(mockResponse(200, { capabilities: ['vision'] }));
 
-    expect(await strategy.hasVisionCapability('test-model')).toBe(true);
+    expect(await strategy.hasInputModality('test-model', LlmModality.Image)).toBe(true);
+  });
+
+  it('hasInputModality() returns false for audio and video without any fetch call', async (): Promise<void> => {
+    expect(await strategy.hasInputModality('test-model', LlmModality.Audio)).toBe(false);
+    expect(await strategy.hasInputModality('test-model', LlmModality.Video)).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('every request carries an undici dispatcher resolved from timeoutMinutes (0 = disabled)', async (): Promise<void> => {

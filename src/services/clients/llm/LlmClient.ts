@@ -344,14 +344,18 @@ export class LlmClient implements ILlmClient {
     return await this.#lifecycleStrategy.getContextWindow();
   }
 
-  async hasVisionCapability(model: string = this.#model): Promise<boolean> {
+  async hasInputModality(model: string, modality: LlmModality): Promise<boolean> {
     const declared = this.#configurationService.llmModelConfigs.find(config => config.name === model);
 
     if (declared !== undefined) {
-      return declared.inputModalities.includes(LlmModality.Image);
+      return declared.inputModalities.includes(modality);
     }
 
-    return await this.#lifecycleStrategy.hasVisionCapability(model);
+    return await this.#lifecycleStrategy.hasInputModality(model, modality);
+  }
+
+  async hasVisionCapability(model: string = this.#model): Promise<boolean> {
+    return await this.hasInputModality(model, LlmModality.Image);
   }
 
   async show(model: string = this.#model): Promise<LlmShowResponse> {

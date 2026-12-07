@@ -1,6 +1,7 @@
 import { Agent as UndiciAgent, fetch as undiciFetch } from 'undici';
 
 import { ILogger } from '../../../ILogger.js';
+import { LlmModality } from '../enums/LlmModality.js';
 import { ILlmHost } from '../models/ILlmHost.js';
 import { ILlmLifecycleStrategy } from './ILlmLifecycleStrategy.js';
 import { OllamaPsResponse } from './models/OllamaPsResponse.js';
@@ -120,7 +121,17 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
     }
   }
 
-  async hasVisionCapability(model: string = this.#model): Promise<boolean> {
+  async hasInputModality(model: string, modality: LlmModality): Promise<boolean> {
+    // Ollama exposes only a vision capability probe (/api/show); audio and
+    // video input are config-declaration-only on this flavor (spec D3).
+    if (modality !== LlmModality.Image) {
+      return false;
+    }
+
+    return await this.#showHasVisionCapability(model);
+  }
+
+  async #showHasVisionCapability(model: string): Promise<boolean> {
     try {
       const response = await undiciFetch(new URL('/api/show', this.#host.url), {
         method: 'POST',

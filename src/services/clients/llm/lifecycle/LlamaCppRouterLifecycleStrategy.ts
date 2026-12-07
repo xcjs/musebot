@@ -1,4 +1,5 @@
 import { ILogger } from '../../../ILogger.js';
+import { LlmModality } from '../enums/LlmModality.js';
 import { ILlmHost } from '../models/ILlmHost.js';
 import { ILlmLifecycleStrategy } from './ILlmLifecycleStrategy.js';
 import { LlamaCppModelsResponse } from './models/LlamaCppModelsResponse.js';
@@ -92,10 +93,10 @@ export class LlamaCppRouterLifecycleStrategy implements ILlmLifecycleStrategy {
     }
   }
 
-  async hasVisionCapability(model: string = this.#model): Promise<boolean> {
+  async hasInputModality(model: string, modality: LlmModality): Promise<boolean> {
     const modalities = await this.#readInputModalities(model);
 
-    return modalities?.includes('image') ?? false;
+    return modalities?.includes(modality) ?? false;
   }
 
   async #readInputModalities(model: string): Promise<string[] | null> {

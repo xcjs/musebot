@@ -258,8 +258,8 @@ describe('LlmClient', (): void => {
     });
 
     it('uses declared input modalities for vision regardless of the host flavor', async (): Promise<void> => {
-      const visionSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(true);
-      const ollamaVisionSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(true);
+      const imageSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
+      const ollamaImageSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
 
       client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
         llmModelConfigs: [
@@ -268,12 +268,12 @@ describe('LlmClient', (): void => {
       });
 
       expect(await client.hasVisionCapability()).toBe(false);
-      expect(visionSpy).not.toHaveBeenCalled();
-      expect(ollamaVisionSpy).not.toHaveBeenCalled();
+      expect(imageSpy).not.toHaveBeenCalled();
+      expect(ollamaImageSpy).not.toHaveBeenCalled();
     });
 
     it('returns true for a model declared with the image modality', async (): Promise<void> => {
-      const visionSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(false);
+      const imageSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(false);
 
       client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
         llmModelConfigs: [
@@ -282,18 +282,46 @@ describe('LlmClient', (): void => {
       });
 
       expect(await client.hasVisionCapability()).toBe(true);
-      expect(visionSpy).not.toHaveBeenCalled();
+      expect(imageSpy).not.toHaveBeenCalled();
     });
 
     it('falls back to the lifecycle strategy for models without declared modalities', async (): Promise<void> => {
-      const visionSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(true);
+      const imageSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
 
       client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
         llmModelConfigs: []
       });
 
       expect(await client.hasVisionCapability('unlisted-model')).toBe(true);
-      expect(visionSpy).toHaveBeenCalledWith('unlisted-model');
+      expect(imageSpy).toHaveBeenCalledWith('unlisted-model', LlmModality.Image);
+    });
+  });
+
+  describe('hasInputModality()', (): void => {
+    it('uses declared input modalities for audio without consulting the strategy', async (): Promise<void> => {
+      const audioSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(false);
+      const ollamaAudioSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(false);
+
+      client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
+        llmModelConfigs: [
+          { name: 'test-model', inputModalities: [LlmModality.Audio], outputModalities: [LlmModality.Text] }
+        ]
+      });
+
+      expect(await client.hasInputModality('test-model', LlmModality.Audio)).toBe(true);
+      expect(audioSpy).not.toHaveBeenCalled();
+      expect(ollamaAudioSpy).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the lifecycle strategy with the asked modality for unlisted models', async (): Promise<void> => {
+      const audioSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
+
+      client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
+        llmModelConfigs: []
+      });
+
+      expect(await client.hasInputModality('unlisted-model', LlmModality.Audio)).toBe(true);
+      expect(audioSpy).toHaveBeenCalledWith('unlisted-model', LlmModality.Audio);
     });
   });
 
@@ -1033,14 +1061,14 @@ describe('LlmClient', (): void => {
   });
 
   describe('lifecycle delegation', (): void => {
-    it('delegates free(), isModelLoaded(), waitForModelUnload(), getContextWindow(), and hasVisionCapability() to the strategy', async (): Promise<void> => {
+    it('delegates free(), isModelLoaded(), waitForModelUnload(), getContextWindow(), and hasInputModality() to the strategy', async (): Promise<void> => {
       client = makeClient();
 
       const freeSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'free').mockResolvedValue(true);
       const isModelLoadedSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'isModelLoaded').mockResolvedValue(false);
       const waitForModelUnloadSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'waitForModelUnload').mockResolvedValue(true);
       const getContextWindowSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'getContextWindow').mockResolvedValue(4096);
-      const hasVisionCapabilitySpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(true);
+      const hasInputModalitySpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
 
       const llmClient: ILlmClient = client;
 
@@ -1057,7 +1085,7 @@ describe('LlmClient', (): void => {
       expect(getContextWindowSpy).toHaveBeenCalledTimes(1);
 
       expect(await llmClient.hasVisionCapability('some-model')).toBe(true);
-      expect(hasVisionCapabilitySpy).toHaveBeenCalledWith('some-model');
+      expect(hasInputModalitySpy).toHaveBeenCalledWith('some-model', LlmModality.Image);
     });
   });
 

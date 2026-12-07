@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { LlmModality } from '../enums/LlmModality.js';
 import { ILlmHost } from '../models/ILlmHost.js';
 import { LlamaCppRouterLifecycleStrategy } from './LlamaCppRouterLifecycleStrategy.js';
 
@@ -118,25 +119,41 @@ describe('LlamaCppRouterLifecycleStrategy', () => {
     expect(await strategy.getContextWindow()).toBeNull();
   });
 
-  it('hasVisionCapability() true when the catalog lists image input', async (): Promise<void> => {
+  it('hasInputModality() true for image when the catalog lists image input', async (): Promise<void> => {
     fetchMock.mockResolvedValue(mockResponse(200, {
       data: [{ id: 'test-model', architecture: { input_modalities: ['text', 'image'] } }]
     }));
 
-    expect(await strategy.hasVisionCapability()).toBe(true);
+    expect(await strategy.hasInputModality('test-model', LlmModality.Image)).toBe(true);
   });
 
-  it('hasVisionCapability() false when the catalog lists only text', async (): Promise<void> => {
+  it('hasInputModality() true for audio when the catalog lists audio input', async (): Promise<void> => {
+    fetchMock.mockResolvedValue(mockResponse(200, {
+      data: [{ id: 'test-model', architecture: { input_modalities: ['text', 'audio'] } }]
+    }));
+
+    expect(await strategy.hasInputModality('test-model', LlmModality.Audio)).toBe(true);
+  });
+
+  it('hasInputModality() true for video when the catalog lists video input', async (): Promise<void> => {
+    fetchMock.mockResolvedValue(mockResponse(200, {
+      data: [{ id: 'test-model', architecture: { input_modalities: ['text', 'video'] } }]
+    }));
+
+    expect(await strategy.hasInputModality('test-model', LlmModality.Video)).toBe(true);
+  });
+
+  it('hasInputModality() false when the catalog lists only text', async (): Promise<void> => {
     fetchMock.mockResolvedValue(mockResponse(200, {
       data: [{ id: 'test-model', architecture: { input_modalities: ['text'] } }]
     }));
 
-    expect(await strategy.hasVisionCapability()).toBe(false);
+    expect(await strategy.hasInputModality('test-model', LlmModality.Image)).toBe(false);
   });
 
-  it('hasVisionCapability() false on a failed HTTP response', async (): Promise<void> => {
+  it('hasInputModality() false on a failed HTTP response', async (): Promise<void> => {
     fetchMock.mockResolvedValue(mockResponse(500, {}));
 
-    expect(await strategy.hasVisionCapability()).toBe(false);
+    expect(await strategy.hasInputModality('test-model', LlmModality.Image)).toBe(false);
   });
 });

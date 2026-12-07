@@ -1,7 +1,9 @@
+import { LlmModality } from '../enums/LlmModality.js';
+
 export interface ILlmLifecycleStrategy {
   free(): Promise<boolean>;
   isModelLoaded(): Promise<boolean>;
   waitForModelUnload(intervalMs?: number): Promise<boolean>;
   getContextWindow(): Promise<number | null>;
-  hasVisionCapability(model?: string): Promise<boolean>;
+  hasInputModality(model: string, modality: LlmModality): Promise<boolean>;
 }

@@ -1,5 +1,6 @@
 import { IHttpExchange } from '../../../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../../../models/IHttpExchangeWithAttachedData.js';
+import { LlmModality } from './enums/LlmModality.js';
 import { ILlmRequest } from './models/ILlmRequest.js';
 import { ILlmRequestOptions } from './models/ILlmRequestOptions.js';
 import { ILlmStreamTurnOptions } from './models/ILlmStreamTurnOptions.js';
@@ -27,5 +28,6 @@ export interface ILlmClient {
   waitForModelUnload(intervalMs?: number): Promise<boolean>;
   getContextWindow(): Promise<number | null>;
   hasVisionCapability(model?: string): Promise<boolean>;
+  hasInputModality(model: string, modality: LlmModality): Promise<boolean>;
   show(model?: string): Promise<LlmShowResponse>;
 }

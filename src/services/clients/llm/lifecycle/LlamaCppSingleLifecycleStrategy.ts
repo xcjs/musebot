@@ -1,4 +1,5 @@
 import { ILogger } from '../../../ILogger.js';
+import { LlmModality } from '../enums/LlmModality.js';
 import { ILlmHost } from '../models/ILlmHost.js';
 import { ILlmLifecycleStrategy } from './ILlmLifecycleStrategy.js';
 import { LlamaCppPropsResponse } from './models/LlamaCppPropsResponse.js';
@@ -63,7 +64,7 @@ export class LlamaCppSingleLifecycleStrategy implements ILlmLifecycleStrategy {
     return await Promise.resolve(contextWindow);
   }
 
-  async hasVisionCapability(_model?: string): Promise<boolean> {
+  async hasInputModality(_model: string, _modality: LlmModality): Promise<boolean> {
     return await Promise.resolve(false);
   }
 }
