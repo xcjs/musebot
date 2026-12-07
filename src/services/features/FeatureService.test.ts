@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { createMockLogger, createMockServiceContainer } from '../../test-utils/mockBotServiceContainer.js';
+import { LlmModality } from '../clients/llm/enums/LlmModality.js';
 import type { ILlmHost } from '../clients/llm/models/ILlmHost.js';
 import type { IWorkflowService } from '../clients/media/comfy-ui/services/IWorkflowService.js';
 import type { IConfigurationService } from '../environment-settings/IConfigurationService.js';
 import type { IBotServiceContainer } from '../IBotServiceContainer.js';
-import { LlmModality } from '../clients/llm/enums/LlmModality.js';
 import { SupportedFeature } from './enum/SupportedFeature.js';
 import { FeatureService } from './FeatureService.js';
 

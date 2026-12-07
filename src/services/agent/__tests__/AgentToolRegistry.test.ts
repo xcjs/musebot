@@ -1,7 +1,8 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
 import { BotMode } from '../../../enums/BotMode.js';
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
+import { SupportedFeature } from '../../features/enum/SupportedFeature.js';
 import { AgentToolRegistry } from '../AgentToolRegistry.js';
 
 function withBotFunction(botFunction: BotMode): ReturnType<typeof createMockServiceContainer> {
@@ -37,5 +38,25 @@ describe('AgentToolRegistry', () => {
     }
 
     expect(names).not.toContain('memory_search');
+  });
+
+  it('registers llm_analyze_media when audio input is a probed feature', (): void => {
+    const services = withBotFunction(BotMode.Agent);
+    services.featureService = {
+      hasFeature: jest.fn((feature: SupportedFeature): boolean => feature === SupportedFeature.AudioInput),
+    } as never;
+    const registry = new AgentToolRegistry(services);
+
+    expect(registry.buildTools().map(tool => tool.name)).toContain('llm_analyze_media');
+  });
+
+  it('omits llm_analyze_media when no input feature is probed', (): void => {
+    const services = withBotFunction(BotMode.Agent);
+    services.featureService = {
+      hasFeature: (): boolean => false,
+    } as never;
+    const registry = new AgentToolRegistry(services);
+
+    expect(registry.buildTools().map(tool => tool.name)).not.toContain('llm_analyze_media');
   });
 });
