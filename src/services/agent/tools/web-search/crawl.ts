@@ -254,9 +254,12 @@ export function parseRobots(body: string): ICrawlRobots {
       continue;
     }
 
-    if (field === 'crawl-delay' && current !== null) {
+    if (field === 'crawl-delay') {
       const seconds = Number(value);
       if (Number.isFinite(seconds) && seconds >= 0) {
+        // The directive belongs to the pending group even when the group has
+        // only Allow/Disallow-less members so far.
+        current = current ?? { crawlDelayMilliseconds: null, allowPatterns: [], disallowPatterns: [] };
         current.crawlDelayMilliseconds = Math.round(seconds * 1000);
       }
       continue;
@@ -324,12 +327,14 @@ export function isAllowedByRobots(robots: ICrawlRobots, url: URL): boolean {
 }
 
 // Translates one robots.txt pattern ('*' wildcard, optional trailing '$')
-// into a case-insensitive regex, or null when the pattern cannot match.
+// into a case-insensitive regex, or null when the pattern cannot match. The
+// trailing-$ anchor is stripped BEFORE escaping — an escaped literal '$'
+// would never match.
 function robotsPatternToRegex(pattern: string): RegExp | null {
-  const wildcarded = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*');
-  const anchored = wildcarded.endsWith('$')
-    ? `^${wildcarded.slice(0, -1)}$`
-    : `^${wildcarded}`;
+  const anchoredEnd = pattern.endsWith('$');
+  const core = anchoredEnd ? pattern.slice(0, -1) : pattern;
+  const wildcarded = core.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*');
+  const anchored = `^${wildcarded}${anchoredEnd ? '$' : ''}`;
 
   try {
     return new RegExp(anchored);
@@ -510,15 +515,22 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
       continue;
     }
 
+    if (Date.now() - startedAt >= budgetMilliseconds) {
+      break;
+    }
+
     if (pages.length > 0) {
       const effectiveDelay = robots.crawlDelayMilliseconds === null
         ? delayMilliseconds
         : Math.min(Math.max(robots.crawlDelayMilliseconds, delayMilliseconds), CRAWL_DELAY_CAP_MILLISECONDS);
+      if (Date.now() + effectiveDelay >= startedAt + budgetMilliseconds) {
+        // The politeness delay would outrun the budget: stop here rather
+        // than dawdle past the deadline (the page stays queued as the
+        // continuation).
+        queue.unshift(target);
+        break;
+      }
       await sleep(effectiveDelay);
-    }
-    if (Date.now() - startedAt >= budgetMilliseconds) {
-      queue.unshift(target);
-      break;
     }
 
     let response: Response;
@@ -541,13 +553,23 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
       continue;
     }
 
-    const contentType = response.headers.get('content-type') ?? '';
+    let contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    const html = (await response.text()).slice(0, 1500000);
+    if (contentType.length === 0) {
+      // No declared type (common on small/homebrew servers). Sniff the body:
+      // an HTML-looking prefix is crawled, anything else is skipped.
+      if (/^<[!?]?html|^<!doctype/i.test(html.trimStart().slice(0, 256))) {
+        contentType = 'text/html';
+      } else {
+        skipped.push({ url: target.href, reason: 'not HTML' });
+        continue;
+      }
+    }
     if (!contentType.includes('html') && !contentType.includes('xhtml')) {
       skipped.push({ url: target.href, reason: 'not HTML' });
       continue;
     }
 
-    const html = (await response.text()).slice(0, 1500000);
     const base = response.url.length > 0 ? new URL(response.url) : target;
     const readable = extractReadable(html);
     const links = extractLinks(html, base);
