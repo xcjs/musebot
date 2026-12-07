@@ -1060,6 +1060,61 @@ describe('LlmClient', (): void => {
     });
   });
 
+  describe('interpretMedia()', (): void => {
+    beforeEach((): void => {
+      client = makeClient();
+    });
+
+    it('returns an empty string without a fetch for empty segments', async (): Promise<void> => {
+      const result = await client.interpretMedia([], 'Describe.');
+
+      expect(result).toBe('');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('sends one user message with parts in the stable order and maps the media kinds', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: '  A scene with audio.  ' } }]
+      }));
+
+      const result = await client.interpretMedia([
+        { kind: 'image', data: 'img1' },
+        { kind: 'video', data: 'viddata', mediaType: 'video/mp4' },
+        { kind: 'audio-mp3', data: 'mp3data' },
+        { kind: 'audio-wav', data: 'wavdata' }
+      ], 'Describe each record.');
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(String(url as string)).toBe('http://localhost:11434/v1/chat/completions');
+      expect(JSON.parse(init.body as string)).toEqual({
+        model: 'test-model',
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Describe each record.' },
+            { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,img1' } },
+            { type: 'input_audio', input_audio: { data: 'mp3data', format: 'mp3' } },
+            { type: 'input_audio', input_audio: { data: 'wavdata', format: 'wav' } },
+            { type: 'video_url', video_url: { url: 'data:video/mp4;base64,viddata' } }
+          ]
+        }]
+      });
+      expect(result).toBe('A scene with audio.');
+    });
+
+    it('carries the override model through the options bag', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'ok' } }]
+      }));
+
+      await client.interpretMedia([{ kind: 'image', data: 'img1' }], 'Describe.', { model: 'vision-model' });
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.model).toBe('vision-model');
+    });
+  });
+
   describe('lifecycle delegation', (): void => {
     it('delegates free(), isModelLoaded(), waitForModelUnload(), getContextWindow(), and hasInputModality() to the strategy', async (): Promise<void> => {
       client = makeClient();

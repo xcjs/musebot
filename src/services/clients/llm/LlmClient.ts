@@ -18,6 +18,7 @@ import { NullLifecycleStrategy } from './lifecycle/NullLifecycleStrategy.js';
 import { OllamaLifecycleStrategy } from './lifecycle/OllamaLifecycleStrategy.js';
 import { ILlmEmbeddingsRequest } from './models/ILlmEmbeddingsRequest.js';
 import { ILlmHost } from './models/ILlmHost.js';
+import { ILlmMediaSegment } from './models/ILlmMediaSegment.js';
 import { ILlmRequest } from './models/ILlmRequest.js';
 import { ILlmRequestOptions } from './models/ILlmRequestOptions.js';
 import { ILlmShowRequest } from './models/ILlmShowRequest.js';
@@ -28,15 +29,13 @@ import { LlmChatResult } from './models/LlmChatResult.js';
 import { LlmEmbeddingsResponse } from './models/LlmEmbeddingsResponse.js';
 import { LlmGenerateResult } from './models/LlmGenerateResult.js';
 import { LlmHttpError } from './models/LlmHttpError.js';
-import { LlmImageContentPart } from './models/LlmImageContentPart.js';
-import { LlmMessage } from './models/LlmMessage.js';
+import { LlmAudioSegment, LlmMessage, LlmVideoSegment } from './models/LlmMessage.js';
 import { LlmShowResponse } from './models/LlmShowResponse.js';
 import { LlmStreamChunk } from './models/LlmStreamChunk.js';
 import { LlmStreamChunkResponse } from './models/LlmStreamChunkResponse.js';
 import { LlmStreamDelta } from './models/LlmStreamDelta.js';
-import { LlmTextContentPart } from './models/LlmTextContentPart.js';
 import { LlmWireChatCompletionRequest } from './models/LlmWireChatCompletionRequest.js';
-import { LlmWireMessage } from './models/LlmWireMessage.js';
+import { LlmWireContentPart, LlmWireMessage } from './models/LlmWireMessage.js';
 
 export class LlmClient implements ILlmClient {
   readonly #configurationService: IConfigurationService;
@@ -328,6 +327,57 @@ export class LlmClient implements ILlmClient {
     }
   }
 
+  async interpretMedia(segments: ILlmMediaSegment[], prompt: string, options?: ILlmRequestOptions): Promise<string> {
+    if (segments.length === 0) {
+      return '';
+    }
+
+    const request: ILlmRequest = this.#buildChatRequest([this.#buildMediaMessage(prompt, segments)], undefined, options);
+
+    this.#logger.info(`Calling the LLM API to interpret ${segments.length} media segment(s).`);
+
+    try {
+      const body = await this.#postChat(request);
+      return (body.choices?.[0]?.message?.content ?? '').trim();
+    } catch (error) {
+      this.#logger.error('Failed to interpret media via the LLM:', error);
+      throw new Error('Failed to interpret media via the LLM.', { cause: error });
+    }
+  }
+
+  #buildMediaMessage(prompt: string, segments: ILlmMediaSegment[]): LlmMessage {
+    const message: LlmMessage = { role: LlmRole.User, content: prompt };
+    const images: string[] = [];
+    const audios: LlmAudioSegment[] = [];
+    const videos: LlmVideoSegment[] = [];
+
+    for (const segment of segments) {
+      if (segment.kind === 'image') {
+        images.push(segment.data);
+      } else if (segment.kind === 'audio-wav') {
+        audios.push({ data: segment.data, format: 'wav' });
+      } else if (segment.kind === 'audio-mp3') {
+        audios.push({ data: segment.data, format: 'mp3' });
+      } else if (segment.kind === 'video') {
+        videos.push({ data: segment.data, mediaType: segment.mediaType });
+      }
+    }
+
+    if (images.length > 0) {
+      message.images = images;
+    }
+
+    if (audios.length > 0) {
+      message.audios = audios;
+    }
+
+    if (videos.length > 0) {
+      message.videos = videos;
+    }
+
+    return message;
+  }
+
   async free(): Promise<boolean> {
     return await this.#lifecycleStrategy.free();
   }
@@ -509,10 +559,13 @@ export class LlmClient implements ILlmClient {
 
   #toWireMessages(messages: LlmMessage[]): LlmWireMessage[] {
     return messages.map((message): LlmWireMessage => {
-      if (message.images !== undefined && message.images.length > 0) {
+      if ((message.images !== undefined && message.images.length > 0)
+        || (message.audios !== undefined && message.audios.length > 0)
+        || (message.videos !== undefined && message.videos.length > 0)
+      ) {
         return {
           role: message.role,
-          content: this.#buildContentParts(message.content, message.images)
+          content: this.#buildContentParts(message)
         };
       }
 
@@ -520,13 +573,23 @@ export class LlmClient implements ILlmClient {
     });
   }
 
-  #buildContentParts(prompt: string, images: string[]): Array<LlmTextContentPart | LlmImageContentPart> {
-    const parts: Array<LlmTextContentPart | LlmImageContentPart> = [
-      { type: 'text', text: prompt }
+  // Content parts serialize in the stable order text → images → audios →
+  // videos (spec D2): models read the prompt first, then each media kind.
+  #buildContentParts(message: LlmMessage): Array<LlmWireContentPart> {
+    const parts: Array<LlmWireContentPart> = [
+      { type: 'text', text: message.content }
     ];
 
-    for (const image of images) {
+    for (const image of message.images ?? []) {
       parts.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } });
+    }
+
+    for (const audio of message.audios ?? []) {
+      parts.push({ type: 'input_audio', input_audio: { data: audio.data, format: audio.format } });
+    }
+
+    for (const video of message.videos ?? []) {
+      parts.push({ type: 'video_url', video_url: { url: `data:${video.mediaType};base64,${video.data}` } });
     }
 
     return parts;

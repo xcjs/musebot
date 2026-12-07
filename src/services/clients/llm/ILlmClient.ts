@@ -1,6 +1,7 @@
 import { IHttpExchange } from '../../../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../../../models/IHttpExchangeWithAttachedData.js';
 import { LlmModality } from './enums/LlmModality.js';
+import { ILlmMediaSegment } from './models/ILlmMediaSegment.js';
 import { ILlmRequest } from './models/ILlmRequest.js';
 import { ILlmRequestOptions } from './models/ILlmRequestOptions.js';
 import { ILlmStreamTurnOptions } from './models/ILlmStreamTurnOptions.js';
@@ -23,6 +24,7 @@ export interface ILlmClient {
   embed(input: string): Promise<number[]>;
   embedBatch(inputs: string[]): Promise<number[][]>;
   interpretImages(images: string[], contextPrompt?: string): Promise<string>;
+  interpretMedia(segments: ILlmMediaSegment[], prompt: string, options?: ILlmRequestOptions): Promise<string>;
   free(): Promise<boolean>;
   isModelLoaded(): Promise<boolean>;
   waitForModelUnload(intervalMs?: number): Promise<boolean>;
