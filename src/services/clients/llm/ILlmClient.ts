@@ -1,6 +1,7 @@
 import { IHttpExchange } from '../../../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../../../models/IHttpExchangeWithAttachedData.js';
 import { ILlmRequest } from './models/ILlmRequest.js';
+import { ILlmRequestOptions } from './models/ILlmRequestOptions.js';
 import { ILlmStreamTurnOptions } from './models/ILlmStreamTurnOptions.js';
 import { IStructuredRequestData } from './models/IStructuredRequestData.js';
 import { LlmChatResult } from './models/LlmChatResult.js';
@@ -13,7 +14,7 @@ export interface ILlmClient {
   readonly host: URL;
   readonly hostToken: string | null;
   readonly model: string;
-  generate(prompt: string, temperature?: number): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
+  generate(prompt: string, temperature?: number, options?: ILlmRequestOptions): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
   generateStructured<TOutput>(prompt: string, requestData: IStructuredRequestData): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>>;
   sendMessage(prompt: string, context: LlmMessage[], images?: string[]): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmChatResult, LlmMessage[]>>;
   sendMessageAndGetStream(prompt: string, context: LlmMessage[], images?: string[]): Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>;

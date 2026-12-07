@@ -19,6 +19,7 @@ import { OllamaLifecycleStrategy } from './lifecycle/OllamaLifecycleStrategy.js'
 import { ILlmEmbeddingsRequest } from './models/ILlmEmbeddingsRequest.js';
 import { ILlmHost } from './models/ILlmHost.js';
 import { ILlmRequest } from './models/ILlmRequest.js';
+import { ILlmRequestOptions } from './models/ILlmRequestOptions.js';
 import { ILlmShowRequest } from './models/ILlmShowRequest.js';
 import { ILlmStreamTurnOptions } from './models/ILlmStreamTurnOptions.js';
 import { IStructuredRequestData } from './models/IStructuredRequestData.js';
@@ -85,8 +86,8 @@ export class LlmClient implements ILlmClient {
     this.#lifecycleStrategy = this.#selectStrategy(services, host);
   }
 
-  async generate(prompt: string, temperature: number | undefined = undefined): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>> {
-    const request: ILlmRequest = this.#buildChatRequest([{ role: LlmRole.User, content: prompt }], temperature);
+  async generate(prompt: string, temperature: number | undefined = undefined, options?: ILlmRequestOptions): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>> {
+    const request: ILlmRequest = this.#buildChatRequest([{ role: LlmRole.User, content: prompt }], temperature, options);
 
     this.#logger.info(`Calling the LLM API with the prompt: ${prompt}`);
 
@@ -603,9 +604,10 @@ export class LlmClient implements ILlmClient {
     return headers;
   }
 
-  #buildChatRequest(messages: LlmMessage[], temperature: number | undefined = undefined): ILlmRequest {
+  #buildChatRequest(messages: LlmMessage[], temperature: number | undefined = undefined, options?: ILlmRequestOptions): ILlmRequest {
+    // No override keeps the byte-for-byte pool-model body (spec D1).
     const request: ILlmRequest = {
-      model: this.#model,
+      model: options?.model ?? this.#model,
       messages
     };
 

@@ -337,6 +337,26 @@ describe('LlmClient', (): void => {
       expect(body.temperature).toBeUndefined();
     });
 
+    it('carries the override model in the request body when options provide one', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
+
+      await client.generate('Hi', undefined, { model: 'vision-model' });
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.model).toBe('vision-model');
+    });
+
+    it('keeps the pool model in the request body when no override is provided', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
+
+      await client.generate('Hi');
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.model).toBe('test-model');
+    });
+
     it('passes an undici dispatcher with timeouts disabled so non-streamed generations are waited out', async (): Promise<void> => {
       fetchMock.mockResolvedValue(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
 
