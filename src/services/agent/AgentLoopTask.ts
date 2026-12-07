@@ -1,6 +1,7 @@
-// The agent conversation loop (Decisions 10, 21, 22, 54, 61, 80): a task-backed
-// LLM turn with tool dispatch, iteration cap (bots[].llm.agentMaxIterations,
-// default 8), chained fast tools, and a queue-native render segment.
+// The agent conversation loop (Decisions 10, 21, 22, 54, 61, 80, 81, 82): a
+// task-backed LLM turn with tool dispatch, per-turn timeout + retry, an
+// iteration cap (bots[].llm.agentMaxIterations, default 8), chained fast
+// tools, and a queue-native render segment.
 //
 // One queued task = one LLM turn plus its fast tool executions. A render
 // execution enqueues a real ComfyUI task (existing pipeline timeouts/retries)
@@ -9,6 +10,11 @@
 // Ollama's /v1 surface has no native tool replay, so the wire adapter shapes
 // tool traffic into messages the model can read (function-calling via native
 // `tools` + `tool_calls` in responses; replay formatted in-band).
+//
+// Transport hardening (Decision 82): each LLM POST is bounded by
+// bots[].llm.agentTurnTimeoutSeconds (AbortController) and failed turns retry
+// on timeout / 5xx / 429 with a small backoff (bots[].llm.agentTurnRetries,
+// default 2); other 4xx client errors are terminal — retrying cannot fix them.
 
 import {
   Attachment,
@@ -22,10 +28,34 @@ import { LlmRole } from '../clients/llm/enums/LlmRole.js';
 import { LlmBaseTask } from '../clients/llm/tasks/LlmBaseTask.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { TaskStatus } from '../tasks/enums/TaskStatus.js';
+import { breakIntoFinalReplies } from './AgentReplyFormatting.js';
 import { AgentSystemPromptBuilder } from './AgentSystemPromptBuilder.js';
 import { AgentToolRegistry } from './AgentToolRegistry.js';
 import { IAgentTool, IMediaRecord, IToolContext, IToolResult } from './tools/IAgentTool.js';
 import { buildToolReplayMessages,buildToolWireDefinitions } from './wire/ToolWireAdapter.js';
+
+// Turn-POST retry classification: timeouts, host saturation (429), and host
+// faults (5xx) are retryable; any other 4xx is a client error the same body
+// will reproduce, so it fails the turn immediately.
+const RETRYABLE_STATUS_MIN = 500;
+const RATE_LIMIT_STATUS = 429;
+const TURN_RETRY_BASE_DELAY_MS = 3000;
+
+interface LlmTurnBody {
+  model: string;
+  messages: LlmMessageLike[];
+  tools: ReturnType<typeof buildToolWireDefinitions>;
+}
+
+interface TurnResponseMessage {
+  content?: string;
+  tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
+}
+
+interface TurnResponse {
+  choices?: Array<{ message?: TurnResponseMessage }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
 
 export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #services: IBotServiceContainer;
@@ -61,7 +91,6 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
     const systemPrompt = AgentSystemPromptBuilder.build(this.#services, tools);
     const userText = this.#replyService.getMessageWithoutBotMentions(this.#message);
-
     const userMessageText = JSON.stringify({
       type: 'user_message',
       from: this.#message.author.username,
@@ -132,17 +161,18 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   }
 
   // Sends one turn non-streamed (Ollama /v1 has no tool_choice; responses
-  // carry native tool_calls). Routes through the LlmClient endpoint base.
+  // carry native tool_calls). Routes through the LlmClient endpoint base and
+  // applies the configured per-turn timeout + retry policy.
   async #sendTurn(tools: IAgentTool[], context: LlmMessageLike[]):
     Promise<{ content: string; toolCalls: Array<{ name: string; arguments: Record<string, unknown>; id: string }> }> {
 
-    const body = {
+    const body: LlmTurnBody = {
       model: this.llmClient.model,
       messages: context,
       tools: buildToolWireDefinitions(tools)
     };
 
-    const reply = await this.#postTurn(body);
+    const reply = await this.#postTurn(body as unknown as Record<string, unknown>);
 
     const message = reply.choices?.[0]?.message;
     const content = message?.content ?? '';
@@ -159,23 +189,43 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     return { content, toolCalls };
   }
 
-  async #postTurn(body: Record<string, unknown>): Promise<{
-    choices?: Array<{
-      message?: {
-        content?: string;
-        tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
-      };
-    }>;
-    usage?: { prompt_tokens?: number; completion_tokens?: number };
-  }> {
-    return await this.#postViaClient(body);
+  async #postTurn(body: Record<string, unknown>): Promise<TurnResponse> {
+    return await this.#postViaClient(body) as TurnResponse;
   }
 
   // Posts through the LlmClient surface: the selected host URL and its
   // configured token, sent with the shared Bearer convention (the client
   // keeps its JSON plumbing private, so the loop builds its own fetch —
-  // kept in one place for the tools baseline).
+  // kept in one place for the tools baseline). Each attempt is bounded by
+  // agentTurnTimeoutSeconds via AbortController (Decision 82); timeout,
+  // 5xx, and 429 attempts retry with a fixed base backoff, while other 4xx
+  // client errors fail immediately.
   async #postViaClient(body: Record<string, unknown>): Promise<unknown> {
+    const timeoutSeconds = this.#services.configurationService.llmAgentTurnTimeoutSeconds;
+    const maxRetries = this.#services.configurationService.llmAgentTurnRetries;
+    const timeoutMs = timeoutSeconds > 0 ? timeoutSeconds * 1000 : 0;
+
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.#postOnce(body, timeoutMs);
+      } catch (error) {
+        const retryable = this.#isRetryableTurnError(error);
+
+        if (!retryable || attempt >= maxRetries) {
+          throw error;
+        }
+
+        this.logger.warn(
+          `Agent LLM turn failed (attempt ${attempt + 1}, retrying):`,
+          error
+        );
+
+        await delay(TURN_RETRY_BASE_DELAY_MS);
+      }
+    }
+  }
+
+  async #postOnce(body: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
     const host = this.llmClient.host;
     const base = host.href.endsWith('/') ? host.href.slice(0, -1) : host.href;
 
@@ -185,23 +235,50 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${base}/chat/completions`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body)
-    });
+    // Bounded per attempt: the controller times the whole POST out so a
+    // cold model window (llama.cpp --sleep-idle-seconds, Ollama keep_alive)
+    // cannot hang a queued task indefinitely.
+    const controller = new AbortController();
+    const abortTimer = timeoutMs > 0
+      ? setTimeout(() => controller.abort(), timeoutMs)
+      : null;
 
-    if (!response.ok) {
-      const text = await response.text().catch(() => '<unreadable>');
-      throw new Error(`LLM host returned ${response.status}: ${text.slice(0, 300)}`);
+    try {
+      const response = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => '<unreadable>');
+        throw new TurnHttpError(response.status, `LLM host returned ${response.status}: ${text.slice(0, 300)}`);
+      }
+
+      return await response.json();
+    } finally {
+      if (abortTimer !== null) {
+        clearTimeout(abortTimer);
+      }
     }
-
-    return await response.json();
   }
 
-  // The final answer replies through the shared Discord reply path; media
-  // held in the registry can ride along when the model staged it with
-  // chat_reply (already sent) — this reply is the fallback channel surface.
+  #isRetryableTurnError(error: unknown): boolean {
+    if (error instanceof TurnHttpError) {
+      return error.status >= RETRYABLE_STATUS_MIN || error.status === RATE_LIMIT_STATUS;
+    }
+
+    return error instanceof Error && error.name === 'AbortError';
+  }
+
+  // The final answer goes out through the same chat-mode transport chat
+  // replies use (issue #47): the model may propose turn boundaries with the
+  // break markers; AgentReplyFormatting keeps transport authority — honors
+  // proposals as chunking suggestions and enforces the fence-aware
+  // hard-limit split at Discord's content limit as a fallback. Media held
+  // in the registry rides along via chat_reply (already sent) — this route
+  // is the fallback text surface, so it does not carry the registry media.
   async #replyFinal(text: string): Promise<void> {
     if (text.trim().length === 0) {
       return;
@@ -210,16 +287,36 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     // Final text goes out through Discord as a normal chat exchange; media
     // attachments are the model's explicit chat_reply responsibility.
     try {
-      await this.#replyService.reply(this.#message, { content: text }, false);
+      const replies = await breakIntoFinalReplies(text);
+
+      for (const reply of replies) {
+        await this.#replyService.reply(this.#message, { content: reply }, false);
+      }
     } catch (error) {
       this.logger.error('Failed to deliver the agent final reply:', error);
     }
   }
 }
 
+// A non-2xx host response: carries the status so the retry policy can
+// classify it without re-parsing the message text.
+class TurnHttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'TurnHttpError';
+    this.status = status;
+  }
+}
+
 interface LlmMessageLike {
   role: string;
   content: string;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function safeParseArguments(raw: string | undefined): Record<string, unknown> {
