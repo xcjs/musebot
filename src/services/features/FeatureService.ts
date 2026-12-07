@@ -1,4 +1,5 @@
 ﻿import { BotMode } from '../../enums/BotMode.js';
+import { LlmModality } from '../clients/llm/enums/LlmModality.js';
 import { IWorkflowService } from '../clients/media/comfy-ui/services/IWorkflowService.js';
 import { IConfigurationService } from '../environment-settings/IConfigurationService.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
@@ -44,7 +45,9 @@ export class FeatureService implements IFeatureService {
         this.#logger.info(`${SupportedFeature.Txt2Txt} supported.`);
         this.#supportedFeatures.push(SupportedFeature.Txt2Txt);
 
-        await this.#probeVisionCapability();
+        await this.#probeInputCapability(SupportedFeature.Vision, LlmModality.Image);
+        await this.#probeInputCapability(SupportedFeature.AudioInput, LlmModality.Audio);
+        await this.#probeInputCapability(SupportedFeature.VideoInput, LlmModality.Video);
     }
 
     // LTM gate widened to agent mode (builder check): the /memory consent
@@ -71,24 +74,24 @@ export class FeatureService implements IFeatureService {
     }
   }
 
-  async #probeVisionCapability(): Promise<void> {
+  async #probeInputCapability(feature: SupportedFeature, modality: LlmModality): Promise<void> {
     const models = this.#configurationService.llmModels;
 
     for (const model of models) {
       try {
         const client = this.#services.llmClient;
-        const hasVision = await client.hasVisionCapability(model);
+        const hasModality = await client.hasInputModality(model, modality);
 
-        if (hasVision) {
-          this.#logger.info(`${SupportedFeature.Vision} supported (model '${model}' on host '${client.host}').`);
-          this.#supportedFeatures.push(SupportedFeature.Vision);
+        if (hasModality) {
+          this.#logger.info(`${feature} supported (model '${model}' on host '${client.host}').`);
+          this.#supportedFeatures.push(feature);
           return;
         }
       } catch (error) {
-        this.#logger.warn(`Failed to probe vision capability for model '${model}':`, error);
+        this.#logger.warn(`Failed to probe ${modality} input capability for model '${model}':`, error);
       }
     }
 
-    this.#logger.info(`${SupportedFeature.Vision} not supported by any configured model.`);
+    this.#logger.info(`${feature} not supported by any configured model.`);
   }
 }

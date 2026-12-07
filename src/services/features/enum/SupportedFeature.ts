@@ -1,4 +1,5 @@
 export enum SupportedFeature {
+  AudioInput = 'audioinput',
   ContextualImg2Img = 'img2img/contextual',
   Img2Img = 'img2img',
   Img2Vid = 'img2vid',
@@ -8,5 +9,6 @@ export enum SupportedFeature {
   Txt2Music = 'txt2music',
   Txt2Txt = 'txt2txt',
   Txt2Vid = 'txt2vid',
+  VideoInput = 'videoinput',
   Vision = 'vision'
 }

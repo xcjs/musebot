@@ -5,6 +5,7 @@ import type { ILlmHost } from '../clients/llm/models/ILlmHost.js';
 import type { IWorkflowService } from '../clients/media/comfy-ui/services/IWorkflowService.js';
 import type { IConfigurationService } from '../environment-settings/IConfigurationService.js';
 import type { IBotServiceContainer } from '../IBotServiceContainer.js';
+import { LlmModality } from '../clients/llm/enums/LlmModality.js';
 import { SupportedFeature } from './enum/SupportedFeature.js';
 import { FeatureService } from './FeatureService.js';
 
@@ -198,6 +199,58 @@ describe('FeatureService', () => {
       await service.loadFeatures();
 
       expect(service.supportedFeatures).toEqual([]);
+    });
+
+    it('should add AudioInput when any configured model resolves audio input', async (): Promise<void> => {
+      mockConfigurationService.llmHosts = [createTestHost()];
+      mockConfigurationService.llmModels = ['text-only', 'audio-model'];
+      const llmClient = {
+        host: 'http://localhost:11434/v1',
+        hasInputModality: jest.fn((model: string, modality: LlmModality): Promise<boolean> => {
+          return Promise.resolve(model === 'audio-model' && modality === LlmModality.Audio);
+        }),
+      };
+      mockContainer.llmClient = llmClient as never;
+
+      await service.loadFeatures();
+
+      expect(service.hasFeature(SupportedFeature.AudioInput)).toBe(true);
+      expect(service.hasFeature(SupportedFeature.Vision)).toBe(false);
+    });
+
+    it('should add VideoInput when a model resolves video input from the host catalog', async (): Promise<void> => {
+      mockConfigurationService.llmHosts = [createTestHost()];
+      mockConfigurationService.llmModels = ['unlisted'];
+      const llmClient = {
+        host: 'http://localhost:11434/v1',
+        hasInputModality: jest.fn((_model: string, modality: LlmModality): Promise<boolean> => {
+          return Promise.resolve(modality === LlmModality.Video);
+        }),
+      };
+      mockContainer.llmClient = llmClient as never;
+
+      await service.loadFeatures();
+
+      expect(service.hasFeature(SupportedFeature.VideoInput)).toBe(true);
+      expect(service.hasFeature(SupportedFeature.Vision)).toBe(false);
+      expect(service.hasFeature(SupportedFeature.AudioInput)).toBe(false);
+    });
+
+    it('should not add input features when no model resolves them', async (): Promise<void> => {
+      mockConfigurationService.llmHosts = [createTestHost()];
+      mockConfigurationService.llmModels = ['text-only'];
+      const llmClient = {
+        host: 'http://localhost:11434/v1',
+        hasInputModality: jest.fn((): Promise<boolean> => Promise.resolve(false)),
+      };
+      mockContainer.llmClient = llmClient as never;
+
+      await service.loadFeatures();
+
+      expect(service.hasFeature(SupportedFeature.Vision)).toBe(false);
+      expect(service.hasFeature(SupportedFeature.AudioInput)).toBe(false);
+      expect(service.hasFeature(SupportedFeature.VideoInput)).toBe(false);
+      expect(service.hasFeature(SupportedFeature.Txt2Txt)).toBe(true);
     });
 
     it('should log info for Txt2Txt when supported', async function (this: void): Promise<void> {

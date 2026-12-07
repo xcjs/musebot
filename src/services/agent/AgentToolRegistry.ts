@@ -56,7 +56,9 @@ export class AgentToolRegistry {
 
     // Defensive: some host surfaces (tests) return null features — capability
     // gating is best-effort there (Decision 55: capability-shaped).
-    if (featureService?.hasFeature(SupportedFeature.Vision) === true) {
+    if (featureService?.hasFeature(SupportedFeature.Vision) === true
+      || featureService?.hasFeature(SupportedFeature.AudioInput) === true
+      || featureService?.hasFeature(SupportedFeature.VideoInput) === true) {
       tools.push(new LlmAnalyzeMediaTool(this.#services));
     }
 
