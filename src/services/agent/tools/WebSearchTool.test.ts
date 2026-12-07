@@ -13,8 +13,10 @@ describe('WebSearchListProvidersTool', () => {
     const tool = new WebSearchListProvidersTool(new WebSearchTool());
     const result = await tool.execute({}, {} as IToolContext);
     expect(result.ok).toBe(true);
-    expect(result.content.split('\n')).toHaveLength(4);
-    expect(result.content).toMatch(/duckduckgo.*always/i);
+    expect(result.content.split('\n')).toHaveLength(3);
+    expect(result.content).not.toMatch(/duckduckgo/i);
     expect(result.content).toMatch(/wikipedia.*always/i);
+    expect(result.content).toMatch(/stackexchange.*always/i);
+    expect(result.content).toMatch(/hackernews.*always/i);
   });
 });

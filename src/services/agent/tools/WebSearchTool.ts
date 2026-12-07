@@ -5,7 +5,6 @@
 // policy kept simple per Decision 62).
 
 import { IAgentTool, ISearchPagination, IToolContext, IToolParameters,IToolResult } from './IAgentTool.js';
-import { DuckDuckGoSearchProvider } from './web-search/DuckDuckGoSearchProvider.js';
 import { ISearchProvider, ISearchRequest } from './web-search/ISearchProvider.js';
 import { HackerNewsSearchProvider, StackExchangeSearchProvider, WikipediaSearchProvider } from './web-search/VerticalSearchProviders.js';
 
@@ -13,10 +12,11 @@ export class WebSearchTool implements IAgentTool {
   readonly name = 'web_search';
 
   // Bundled providers are keyless AND alive: Tavily and Firecrawl moved to
-  // key-gated access, Marginalia's public API shut down (404), and FreeSerp
-  // redirects to a 404 — all removed (partner call, spec Decision 66).
+  // key-gated access, Marginalia's public API shut down (404), FreeSerp
+  // redirects to a 404, and DuckDuckGo CAPTCHAs scripted queries (the no-JS
+  // endpoint is no longer reliable for an unattended bot) — all removed
+  // (partner call, spec Decision 66).
   readonly #providers: ISearchProvider[] = [
-    new DuckDuckGoSearchProvider(),
     new WikipediaSearchProvider(),
     new StackExchangeSearchProvider(),
     new HackerNewsSearchProvider()
@@ -98,10 +98,10 @@ export class WebSearchTool implements IAgentTool {
       if (outcome.status === 'fulfilled') {
         successful.push(selected[i].name);
         for (const result of outcome.value.results) {
-          // Full snippet text, untrimmed: providers like DuckDuckGo
-          // (Decision 63) return their entire HTTP response body as one
-          // result, and slicing here would cut it to a head-only fragment.
-          // Size is guarded by the tool-result cap below instead.
+          // Full snippet text, untrimmed: providers return their complete
+          // snippet content, and clipping it here would truncate long raw
+          // payloads mid-sentence. Size is guarded by the tool-result cap
+          // below instead.
           annotations.push(result.title.length === 0 && result.url.length === 0
             ? `- [${result.provider}] ${result.snippet}`
             : `- [${result.provider}] ${result.title} — ${result.url}\n  ${result.snippet}`);

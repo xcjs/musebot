@@ -40,7 +40,7 @@ arrives — renders are still queue-native task segments.
 - **Web** — `web_fetch` (readable page text — or, with `binary: true`, download a
   non-HTML/non-JSON file into the session media registry and get back a media
   id; both modes take an optional `accept` HTTP header for content
-  negotiation) and `web_search` across bundled providers (DuckDuckGo, and the
+  negotiation) and `web_search` across the bundled providers (the
   Wikipedia / Stack Exchange / Hacker News verticals; see
   `web_search_list_providers`). Pagination supported.
 - **Media registry** — everything the agent holds in memory this session
