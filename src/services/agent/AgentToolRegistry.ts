@@ -8,6 +8,7 @@ import { ChatChannelSearchTool, ChatReactTool, ChatReadChannelTool, ChatReadMess
 import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiInterruptTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
 import { IAgentTool } from './tools/IAgentTool.js';
 import { LlmAnalyzeMediaTool, LlmListModelsTool, LlmSubagentTool } from './tools/LlmTools.js';
+import { MediaDescribeTool, MediaListTool, MediaReleaseTool } from './tools/MediaTools.js';
 import { MemoryCreateTool, MemoryDeleteTool, MemoryReadTool, MemorySearchTool, MemoryUpdateTool } from './tools/MemoryTools.js';
 import { SkillCreateTool, SkillDeleteTool, SkillListTool, SkillReadTool, SkillSearchTool, SkillUpdateTool } from './tools/SkillTools.js';
 import { WebFetchTool } from './tools/WebFetchTool.js';
@@ -45,6 +46,9 @@ export class AgentToolRegistry {
     tools.push(new WebSearchListProvidersTool(new WebSearchTool()));
 
     tools.push(new WebFetchTool(this.#services.webContentService));
+    tools.push(new MediaListTool());
+    tools.push(new MediaDescribeTool());
+    tools.push(new MediaReleaseTool());
     tools.push(new LlmListModelsTool(this.#services));
     tools.push(new LlmSubagentTool(this.#services));
 

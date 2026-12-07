@@ -18,9 +18,18 @@ Enable it per bot in `config.jsonc`:
   it was asked about (`chat_read_message` — sender info, attachment metadata,
   and the attachment contents held in memory), and inspect channel/server
   metadata (`chat_read_channel`, `chat_read_server`).
-- **Web** — `web_fetch` (readable page text) and `web_search` across bundled
-  providers (DuckDuckGo, and the Wikipedia / Stack Exchange / Hacker News
-  verticals; see `web_search_list_providers`). Pagination supported.
+- **Web** — `web_fetch` (readable page text — or, with `binary: true`, download a
+  non-HTML/non-JSON file into the session media registry and get back a media
+  id) and `web_search` across bundled providers (DuckDuckGo, and the
+  Wikipedia / Stack Exchange / Hacker News verticals; see
+  `web_search_list_providers`). Pagination supported.
+- **Media registry** — everything the agent holds in memory this session
+  (fetched attachments, web downloads, render outputs): `media_list` (ids,
+  filenames, content types, sizes, descriptions, budget),
+  `media_describe` (set a record's filename/description), and
+  `media_release` (drop records to free the registry budget). Registry media
+  is what `chat_reply` attaches, `llm_analyze_media` inspects, and ComfyUI
+  workflow bindings consume.
 - **Memory** — when long-term memory is enabled and you opted in via `/memory`:
   `memory_search`, `memory_read`, `memory_create`, `memory_update`,
   `memory_delete`. Everything is author-scoped; there is no agent-side consent

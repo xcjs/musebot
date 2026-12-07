@@ -19,10 +19,9 @@ import {
 
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
 import { toAttachmentBuilders } from './ComfyUiTools.js';
-import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, tryRegisterMedia } from './IAgentTool.js';
 
 const MAX_FETCH = 100;
-const MAX_ATTACH_BYTES = 24 * 1024 * 1024;
 
 async function fetchChannelMessages(discordClient: DiscordClient, channelId: string, maxCount: number):
   Promise<DiscordMessage[]> {
@@ -248,8 +247,8 @@ export class ChatReadMessageTool implements IAgentTool {
       const metaLine = `attachment: ${attachment.name} (${attachment.contentType ?? 'unknown'}, ${attachment.size}B)`;
 
       // Size cap (builder call, Decision 28).
-      if (attachment.size > MAX_ATTACH_BYTES) {
-        lines.push(`${metaLine} — skipped: over the ${MAX_ATTACH_BYTES} byte in-memory cap.`);
+      if (attachment.size > MAX_MEDIA_FILE_BYTES) {
+        lines.push(`${metaLine} — skipped: over the ${MAX_MEDIA_FILE_BYTES} byte in-memory cap.`);
         continue;
       }
 
@@ -264,14 +263,20 @@ export class ChatReadMessageTool implements IAgentTool {
           const buffer = Buffer.from(await response.arrayBuffer());
           const mediaId = `${message.id}-a${index++}`;
 
-          context.mediaRegistry.set(mediaId, {
+          const budgetError = tryRegisterMedia(context, {
             id: mediaId,
             filename: attachment.name ?? `attachment-${mediaId}`,
             contentType: attachment.contentType ?? 'application/octet-stream',
             bytes: buffer,
             sourceTool: this.name,
-            sourceDetail: { messageId: message.id, url: attachment.url }
+            sourceDetail: { messageId: message.id, url: attachment.url },
+            description: `Discord attachment from message ${message.id}.`
           });
+
+          if (budgetError !== null) {
+            lines.push(`${metaLine} — skipped: ${budgetError}`);
+            continue;
+          }
 
           lines.push(`${metaLine} — media id ${mediaId} (${buffer.length} bytes held in memory).`);
         } catch (error) {

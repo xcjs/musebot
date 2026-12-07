@@ -30,7 +30,7 @@ import { ResourceType } from '../../parallelization/ResourceType.js';
 import { TaskStatus } from '../../tasks/enums/TaskStatus.js';
 import { ITaskQueue } from '../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../tasks/models/BaseTask.js';
-import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, tryRegisterMedia } from './IAgentTool.js';
 
 // Read-only marker file namespace: per-file X-companion holds the marker
 // (Decision 44 mechanics): a JSON file next to the artifact whose name is
@@ -690,14 +690,20 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
 
           const mediaId = `${promptId}-${index++}`;
           const filename = item.filename;
-          context.mediaRegistry.set(mediaId, {
+          const budgetError = tryRegisterMedia(context, {
             id: mediaId,
             filename,
             contentType: guessContentType(filename),
             bytes: blob,
             sourceTool: this.name,
-            sourceDetail: { promptId, nodeId, outputKey }
+            sourceDetail: { promptId, nodeId, outputKey },
+            description: `Output "${outputKey}" of ComfyUI job ${promptId} (node ${nodeId}).`
           });
+
+          if (budgetError !== null) {
+            lines.push(`media: ${mediaId} — skipped: ${budgetError}`);
+            continue;
+          }
 
           lines.push(`media: ${mediaId} (${filename}, ${blob.length} bytes)`);
         }
@@ -1014,10 +1020,17 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
                 contentType: mediaContainer.blob.type ?? guessContentType(mediaContainer.media.filename ?? ''),
                 bytes: file,
                 sourceTool: this.name,
-                sourceDetail: { workflow: workflowName, promptId: renderRequest.seed, channel: agentContext.channelId }
+                sourceDetail: { workflow: workflowName, promptId: renderRequest.seed, channel: agentContext.channelId },
+                description: `Render output of workflow ${workflowName} (job ${renderRequest.seed}).`
               };
 
-              agentContext.mediaRegistry.set(mediaId, record);
+              const registryError = tryRegisterMedia(agentContext, record);
+              if (registryError !== null) {
+                this.#services.getLogger('ComfyUiExecuteWorkflowTool')
+                  .warn(`Render output ${mediaId} rejected by the media budget: ${registryError}`);
+                return;
+              }
+
               media.push(record);
             })();
           });

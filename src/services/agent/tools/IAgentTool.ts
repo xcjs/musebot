@@ -51,6 +51,8 @@ export interface IMediaRecord {
   bytes: Buffer;
   sourceTool: string;
   sourceDetail: Record<string, unknown>;
+  // Model- or tool-authored description of what the record contains.
+  description?: string;
 }
 
 // The outcome of one tool execution, returned to the model in the tool role.
@@ -84,4 +86,32 @@ export interface IToolContext {
   // Media registry for this agent session (chat_read_message bindings,
   // comfyui_fetch_results outputs) — keyed by IMediaRecord.id.
   mediaRegistry: Map<string, IMediaRecord>;
+}
+
+// Per-record ingestion cap (single file; Discord attachment limits).
+export const MAX_MEDIA_FILE_BYTES = 24 * 1024 * 1024;
+
+// Combined cap for one agent session's held media (all records).
+export const MAX_MEDIA_TOTAL_BYTES = 96 * 1024 * 1024;
+
+// Registers a media record in the session registry under the total-bytes
+// budget. Returns null on success or a model-facing rejection message.
+// `maxBytes` exists for tests; production ingests use the shared cap.
+export function tryRegisterMedia(
+  context: IToolContext,
+  record: IMediaRecord,
+  maxBytes: number = MAX_MEDIA_TOTAL_BYTES
+): string | null {
+  const held = Array.from(context.mediaRegistry.values())
+    .reduce((sum, held) => sum + held.bytes.length, 0);
+  const total = held + record.bytes.length;
+
+  if (total > maxBytes) {
+    return `The media registry would exceed its ${maxBytes} byte total budget `
+      + `(holding ${held}, adding ${record.bytes.length}). Release records `
+      + 'with the media_release tool first.';
+  }
+
+  context.mediaRegistry.set(record.id, record);
+  return null;
 }
