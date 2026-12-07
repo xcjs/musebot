@@ -153,6 +153,8 @@ What would make this a failure even if it works:
 
 | 79 | Agent-settable Accept header on `web_fetch` | Partner: "Can you make it so the agent can set the accepts headers?" Both `web_fetch` modes take an optional `accept` parameter holding an HTTP `Accept` header value, letting the agent drive content negotiation (e.g. `image/png`, `application/pdf`, `application/rdf+xml`). The value is validated before use — printable single-line text only (any control character, including CR/LF, is rejected to rule out header injection) and capped at 256 characters. Binary mode sends it verbatim on the direct fetch and omits the header entirely when the model supplies none (the server picks its default representation). Text mode overrides `WebContentService`'s hardcoded HTML-negotiation `Accept` through a new optional `WebContentFetchOptions`, whose default keeps the prior header verbatim; the extraction contract is unchanged (text mode still requires and extracts HTML). The `User-Agent` remains code-owned in every path. |
 
+| 80 | Agent-loop iteration cap configurable | Partner: "Max iterations should be configurable, and I want to set it to 300." The loop's hardcoded `MAX_ITERATIONS = 8` becomes configuration: `bots[].llm.agentMaxIterations` (default 8), surfaced as `ConfigurationService.llmAgentMaxIterations` and read by `AgentLoopTask.process()` each run. The cap bounds LLM turns per conversational turn (Decision 10), not tool executions; hitting it emits the cap notice as before. |
+
 ## Tool inventory
 
 | Tool | Backing | Scoping / gate |

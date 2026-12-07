@@ -9,6 +9,9 @@ Enable it per bot in `config.jsonc`:
 "mode": "agent"
 ```
 
+The loop's iteration cap is configurable via `bots[].llm.agentMaxIterations`
+(maximum LLM turns per conversational turn; default 8).
+
 ## What the agent can do
 
 - **Chat** — reply in its configured channels (reaction/mention gated exactly

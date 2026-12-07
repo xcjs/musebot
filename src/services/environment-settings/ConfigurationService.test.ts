@@ -358,6 +358,42 @@ describe('ConfigurationService', () => {
       expect(service.llmReasoningViewLines).toBe(12);
     });
 
+    it('should default llmAgentMaxIterations to 8 when not set', (): void => {
+      const configWithoutAgentMaxIterations = {
+        ...validChatBotConfig,
+        llm: {
+          ...validChatBotConfig.llm,
+          agentMaxIterations: undefined
+        }
+      };
+
+      (ConfigLoader.load as jest.Mock).mockReturnValue({
+        global: globalConfig,
+        bots: [configWithoutAgentMaxIterations]
+      });
+
+      const service = new ConfigurationService(configWithoutAgentMaxIterations as unknown as IBotConfig);
+      expect(service.llmAgentMaxIterations).toBe(8);
+    });
+
+    it('should return configured agentMaxIterations when set', (): void => {
+      const configWithAgentMaxIterations = {
+        ...validChatBotConfig,
+        llm: {
+          ...validChatBotConfig.llm,
+          agentMaxIterations: 300
+        }
+      };
+
+      (ConfigLoader.load as jest.Mock).mockReturnValue({
+        global: globalConfig,
+        bots: [configWithAgentMaxIterations]
+      });
+
+      const service = new ConfigurationService(configWithAgentMaxIterations as unknown as IBotConfig);
+      expect(service.llmAgentMaxIterations).toBe(300);
+    });
+
     it('should default llmContextCompressionThreshold to 0.75 when not set', () => {
       const configWithoutThreshold = {
         ...validChatBotConfig,

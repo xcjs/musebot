@@ -111,6 +111,7 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
       llmContextCompressionThreshold: 0.75,
       llmEmbeddingInputLimit: 2000,
       llmReasoningViewLines: 25,
+      llmAgentMaxIterations: 8,
       applicationName: 'Musebot',
       isProduction: false
     },
@@ -168,6 +169,7 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     llmContextCompressionThreshold: 0.75,
     llmEmbeddingInputLimit: 2000,
     llmReasoningViewLines: 25,
+    llmAgentMaxIterations: 8,
     applicationName: 'Musebot',
     isProduction: false
   };

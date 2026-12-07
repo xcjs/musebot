@@ -218,6 +218,11 @@ export class ConfigurationService implements IConfigurationService {
       ?? 25;
   }
 
+  get llmAgentMaxIterations(): number {
+    return this.#botConfig.llm?.agentMaxIterations
+      ?? 8;
+  }
+
   get applicationName(): string {
     return toTitleCase(this.packageName);
   }
@@ -324,6 +329,7 @@ Detected environment variables: ${envVarList}`);
     this.#log.info(`bots[].llm.contextCompressionThreshold: ${this.llmContextCompressionThreshold}`);
     this.#log.info(`bots[].llm.embeddingInputLimit: ${this.llmEmbeddingInputLimit}`);
     this.#log.info(`bots[].llm.reasoningViewLines: ${this.llmReasoningViewLines}`);
+    this.#log.info(`bots[].llm.agentMaxIterations: ${this.llmAgentMaxIterations}`);
 
     this.#log.info(`bots[].multiModal.randomPrompts: ${this.randomPrompts.join(' | ')}`);
 

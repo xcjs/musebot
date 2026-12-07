@@ -99,7 +99,8 @@ describe('AgentLoopTask', () => {
         botFunction: 'agent',
         llmSystemPrompt: '',
         discordChannels: ['channel-1'],
-        discordChannelsDisallowed: []
+        discordChannelsDisallowed: [],
+        llmAgentMaxIterations: 8
       },
       discordClient: {
         channels: { fetch: (): Promise<unknown> => Promise.resolve(null) }
@@ -118,7 +119,7 @@ describe('AgentLoopTask', () => {
     const task = new AgentLoopTask(services, makeMessage());
     await task.process();
 
-    // Cap = MAX_ITERATIONS (8): one POST per iteration, then the cap notice
+    // Cap = llmAgentMaxIterations (8): one POST per iteration, then the cap notice
     // replays instead of a model answer.
     expect(requestBodies.length).toBe(8);
     expect(sentReplies.join('\n')).toContain('Iteration cap');
@@ -163,7 +164,8 @@ describe('AgentLoopTask', () => {
           botFunction: 'agent',
           llmSystemPrompt: '',
           discordChannels: ['channel-1'],
-          discordChannelsDisallowed: []
+          discordChannelsDisallowed: [],
+          llmAgentMaxIterations: 8
         },
         discordClient: { channels: { fetch: (): Promise<unknown> => Promise.resolve(null) } },
         llmClient: { host: new URL(baseUrl), hostToken: null },

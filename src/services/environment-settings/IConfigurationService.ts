@@ -43,6 +43,7 @@ export interface IConfigurationService {
   get llmContextCompressionThreshold(): number;
   get llmEmbeddingInputLimit(): number;
   get llmReasoningViewLines(): number;
+  get llmAgentMaxIterations(): number;
 
   applicationName: string;
   isProduction: boolean;

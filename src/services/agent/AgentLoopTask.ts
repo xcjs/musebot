@@ -1,6 +1,6 @@
-// The agent conversation loop (Decisions 10, 21, 22, 54, 61): a task-backed
-// LLM turn with tool dispatch, iteration cap, chained fast tools, and a
-// queue-native render segment.
+// The agent conversation loop (Decisions 10, 21, 22, 54, 61, 80): a task-backed
+// LLM turn with tool dispatch, iteration cap (bots[].llm.agentMaxIterations,
+// default 8), chained fast tools, and a queue-native render segment.
 //
 // One queued task = one LLM turn plus its fast tool executions. A render
 // execution enqueues a real ComfyUI task (existing pipeline timeouts/retries)
@@ -26,8 +26,6 @@ import { AgentSystemPromptBuilder } from './AgentSystemPromptBuilder.js';
 import { AgentToolRegistry } from './AgentToolRegistry.js';
 import { IAgentTool, IMediaRecord, IToolContext, IToolResult } from './tools/IAgentTool.js';
 import { buildToolReplayMessages,buildToolWireDefinitions } from './wire/ToolWireAdapter.js';
-
-const MAX_ITERATIONS = 8;
 
 export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #services: IBotServiceContainer;
@@ -78,10 +76,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
     // Tool loop (Decision 10): chained calls within one conversational turn
     // are the loop's core; the iteration cap bounds each turn (builder call).
+    const maxIterations = this.#services.configurationService.llmAgentMaxIterations;
+
     let iterations = 0;
     let finalText = '';
 
-    while (iterations < MAX_ITERATIONS) {
+    while (iterations < maxIterations) {
       iterations++;
 
       const response = await this.#sendTurn(tools, context);
@@ -124,7 +124,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       }
     }
 
-    if (iterations >= MAX_ITERATIONS && finalText.length === 0) {
+    if (iterations >= maxIterations && finalText.length === 0) {
       finalText = '(Iteration cap reached before a final answer was produced — re-ask to continue.)';
     }
 

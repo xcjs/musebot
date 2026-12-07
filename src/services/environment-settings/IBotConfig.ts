@@ -40,6 +40,8 @@ export interface IBotConfig {
     contextCompressionThreshold?: number;
     /** Maximum number of reasoning lines shown in the streaming reasoning view (default 25). */
     reasoningViewLines?: number;
+    /** Maximum number of agent-loop iterations per conversational turn (default 8). */
+    agentMaxIterations?: number;
   };
 
   multiModal?: {
