@@ -245,6 +245,31 @@
         // Set it to 0 to disable the reasoning view entirely.
         // "reasoningViewLines": 25,
 
+        // Maximum number of agent-loop LLM turns per conversational turn.
+        // Only applies to bots running "mode": "agent".
+        // Required: Optional
+        // Default:  8
+        // Type:     Integer
+        // "agentMaxIterations": 8,
+
+        // How long a single agent-loop LLM POST may take (per attempt),
+        // in seconds. Prevents a cold model window (llama.cpp
+        // --sleep-idle-seconds, Ollama keep_alive) from hanging a queued
+        // agent task indefinitely. Only applies to agent mode.
+        // Required: Optional
+        // Default:  120
+        // Type:     Integer
+        // Set it to 0 to disable the per-turn timeout entirely.
+        // "agentTurnTimeoutSeconds": 120,
+
+        // How many times a failed agent-loop LLM turn retries (on timeout,
+        // HTTP 5xx, or HTTP 429) with a short backoff. Other 4xx client
+        // errors are never retried. Only applies to agent mode.
+        // Required: Optional
+        // Default:  2
+        // Type:     Integer
+        // "agentTurnRetries": 2,
+
         // The number of similar memories to retrieve from the vector store when
         // augmenting the LLM prompt. Only applies when embeddingModel is set.
         // Required: Optional

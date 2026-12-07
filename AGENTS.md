@@ -253,6 +253,8 @@ All configuration is via `config.jsonc` (or `config.json`), JSON5-parsed by
 | `bots[].llm.embeddingInputLimit`           | Embedding input chunk size in characters — oversized inputs are chunked and pooled, not truncated (default 2000) |
 | `bots[].llm.reasoningViewLines`            | Visible reasoning view line cap during streaming (default 25) |
 | `bots[].llm.agentMaxIterations`            | Agent-loop iteration cap per conversational turn (default 8) |
+| `bots[].llm.agentTurnTimeoutSeconds`       | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120; 0 disables) |
+| `bots[].llm.agentTurnRetries`              | Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2; other 4xx never retried) |
 | `bots[].llm.topK`                          | Number of similar memories retrieved per prompt |
 | `bots[].llm.contextWindow`                 | Max context window in tokens (optional override; when unset, read from the host's catalog — Ollama `/api/show` or an OpenAI-compatible `/models` — falling back to 4096) |
 | `bots[].llm.contextCompressionThreshold`   | Fraction of the window that triggers compression |

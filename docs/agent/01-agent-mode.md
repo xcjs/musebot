@@ -10,7 +10,13 @@ Enable it per bot in `config.jsonc`:
 ```
 
 The loop's iteration cap is configurable via `bots[].llm.agentMaxIterations`
-(maximum LLM turns per conversational turn; default 8).
+(maximum LLM turns per conversational turn; default 8). Each LLM turn is
+bounded by `bots[].llm.agentTurnTimeoutSeconds` (default 120; 0 disables) and
+failed turns retry `bots[].llm.agentTurnRetries` times (default 2) on timeout,
+HTTP 5xx, or HTTP 429 with a short backoff — other client errors (4xx) fail
+the turn immediately. This keeps a cold model window (llama.cpp
+`--sleep-idle-seconds`, Ollama `keep_alive`) from hanging a queued task
+indefinitely.
 
 ## What the agent can do
 

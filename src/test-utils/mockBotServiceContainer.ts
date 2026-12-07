@@ -112,6 +112,8 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
       llmEmbeddingInputLimit: 2000,
       llmReasoningViewLines: 25,
       llmAgentMaxIterations: 8,
+      llmAgentTurnTimeoutSeconds: 120,
+      llmAgentTurnRetries: 2,
       applicationName: 'Musebot',
       isProduction: false
     },
@@ -170,6 +172,8 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     llmEmbeddingInputLimit: 2000,
     llmReasoningViewLines: 25,
     llmAgentMaxIterations: 8,
+    llmAgentTurnTimeoutSeconds: 120,
+    llmAgentTurnRetries: 2,
     applicationName: 'Musebot',
     isProduction: false
   };

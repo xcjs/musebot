@@ -44,6 +44,8 @@ export interface IConfigurationService {
   get llmEmbeddingInputLimit(): number;
   get llmReasoningViewLines(): number;
   get llmAgentMaxIterations(): number;
+  get llmAgentTurnTimeoutSeconds(): number;
+  get llmAgentTurnRetries(): number;
 
   applicationName: string;
   isProduction: boolean;

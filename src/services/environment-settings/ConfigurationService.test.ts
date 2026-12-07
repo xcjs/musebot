@@ -394,6 +394,78 @@ describe('ConfigurationService', () => {
       expect(service.llmAgentMaxIterations).toBe(300);
     });
 
+    it('should default llmAgentTurnTimeoutSeconds to 120 when not set', (): void => {
+      const configWithoutAgentTurnTimeout = {
+        ...validChatBotConfig,
+        llm: {
+          ...validChatBotConfig.llm,
+          agentTurnTimeoutSeconds: undefined
+        }
+      };
+
+      (ConfigLoader.load as jest.Mock).mockReturnValue({
+        global: globalConfig,
+        bots: [configWithoutAgentTurnTimeout]
+      });
+
+      const service = new ConfigurationService(configWithoutAgentTurnTimeout as unknown as IBotConfig);
+      expect(service.llmAgentTurnTimeoutSeconds).toBe(120);
+    });
+
+    it('should return configured agentTurnTimeoutSeconds when set', (): void => {
+      const configWithAgentTurnTimeout = {
+        ...validChatBotConfig,
+        llm: {
+          ...validChatBotConfig.llm,
+          agentTurnTimeoutSeconds: 45
+        }
+      };
+
+      (ConfigLoader.load as jest.Mock).mockReturnValue({
+        global: globalConfig,
+        bots: [configWithAgentTurnTimeout]
+      });
+
+      const service = new ConfigurationService(configWithAgentTurnTimeout as unknown as IBotConfig);
+      expect(service.llmAgentTurnTimeoutSeconds).toBe(45);
+    });
+
+    it('should default llmAgentTurnRetries to 2 when not set', (): void => {
+      const configWithoutAgentTurnRetries = {
+        ...validChatBotConfig,
+        llm: {
+          ...validChatBotConfig.llm,
+          agentTurnRetries: undefined
+        }
+      };
+
+      (ConfigLoader.load as jest.Mock).mockReturnValue({
+        global: globalConfig,
+        bots: [configWithoutAgentTurnRetries]
+      });
+
+      const service = new ConfigurationService(configWithoutAgentTurnRetries as unknown as IBotConfig);
+      expect(service.llmAgentTurnRetries).toBe(2);
+    });
+
+    it('should return configured agentTurnRetries when set', (): void => {
+      const configWithAgentTurnRetries = {
+        ...validChatBotConfig,
+        llm: {
+          ...validChatBotConfig.llm,
+          agentTurnRetries: 5
+        }
+      };
+
+      (ConfigLoader.load as jest.Mock).mockReturnValue({
+        global: globalConfig,
+        bots: [configWithAgentTurnRetries]
+      });
+
+      const service = new ConfigurationService(configWithAgentTurnRetries as unknown as IBotConfig);
+      expect(service.llmAgentTurnRetries).toBe(5);
+    });
+
     it('should default llmContextCompressionThreshold to 0.75 when not set', () => {
       const configWithoutThreshold = {
         ...validChatBotConfig,

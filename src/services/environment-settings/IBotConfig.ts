@@ -42,6 +42,10 @@ export interface IBotConfig {
     reasoningViewLines?: number;
     /** Maximum number of agent-loop iterations per conversational turn (default 8). */
     agentMaxIterations?: number;
+    /** Per-LLM-POST timeout for an agent-loop turn, in seconds (default 120; 0 disables). */
+    agentTurnTimeoutSeconds?: number;
+    /** Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2; other 4xx never retried). */
+    agentTurnRetries?: number;
   };
 
   multiModal?: {

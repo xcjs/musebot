@@ -223,6 +223,16 @@ export class ConfigurationService implements IConfigurationService {
       ?? 8;
   }
 
+  get llmAgentTurnTimeoutSeconds(): number {
+    return this.#botConfig.llm?.agentTurnTimeoutSeconds
+      ?? 120;
+  }
+
+  get llmAgentTurnRetries(): number {
+    return this.#botConfig.llm?.agentTurnRetries
+      ?? 2;
+  }
+
   get applicationName(): string {
     return toTitleCase(this.packageName);
   }
@@ -330,6 +340,8 @@ Detected environment variables: ${envVarList}`);
     this.#log.info(`bots[].llm.embeddingInputLimit: ${this.llmEmbeddingInputLimit}`);
     this.#log.info(`bots[].llm.reasoningViewLines: ${this.llmReasoningViewLines}`);
     this.#log.info(`bots[].llm.agentMaxIterations: ${this.llmAgentMaxIterations}`);
+    this.#log.info(`bots[].llm.agentTurnTimeoutSeconds: ${this.llmAgentTurnTimeoutSeconds}`);
+    this.#log.info(`bots[].llm.agentTurnRetries: ${this.llmAgentTurnRetries}`);
 
     this.#log.info(`bots[].multiModal.randomPrompts: ${this.randomPrompts.join(' | ')}`);
 

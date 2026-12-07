@@ -71,6 +71,9 @@ function createMockConfigurationService(port: number): IConfigurationService {
     llmContextWindow: null,
     llmContextCompressionThreshold: 0.75,
     llmEmbeddingInputLimit: 2000,
+    llmAgentMaxIterations: 8,
+    llmAgentTurnTimeoutSeconds: 120,
+    llmAgentTurnRetries: 2,
     applicationName: 'Musebot',
     isProduction: false,
   };
