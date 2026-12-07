@@ -8,7 +8,7 @@ import { LlmModality } from '../../clients/llm/enums/LlmModality.js';
 import type { ILlmClient } from '../../clients/llm/ILlmClient.js';
 import type { ILlmModel } from '../../clients/llm/models/ILlmModel.js';
 import type { IMediaRecord, IToolContext } from './IAgentTool.js';
-import { LlmAnalyzeMediaTool } from './LlmTools.js';
+import { LlmAnalyzeMediaTool, LlmSubagentTool } from './LlmTools.js';
 
 function makeAnalyzeServices(configs: ILlmModel[] = [], poolModel: string = 'pool-model'): {
   services: ReturnType<typeof createMockServiceContainer>;
@@ -233,5 +233,79 @@ describe('LlmAnalyzeMediaTool', (): void => {
     expect(invalid.ok).toBe(false);
     expect(invalid.content).toBe("Model 'ghost' was not found on any configured host.");
     expect(interpretMedia).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LlmSubagentTool', (): void => {
+  function makeSubagentServices(poolModel: string = 'pool-model', configs: ILlmModel[] = []): {
+    services: ReturnType<typeof createMockServiceContainer>;
+    generate: jest.Mock;
+  } {
+    const services = createMockServiceContainer();
+    services.configurationService.llmHosts = [];
+    services.configurationService.llmModels = configs.map(config => config.name);
+    services.configurationService.llmModelConfigs = configs;
+
+    const generate = jest.fn(
+      (_prompt: string, _temperature: number | undefined, _options?: Record<string, unknown>): Promise<{ response: { content: string } }> =>
+        Promise.resolve({ response: { content: 'Subagent answer.' } })
+    );
+    services.llmClient = { model: poolModel, generate } as unknown as ILlmClient;
+
+    return { services, generate };
+  }
+
+  it('routes a validated pool-model override through the options bag', async (): Promise<void> => {
+    const { services, generate } = makeSubagentServices('pool-model', [
+      { name: 'vision-model', inputModalities: [LlmModality.Text], outputModalities: [LlmModality.Text] }
+    ]);
+    const tool = new LlmSubagentTool(services);
+
+    const result = await tool.execute({ prompt: 'Summarize.', model: 'vision-model' }, makeContext());
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toBe('Subagent answer.');
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith('Summarize.', undefined, { model: 'vision-model' });
+  });
+
+  it('keeps the pool model when no override is given', async (): Promise<void> => {
+    const { services, generate } = makeSubagentServices();
+    const tool = new LlmSubagentTool(services);
+
+    const result = await tool.execute({ prompt: 'Summarize.' }, makeContext());
+
+    expect(result.ok).toBe(true);
+    expect(generate).toHaveBeenCalledWith('Summarize.', undefined, { model: undefined });
+  });
+
+  it('rejects an off-catalog override with the existing error string', async (): Promise<void> => {
+    const { services, generate } = makeSubagentServices();
+    const tool = new LlmSubagentTool(services);
+
+    const result = await tool.execute({ prompt: 'Summarize.', model: 'ghost-model' }, makeContext());
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toBe("Model 'ghost-model' was not found on any configured host.");
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('skips the catalog probe for pool-model names', async (): Promise<void> => {
+    const { services } = makeSubagentServices('pool-model', [
+      { name: 'pool-model', inputModalities: [LlmModality.Text], outputModalities: [LlmModality.Text] }
+    ]);
+    const tool = new LlmSubagentTool(services);
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      throw new Error('unexpected fetch');
+    });
+
+    try {
+      const result = await tool.execute({ prompt: 'Summarize.', model: 'pool-model' }, makeContext());
+
+      expect(result.ok).toBe(true);
+      expect(result.content).toBe('Subagent answer.');
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

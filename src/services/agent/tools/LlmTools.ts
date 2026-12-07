@@ -110,16 +110,13 @@ export class LlmSubagentTool implements IAgentTool {
       }
     }
 
-    // Direct one-shot call (no tools granted at all — single-level); the
-    // decision-45 model override routes through the configured pool when
-    // applicable. Model validation happens above; generation runs on the
-    // first available client (per-request model override left to a follow-up
-    // wire-layer extension).
+    // Single-level delegation (no tools granted); the validated override
+    // rides the options bag to the wire (spec D1); an absent override
+    // keeps the original pool-model body.
     try {
       const client = this.#services.llmClient;
-      void model;
 
-      const exchange = await client.generate(prompt, temperature);
+      const exchange = await client.generate(prompt, temperature, { model });
       const content = exchange.response.content;
 
       return { ok: content.length > 0, content: content.slice(0, 30000) || 'The subagent returned empty content.' };
