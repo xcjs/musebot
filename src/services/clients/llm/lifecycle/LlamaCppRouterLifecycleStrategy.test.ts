@@ -156,4 +156,9 @@ describe('LlamaCppRouterLifecycleStrategy', () => {
 
     expect(await strategy.hasInputModality('test-model', LlmModality.Image)).toBe(false);
   });
+
+  it('freeModel() returns false without any fetch call', async (): Promise<void> => {
+    expect(await strategy.freeModel('other-model')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

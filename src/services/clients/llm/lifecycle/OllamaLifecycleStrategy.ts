@@ -41,12 +41,15 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
     return headers;
   }
 
-  async free(): Promise<boolean> {
+  // Unloads an arbitrary model. A one-shot call with a model override (spec
+  // D1) can leave a second model resident on the host beside the pool model;
+  // the pool-model case of this call is free().
+  async freeModel(model: string): Promise<boolean> {
     try {
       const response = await undiciFetch(new URL('/api/generate', this.#host.url), {
         method: 'POST',
         headers: this.#headers(true),
-        body: JSON.stringify({ model: this.#model, keep_alive: 0 }),
+        body: JSON.stringify({ model, keep_alive: 0 }),
         dispatcher: this.#dispatcher
       });
 
@@ -55,6 +58,10 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
       this.#logger.error('Failed to free Ollama resources:', error);
       return false;
     }
+  }
+
+  async free(): Promise<boolean> {
+    return await this.freeModel(this.#model);
   }
 
   async isModelLoaded(): Promise<boolean> {

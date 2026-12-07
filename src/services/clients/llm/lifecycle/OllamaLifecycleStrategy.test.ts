@@ -53,6 +53,17 @@ describe('OllamaLifecycleStrategy', () => {
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
+  it('freeModel() posts the requested model with keep_alive: 0 to /api/generate', async (): Promise<void> => {
+    fetchMock.mockResolvedValue(mockResponse(200, {}));
+
+    const result = await strategy.freeModel('other-model');
+
+    expect(result).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url as string)).toBe('http://localhost:11434/api/generate');
+    expect(JSON.parse(init.body as string)).toEqual({ model: 'other-model', keep_alive: 0 });
+  });
+
   it('sends Authorization header only when token present', async (): Promise<void> => {
     const authed = new OllamaLifecycleStrategy(
       makeHost('http://localhost:11434', 'secret-token'),

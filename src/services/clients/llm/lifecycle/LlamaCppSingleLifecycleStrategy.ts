@@ -67,4 +67,10 @@ export class LlamaCppSingleLifecycleStrategy implements ILlmLifecycleStrategy {
   async hasInputModality(_model: string, _modality: LlmModality): Promise<boolean> {
     return await Promise.resolve(false);
   }
+
+  // Unload-after-override (spec D1) applies to Ollama-flavored hosts only;
+  // single-model llama.cpp hosts have no unload endpoint.
+  async freeModel(_model: string): Promise<boolean> {
+    return await Promise.resolve(false);
+  }
 }

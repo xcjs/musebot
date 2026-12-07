@@ -148,4 +148,9 @@ describe('NullLifecycleStrategy', () => {
 
     expect(await strategy.hasInputModality('another-model', LlmModality.Image)).toBe(true);
   });
+
+  it('freeModel() returns false without any fetch call', async (): Promise<void> => {
+    expect(await strategy.freeModel('other-model')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

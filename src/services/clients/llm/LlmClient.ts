@@ -92,6 +92,7 @@ export class LlmClient implements ILlmClient {
 
     try {
       const body = await this.#postChat(request);
+      await this.#maybeUnloadOverride(options);
       return { request, response: this.#toGenerateResult(body) };
     } catch (error) {
       this.#logger.error('Failed to generate a response from the LLM:', error);
@@ -338,10 +339,31 @@ export class LlmClient implements ILlmClient {
 
     try {
       const body = await this.#postChat(request);
+      await this.#maybeUnloadOverride(options);
       return (body.choices?.[0]?.message?.content ?? '').trim();
     } catch (error) {
       this.#logger.error('Failed to interpret media via the LLM:', error);
       throw new Error('Failed to interpret media via the LLM.', { cause: error });
+    }
+  }
+
+  // Spec D1 (partner call): a one-shot call with a model override can leave
+  // a second model resident on an Ollama-flavored host (default keep_alive
+  // of ~5 minutes) beside ComfyUI renders, so the override is unloaded
+  // best-effort after the call completes. The unload is skipped when no
+  // override was given or the override equals the pool model, and a failed
+  // unload never fails the completed call.
+  async #maybeUnloadOverride(options?: ILlmRequestOptions): Promise<void> {
+    const overrideModel = options?.model;
+    if (overrideModel === undefined || overrideModel === this.#model) {
+      return;
+    }
+
+    try {
+      const didUnload = await this.#lifecycleStrategy.freeModel(overrideModel);
+      this.#logger.debug(`Best-effort unload of the override model returned: ${didUnload}`);
+    } catch (error) {
+      this.#logger.debug('Best-effort unload of the override model failed:', error);
     }
   }
 

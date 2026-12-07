@@ -107,4 +107,10 @@ export class LlamaCppRouterLifecycleStrategy implements ILlmLifecycleStrategy {
       return null;
     }
   }
+
+  // Unload-after-override (spec D1) applies to Ollama-flavored hosts only;
+  // llama.cpp router hosts keep a single model resident.
+  async freeModel(_model: string): Promise<boolean> {
+    return await Promise.resolve(false);
+  }
 }

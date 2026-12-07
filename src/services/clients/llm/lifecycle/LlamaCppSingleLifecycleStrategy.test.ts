@@ -62,4 +62,9 @@ describe('LlamaCppSingleLifecycleStrategy', () => {
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('freeModel() returns false without any fetch call', async (): Promise<void> => {
+    expect(await strategy.freeModel('other-model')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

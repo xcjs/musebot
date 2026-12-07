@@ -50,4 +50,9 @@ export class NullLifecycleStrategy implements ILlmLifecycleStrategy {
       return null;
     }
   }
+
+  // Unload-after-override (spec D1) applies to Ollama-flavored hosts only.
+  async freeModel(_model: string): Promise<boolean> {
+    return await Promise.resolve(false);
+  }
 }

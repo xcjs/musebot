@@ -1115,6 +1115,56 @@ describe('LlmClient', (): void => {
     });
   });
 
+  describe('post-override model unload', (): void => {
+    beforeEach((): void => {
+      client = makeClient();
+    });
+
+    it('unloads an overridden model after a successful generate call', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'ok' } }]
+      }));
+      const freeModelSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'freeModel').mockResolvedValue(true);
+
+      await client.generate('Say hi.', undefined, { model: 'vision-model' });
+
+      expect(freeModelSpy).toHaveBeenCalledWith('vision-model');
+    });
+
+    it('does not unload when the override equals the pool model or is absent', async (): Promise<void> => {
+      const freeModelSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'freeModel').mockResolvedValue(true);
+      fetchMock
+        .mockResolvedValueOnce(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }))
+        .mockResolvedValueOnce(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
+
+      await client.generate('Say hi.', undefined, { model: 'test-model' });
+      await client.generate('Say hi.');
+
+      expect(freeModelSpy).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('unloads an overridden model after a successful interpretMedia call', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'ok' } }]
+      }));
+      const freeModelSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'freeModel').mockResolvedValue(true);
+
+      await client.interpretMedia([{ kind: 'image', data: 'img1' }], 'Describe.', { model: 'vision-model' });
+
+      expect(freeModelSpy).toHaveBeenCalledWith('vision-model');
+    });
+
+    it('still completes the call when the unload attempt fails', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'ok' } }]
+      }));
+      jest.spyOn(OllamaLifecycleStrategy.prototype, 'freeModel').mockRejectedValue(new Error('unload failed'));
+
+      await expect(client.generate('Say hi.', undefined, { model: 'vision-model' })).resolves.toBeDefined();
+    });
+  });
+
   describe('lifecycle delegation', (): void => {
     it('delegates free(), isModelLoaded(), waitForModelUnload(), getContextWindow(), and hasInputModality() to the strategy', async (): Promise<void> => {
       client = makeClient();
