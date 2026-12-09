@@ -218,11 +218,11 @@ describe('ComfyUiExecuteWorkflowTool', () => {
 
     const missing = await tool.execute({}, context);
     expect(missing.ok).toBe(false);
-    expect(missing.content).toBe('Provide a renders array (1-4 parameter sets).');
+    expect(missing.content).toBe('Provide a renders array (1-10 parameter sets).');
 
     const nonArray = await tool.execute({ renders: 'two' }, context);
     expect(nonArray.ok).toBe(false);
-    expect(nonArray.content).toBe('Provide a renders array (1-4 parameter sets).');
+    expect(nonArray.content).toBe('Provide a renders array (1-10 parameter sets).');
 
     expect(enqueued).toHaveLength(0);
     expect(renderRequests).toHaveLength(0);
@@ -234,22 +234,24 @@ describe('ComfyUiExecuteWorkflowTool', () => {
 
     const result = await tool.execute({ renders: [] }, makeContext(services));
     expect(result.ok).toBe(false);
-    expect(result.content).toBe('Provide a renders array (1-4 parameter sets).');
+    expect(result.content).toBe('Provide a renders array (1-10 parameter sets).');
     expect(enqueued).toHaveLength(0);
   });
 
-  it('rejects more than four renders before enqueueing', async (): Promise<void> => {
+  it("rejects renders beyond Discord's attachment limit before enqueueing", async (): Promise<void> => {
     const { services, enqueued } = makeRenderServices();
     const tool = new ComfyUiExecuteWorkflowTool(services as never);
 
     const result = await tool.execute({
       renders: [
         { workflow: 'test-flow' }, { workflow: 'test-flow' }, { workflow: 'test-flow' },
+        { workflow: 'test-flow' }, { workflow: 'test-flow' }, { workflow: 'test-flow' },
+        { workflow: 'test-flow' }, { workflow: 'test-flow' }, { workflow: 'test-flow' },
         { workflow: 'test-flow' }, { workflow: 'test-flow' }
       ]
     }, makeContext(services));
     expect(result.ok).toBe(false);
-    expect(result.content).toBe('At most 4 renders per call; received 5.');
+    expect(result.content).toBe('At most 10 renders per call; received 11.');
     expect(enqueued).toHaveLength(0);
   });
 

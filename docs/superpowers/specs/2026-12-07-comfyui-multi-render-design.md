@@ -2,6 +2,12 @@
 
 Date: 2026-12-07 · Branch: `feature/agent-mode` · Status: approved (implemented; see docs/superpowers/plans/2026-12-07-comfyui-multi-render.md)
 
+> Amended post-implementation (partner follow-up): the render cap tracks Discord's
+> per-message attachment limit via `DiscordConstants.MaxAttachmentsPerMessage`
+> (10 when amended) instead of the approved fixed 4 — every render's outputs
+> leave the session as Discord message attachments via `chat_reply`, so the cap
+> equals that limit and both parameter error strings interpolate the constant.
+
 ## Intent
 
 The agent should queue several renders in one tool call — variations, A/B prompt

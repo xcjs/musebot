@@ -14,6 +14,7 @@ import path from 'node:path';
 import { AttachmentBuilder } from 'discord.js';
 
 import { joinUrl } from '../../../utilities/url-utilities.js';
+import { DiscordConstants } from '../../clients/chat/discord/enums/DiscordConstants.js';
 import { ComfyUiClient } from '../../clients/media/comfy-ui/ComfyUiClient.js';
 import { MediaCollectionResponse } from '../../clients/media/comfy-ui/extensions/MediaResponse.js';
 import { IWorkflow } from '../../clients/media/comfy-ui/models/IWorkflow.js';
@@ -818,13 +819,16 @@ type ComfyUiRenderOutcome =
 
 export class ComfyUiExecuteWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_execute_workflow';
-  readonly description = 'Execute ComfyUI workflows as queued renders. Pass a renders array of 1-4 parameter sets: each entry carries a catalog workflow name (with optional prompt/seed/etc. overrides and variation toggles: randomize_prompt, expand_prompt, adjust_guidance) or a full in-context graph, and media from chat_read_message or comfyui_fetch_results can bind into base64 load nodes with media_id. One render is a one-element array.';
+  readonly description = `Execute ComfyUI workflows as queued renders. Pass a renders array of 1-${DiscordConstants.MaxAttachmentsPerMessage} parameter sets: each entry carries a catalog workflow name (with optional prompt/seed/etc. overrides and variation toggles: randomize_prompt, expand_prompt, adjust_guidance) or a full in-context graph, and media from chat_read_message or comfyui_fetch_results can bind into base64 load nodes with media_id. One render is a one-element array.`;
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       renders: {
+        // The cap tracks Discord's per-message attachment limit: outputs leave
+        // the session as chat_reply/media attachments, so more renders than
+        // Discord accepts in one message could never ship together.
         type: 'array',
-        description: 'One parameter set per render; up to 4.',
+        description: `One parameter set per render; up to ${DiscordConstants.MaxAttachmentsPerMessage}.`,
         items: {
           type: 'object',
           properties: {
@@ -844,7 +848,7 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
           additionalProperties: false
         },
         minItems: 1,
-        maxItems: 4
+        maxItems: DiscordConstants.MaxAttachmentsPerMessage
       }
     },
     required: ['renders'],
@@ -865,11 +869,11 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
     const rawRenders = input['renders'];
 
     if (!Array.isArray(rawRenders) || rawRenders.length === 0) {
-      return { ok: false, content: 'Provide a renders array (1-4 parameter sets).' };
+      return { ok: false, content: `Provide a renders array (1-${DiscordConstants.MaxAttachmentsPerMessage} parameter sets).` };
     }
 
-    if (rawRenders.length > 4) {
-      return { ok: false, content: `At most 4 renders per call; received ${rawRenders.length}.` };
+    if (rawRenders.length > DiscordConstants.MaxAttachmentsPerMessage) {
+      return { ok: false, content: `At most ${DiscordConstants.MaxAttachmentsPerMessage} renders per call; received ${rawRenders.length}.` };
     }
 
     // Fan-out: each entry runs the same single-render pipeline it would run

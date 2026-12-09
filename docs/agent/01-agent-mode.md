@@ -62,7 +62,8 @@ arrives — renders are still queue-native task segments.
   update/delete/validate workflows (readonly protects the bundled examples and
   anything the agent locked with `file_mark_readonly` — one-way, validation-
   gated), `comfyui_execute_workflow` (an array of per-render parameter sets —
-  up to 4 renders per call, one line of output per render — with optional
+  up to 10 renders per call (Discord's per-message attachment limit), one line
+  of output per render — with optional
   variation toggles `randomize_prompt` / `expand_prompt` / `adjust_guidance`,
   seed/prompt overrides, and optional media binding via `media_id`),
   `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
