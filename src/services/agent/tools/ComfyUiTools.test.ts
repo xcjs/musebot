@@ -2,10 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync,rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
-import { FileMarkReadonlyTool } from './ComfyUiTools.js';
+import { SerializableRenderRequest } from '../../clients/media/comfy-ui/models/SerializableRenderRequest.js';
+import { RandomPromptMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/RandomPromptMutator.js';
+import { ComfyUiExecuteWorkflowTool, FileMarkReadonlyTool } from './ComfyUiTools.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
 import { resolveSkillsBasePath, SkillDeleteTool } from './SkillTools.js';
 
@@ -156,10 +158,261 @@ describe('media content types', () => {
   });
 });
 
+describe('ComfyUiExecuteWorkflowTool', () => {
+  type RenderTaskMock = {
+    invokeOnSuccess: (collection: unknown) => void;
+    invokeOnFailure: (error: Error) => void;
+  };
+  type RenderBehavior = (task: RenderTaskMock) => void;
+
+  const fixtureCollection = (filename: string): unknown => ({
+    outputs: [{ blob: new Blob(['rendered-bytes']), media: { filename } }]
+  });
+
+  function makeRenderServices(): {
+    services: ReturnType<typeof createMockServiceContainer>;
+    renderRequests: SerializableRenderRequest[];
+    enqueued: RenderTaskMock[];
+    script: (behaviors: RenderBehavior[]) => void;
+  } {
+    const services = createMockServiceContainer();
+    const renderRequests: SerializableRenderRequest[] = [];
+    const enqueued: RenderTaskMock[] = [];
+    let behaviors: RenderBehavior[] = [];
+
+    (services as unknown as Record<string, unknown>).taskQueue = {
+      add: (task: RenderTaskMock): void => {
+        enqueued.push(task);
+        const behavior = behaviors.length > 1 ? behaviors.shift() : behaviors[0];
+        if (behavior === undefined) {
+          setImmediate((): void => task.invokeOnSuccess(fixtureCollection('out.png')));
+          return;
+        }
+        setImmediate((): void => behavior(task));
+      }
+    };
+
+    (services as unknown as Record<string, unknown>).workflowService = {
+      workflows: [{ name: 'test-flow' }],
+      getWorkflowDefaults: (): SerializableRenderRequest => new SerializableRenderRequest(),
+      renderWorkflow: (_workflow: unknown, request: SerializableRenderRequest): string => {
+        renderRequests.push(request);
+        return 'render-prompt';
+      }
+    };
+
+    return {
+      services,
+      renderRequests,
+      enqueued,
+      script: (list: RenderBehavior[]): void => {
+        behaviors = list;
+      }
+    };
+  }
+
+  it('rejects missing or non-array renders with a parameter error', async (): Promise<void> => {
+    const { services, renderRequests, enqueued } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+    const context = makeContext(services);
+
+    const missing = await tool.execute({}, context);
+    expect(missing.ok).toBe(false);
+    expect(missing.content).toBe('Provide a renders array (1-4 parameter sets).');
+
+    const nonArray = await tool.execute({ renders: 'two' }, context);
+    expect(nonArray.ok).toBe(false);
+    expect(nonArray.content).toBe('Provide a renders array (1-4 parameter sets).');
+
+    expect(enqueued).toHaveLength(0);
+    expect(renderRequests).toHaveLength(0);
+  });
+
+  it('rejects an empty renders array with the parameter error', async (): Promise<void> => {
+    const { services, enqueued } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const result = await tool.execute({ renders: [] }, makeContext(services));
+    expect(result.ok).toBe(false);
+    expect(result.content).toBe('Provide a renders array (1-4 parameter sets).');
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it('rejects more than four renders before enqueueing', async (): Promise<void> => {
+    const { services, enqueued } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const result = await tool.execute({
+      renders: [
+        { workflow: 'test-flow' }, { workflow: 'test-flow' }, { workflow: 'test-flow' },
+        { workflow: 'test-flow' }, { workflow: 'test-flow' }
+      ]
+    }, makeContext(services));
+    expect(result.ok).toBe(false);
+    expect(result.content).toBe('At most 4 renders per call; received 5.');
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it('runs a single-element renders array like the previous flat call', async (): Promise<void> => {
+    const { services } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const result = await tool.execute({ renders: [{ workflow: 'test-flow' }] }, makeContext(services));
+    expect(result.ok).toBe(true);
+    expect(result.media).toHaveLength(1);
+    expect(result.media?.[0]?.filename).toBe('out.png');
+    expect(result.media?.[0]?.contentType).toBe('image/png');
+    expect(result.content).toMatch(/^Render 1 \(\d+s\):\nmedia: test-flow-\d+-\d+-0 \(out\.png, /);
+  });
+
+  it('queues one render per entry and isolates their render requests', async (): Promise<void> => {
+    const { services, renderRequests, enqueued } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const result = await tool.execute({
+      renders: [
+        { workflow: 'test-flow', prompt: 'first' },
+        { workflow: 'test-flow', prompt: 'second' }
+      ]
+    }, makeContext(services));
+
+    expect(result.ok).toBe(true);
+    expect(enqueued).toHaveLength(2);
+    expect(renderRequests).toHaveLength(2);
+    expect(renderRequests[0]?.prompt).toBe('first');
+    expect(renderRequests[1]?.prompt).toBe('second');
+    expect(result.content.split('\n').filter(line => line.startsWith('media: '))).toHaveLength(2);
+  });
+
+  it('reports per-render failure lines and keeps the successful render', async (): Promise<void> => {
+    const { services, script, renderRequests } = makeRenderServices();
+    script([
+      (task): void => task.invokeOnSuccess(fixtureCollection('one.png')),
+      (task): void => task.invokeOnFailure(new Error('boom'))
+    ]);
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const result = await tool.execute({
+      renders: [{ workflow: 'test-flow' }, { workflow: 'test-flow' }]
+    }, makeContext(services));
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('Render 2 failed: boom');
+    expect(renderRequests).toHaveLength(2);
+    expect(result.media).toHaveLength(1);
+    expect(result.media?.[0]?.filename).toBe('one.png');
+  });
+
+  it('fails only when every render fails', async (): Promise<void> => {
+    const { services, script } = makeRenderServices();
+    script([
+      (task): void => task.invokeOnFailure(new Error('first failure')),
+      (task): void => task.invokeOnFailure(new Error('second failure'))
+    ]);
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const result = await tool.execute({
+      renders: [{ workflow: 'test-flow' }, { workflow: 'test-flow' }]
+    }, makeContext(services));
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('Render 1 failed: first failure');
+    expect(result.content).toContain('Render 2 failed: second failure');
+    expect(result.media).toHaveLength(0);
+  });
+
+  it('fails an entry with a bad catalog name without touching the queue', async (): Promise<void> => {
+    const { services, enqueued } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const result = await tool.execute({ renders: [{ workflow: 'nope' }] }, makeContext(services));
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain("Render 1 failed: Workflow 'nope' was not found in the catalog.");
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it('propagates per-entry validation failures for bad media ids', async (): Promise<void> => {
+    const { services, enqueued } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const context = makeContext(services);
+    context.mediaRegistry.set('m1', {
+      id: 'm1', filename: 'in.png', contentType: 'image/png',
+      bytes: Buffer.from('payload'), sourceTool: 'test', sourceDetail: {}
+    });
+
+    const result = await tool.execute({ renders: [{ workflow: 'test-flow', media_id: 'gone' }] }, context);
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain("Render 1 failed: Media id 'gone' is not registered in this session.");
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it('binds media per entry into the render request', async (): Promise<void> => {
+    const { services, renderRequests } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const context = makeContext(services);
+    context.mediaRegistry.set('m1', {
+      id: 'm1', filename: 'in.png', contentType: 'image/png',
+      bytes: Buffer.from('payload'), sourceTool: 'test', sourceDetail: {}
+    });
+
+    const result = await tool.execute({ renders: [{ workflow: 'test-flow', media_id: 'm1' }] }, context);
+    expect(result.ok).toBe(true);
+    expect(renderRequests[0]?.image).toBe('cGF5bG9hZA==');
+  });
+
+  it('applies mutators per entry', async (): Promise<void> => {
+    const { services, renderRequests } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    // The randomize mutator is spied to a deterministic stand-in so the
+    // per-entry test can observe application without an LLM round trip.
+    const randomSpy = jest
+      .spyOn(RandomPromptMutator.prototype, 'mutate')
+      .mockImplementation((request: SerializableRenderRequest): Promise<SerializableRenderRequest> => {
+        return Promise.resolve({ ...request, prompt: 'randomized!' } as unknown as SerializableRenderRequest);
+      });
+
+    try {
+      const result = await tool.execute({
+        renders: [
+          { workflow: 'test-flow', randomize_prompt: true },
+          { workflow: 'test-flow' }
+        ]
+      }, makeContext(services));
+
+      expect(result.ok).toBe(true);
+      // The fan-out runs entries concurrently, so capture order is not
+      // positional; assert by content. Exactly one entry (the first, whose
+      // toggle is set) has the mutator's prompt applied.
+      expect(renderRequests).toHaveLength(2);
+      expect(renderRequests.filter(request => request.prompt === 'randomized!')).toHaveLength(1);
+    } finally {
+      randomSpy.mockRestore();
+    }
+  });
+
+  it('renders an adhoc graph entry per render', async (): Promise<void> => {
+    const { services } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+
+    const result = await tool.execute({
+      renders: [{ graph: '{"a":1}' }, { graph: 'not json' }]
+    }, makeContext(services));
+
+    expect(result.ok).toBe(true);
+    expect(result.media?.[0]?.id.startsWith('agent/adhoc-graph-')).toBe(true);
+    expect(result.content).toContain('Render 2 failed: Graph JSON is invalid:');
+  });
+});
+
 // Minimal IToolContext: the readonly/file tools never touch Discord or ComfyUI.
-function makeContext(): import('./IAgentTool.js').IToolContext {
+// Callers that reach the task queue pass a services container; the default
+// keeps the older describes' null-services contexts.
+function makeContext(services: unknown = null): import('./IAgentTool.js').IToolContext {
   return {
-    services: null as never,
+    services: services as never,
     channelId: 'channel-1',
     guildId: null,
     userId: 'user-1',

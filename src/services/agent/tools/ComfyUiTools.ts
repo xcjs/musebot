@@ -807,26 +807,47 @@ function recordEstimate(workflowName: string, startMs: number, endMs: number): v
 // order. Optional media binding base64-inlines a fetched attachment into a
 // base64 load node. Resolves when the render task completes; the caller
 // receives the media registry ids.
+// One entry's render result from the fan-out: per-render success carries the
+// registered media and its duration; per-render failure carries the
+// model-facing message that lands on the render's failure line. The
+// discriminant is a string literal — boolean literal discriminants do not
+// narrow under this repository's non-strict (no strictNullChecks) setup.
+type ComfyUiRenderOutcome =
+  { status: 'rendered'; media: IMediaRecord[]; seconds: number }
+  | { status: 'failed'; message: string };
+
 export class ComfyUiExecuteWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_execute_workflow';
-  readonly description = 'Execute a ComfyUI workflow as a queued render. Pass a catalog workflow name (with optional prompt/seed/etc. overrides and variation toggles: randomize_prompt, expand_prompt, adjust_guidance) or a full in-context graph. Media from chat_read_message or comfyui_fetch_results can bind into base64 load nodes with media_id.';
+  readonly description = 'Execute ComfyUI workflows as queued renders. Pass a renders array of 1-4 parameter sets: each entry carries a catalog workflow name (with optional prompt/seed/etc. overrides and variation toggles: randomize_prompt, expand_prompt, adjust_guidance) or a full in-context graph, and media from chat_read_message or comfyui_fetch_results can bind into base64 load nodes with media_id. One render is a one-element array.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      workflow: { type: 'string', description: 'Catalog workflow name (either this or graph).' },
-      graph: { type: 'string', description: 'Full workflow JSON in context (either this or workflow).' },
-      prompt: { type: 'string', description: 'Override/define the prompt for this render.' },
-      seed: { type: 'number', description: 'Override the seed.' },
-      width: { type: 'number', description: 'Override width.' },
-      height: { type: 'number', description: 'Override height.' },
-      steps: { type: 'number', description: 'Override sampler steps.' },
-      cfgScale: { type: 'number', description: 'Override CFG scale.' },
-      randomize_prompt: { type: 'boolean', description: 'Apply the random prompt mutator.' },
-      expand_prompt: { type: 'boolean', description: 'Apply the prompt expansion mutator.' },
-      adjust_guidance: { type: 'number', description: 'Guidance scale delta passed to the guidance mutator (use +/- from config interval).' },
-      media_id: { type: 'string', description: 'Media id from chat_read_message / comfyui_fetch_results to inject as base64 in the graph\'s load node(s).' }
+      renders: {
+        type: 'array',
+        description: 'One parameter set per render; up to 4.',
+        items: {
+          type: 'object',
+          properties: {
+            workflow: { type: 'string', description: 'Catalog workflow name (either this or graph).' },
+            graph: { type: 'string', description: 'Full workflow JSON in context (either this or workflow).' },
+            prompt: { type: 'string', description: 'Override/define the prompt for this render.' },
+            seed: { type: 'number', description: 'Override the seed.' },
+            width: { type: 'number', description: 'Override width.' },
+            height: { type: 'number', description: 'Override height.' },
+            steps: { type: 'number', description: 'Override sampler steps.' },
+            cfgScale: { type: 'number', description: 'Override CFG scale.' },
+            randomize_prompt: { type: 'boolean', description: 'Apply the random prompt mutator.' },
+            expand_prompt: { type: 'boolean', description: 'Apply the prompt expansion mutator.' },
+            adjust_guidance: { type: 'number', description: 'Guidance scale delta passed to the guidance mutator (use +/- from config interval).' },
+            media_id: { type: 'string', description: 'Media id from chat_read_message / comfyui_fetch_results to inject as base64 in the graph\'s load node(s).' }
+          },
+          additionalProperties: false
+        },
+        minItems: 1,
+        maxItems: 4
+      }
     },
-    required: [],
+    required: ['renders'],
     additionalProperties: false
   };
 
@@ -841,11 +862,65 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
   }
 
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
-    const workflowName = input['workflow'] !== undefined ? safeString(input['workflow']) : null;
-    const graphJson = input['graph'] !== undefined ? safeString(input['graph']) : null;
+    const rawRenders = input['renders'];
+
+    if (!Array.isArray(rawRenders) || rawRenders.length === 0) {
+      return { ok: false, content: 'Provide a renders array (1-4 parameter sets).' };
+    }
+
+    if (rawRenders.length > 4) {
+      return { ok: false, content: `At most 4 renders per call; received ${rawRenders.length}.` };
+    }
+
+    // Fan-out: each entry runs the same single-render pipeline it would run
+    // on its own, every entry enqueues its own queued task, and the call
+    // blocks until every render settles (they serialize in the queue per
+    // ComfyUI host; task placement, not this call, provides the VRAM guard).
+    const outcomes = await Promise.allSettled(rawRenders.map((entry, index) =>
+      this.#runRender(typeof entry === 'object' && entry !== null
+        ? entry as Record<string, unknown>
+        : {}, index + 1, context)));
+
+    const lines: string[] = [];
+    const media: IMediaRecord[] = [];
+    let anySucceeded = false;
+
+    for (const [index, settled] of outcomes.entries()) {
+      const renderIndex = index + 1;
+
+      if (settled.status === 'fulfilled') {
+        const outcome = settled.value;
+        if (outcome.status === 'rendered') {
+          anySucceeded = true;
+          lines.push(`Render ${renderIndex} (${outcome.seconds}s):`);
+          for (const record of outcome.media) {
+            lines.push(`media: ${record.id} (${record.filename}, ${record.bytes.length} bytes)`);
+            media.push(record);
+          }
+          continue;
+        }
+
+        lines.push(`Render ${renderIndex} failed: ${outcome.message}`);
+        continue;
+      }
+
+      lines.push(`Render ${renderIndex} failed: ${(settled.reason as Error).message}`);
+    }
+
+    return { ok: anySucceeded, media, content: lines.join('\n') };
+  }
+
+  // One entry's render pipeline (formerly the whole execute body): entry
+  // validation, the render request build + mutators + graph rendering, and
+  // the queued task await. Entry-level validation failures are returned as
+  // the render's failure message instead of rejecting the whole call.
+  async #runRender(entry: Record<string, unknown>, renderIndex: number, context: IToolContext):
+    Promise<ComfyUiRenderOutcome> {
+    const workflowName = entry['workflow'] !== undefined ? safeString(entry['workflow']) : null;
+    const graphJson = entry['graph'] !== undefined ? safeString(entry['graph']) : null;
 
     if (workflowName === null && graphJson === null) {
-      return { ok: false, content: 'Provide either a catalog workflow name or a full graph.' };
+      return { status: 'failed', message: 'Provide either a catalog workflow name or a full graph.' };
     }
 
     let workflow: IWorkflow | null = null;
@@ -853,7 +928,7 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
     if (workflowName !== null) {
       workflow = this.#services.workflowService.workflows.find(w => w.name === workflowName) ?? null;
       if (workflow === null) {
-        return { ok: false, content: `Workflow '${workflowName}' was not found in the catalog.` };
+        return { status: 'failed', message: `Workflow '${workflowName}' was not found in the catalog.` };
       }
     }
 
@@ -866,42 +941,42 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
       renderRequest.workflow = workflowName;
     }
 
-    if (typeof input['prompt'] === 'string') {
-      renderRequest.prompt = input['prompt'];
+    if (typeof entry['prompt'] === 'string') {
+      renderRequest.prompt = entry['prompt'];
     }
-    if (typeof input['seed'] === 'number') {
-      renderRequest.seed = input['seed'];
+    if (typeof entry['seed'] === 'number') {
+      renderRequest.seed = entry['seed'];
     }
-    if (typeof input['width'] === 'number') {
-      renderRequest.width = input['width'];
+    if (typeof entry['width'] === 'number') {
+      renderRequest.width = entry['width'];
     }
-    if (typeof input['height'] === 'number') {
-      renderRequest.height = input['height'];
+    if (typeof entry['height'] === 'number') {
+      renderRequest.height = entry['height'];
     }
-    if (typeof input['steps'] === 'number') {
-      renderRequest.steps = input['steps'];
+    if (typeof entry['steps'] === 'number') {
+      renderRequest.steps = entry['steps'];
     }
-    if (typeof input['cfgScale'] === 'number') {
-      renderRequest.cfgScale = input['cfgScale'];
+    if (typeof entry['cfgScale'] === 'number') {
+      renderRequest.cfgScale = entry['cfgScale'];
     }
 
     // Optional media binding (Decision 29): base64 from the registry into the
     // graph's load node(s) — the media mode mutator path (ContextualMedia).
-    const mediaId = typeof input['media_id'] === 'string' ? input['media_id'] : null;
+    const mediaId = typeof entry['media_id'] === 'string' ? entry['media_id'] : null;
     if (mediaId !== null) {
       const record = context.mediaRegistry.get(mediaId);
       if (record === undefined) {
-        return { ok: false, content: `Media id '${mediaId}' is not registered in this session.` };
+        return { status: 'failed', message: `Media id '${mediaId}' is not registered in this session.` };
       }
       renderRequest.image = record.bytes.toString('base64');
     }
 
     // Variation toggles (Decision 23): apply mutators in a fixed order.
-    const mutators: IWorkflowMutator[] = this.#collectMutators(input, context);
+    const mutators: IWorkflowMutator[] = this.#collectMutators(entry, context);
 
     let effectiveWorkflow = workflow;
     for (const mutator of mutators) {
-      const mutated = await this.#applyMutator(mutator, renderRequest, effectiveWorkflow, input);
+      const mutated = await this.#applyMutator(mutator, renderRequest, effectiveWorkflow, entry);
       if (mutated === null) {
         continue;
       }
@@ -917,7 +992,7 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
       try {
         JSON.parse(graphJson);
       } catch (error) {
-        return { ok: false, content: `Graph JSON is invalid: ${(error as Error).message}` };
+        return { status: 'failed', message: `Graph JSON is invalid: ${(error as Error).message}` };
       }
 
       effectiveWorkflow = {
@@ -928,28 +1003,22 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
     }
 
     if (effectiveWorkflow === null) {
-      return { ok: false, content: 'No workflow resolved for execution.' };
+      return { status: 'failed', message: 'No workflow resolved for execution.' };
     }
 
     const prompt = this.#services.workflowService.renderWorkflow(effectiveWorkflow, renderRequest);
 
     const started = Date.now();
-    const outcome = await this.#enqueueRender(context, prompt, effectiveWorkflow.name, renderRequest);
+    const outcome = await this.#enqueueRender(context, prompt, effectiveWorkflow.name, renderRequest, renderIndex);
 
     if (outcome.error !== null) {
-      return { ok: false, content: `Render failed: ${outcome.error.message}` };
+      return { status: 'failed', message: outcome.error.message };
     }
 
     recordEstimate(renderRequest.workflow ?? effectiveWorkflow.name, started, outcome.doneAt);
 
-    const media = outcome.media;
-    const lines = media.map(record => `media: ${record.id} (${record.filename}, ${record.bytes.length} bytes)`);
-
-    return {
-      ok: true,
-      media,
-      content: `Render complete (${Math.round((outcome.doneAt - started) / 1000)}s):\n${lines.join('\n')}`
-    };
+    const seconds = Math.round((outcome.doneAt - started) / 1000);
+    return { status: 'rendered', media: outcome.media, seconds };
   }
 
   #collectMutators(input: Record<string, unknown>, context: IToolContext): IWorkflowMutator[] {
@@ -995,9 +1064,11 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
     }
   }
 
-  // Enqueues the render as a real queued ComfyUI task (Decision 21).
+  // Enqueues the render as a real queued ComfyUI task (Decision 21). The
+  // render's position in its call is folded into the media id so same-
+  // millisecond fan-out completions cannot collide in the id-keyed registry.
   async #enqueueRender(context: IToolContext, prompt: unknown, workflowName: string,
-    renderRequest: SerializableRenderRequest):
+    renderRequest: SerializableRenderRequest, renderIndex: number):
     Promise<{ error: Error | null; media: IMediaRecord[]; doneAt: number }> {
 
     const agentContext = context;
@@ -1013,7 +1084,7 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
           containers.forEach(mediaContainer => {
             void (async (): Promise<void> => {
               const file = Buffer.from(await mediaContainer.blob.arrayBuffer());
-              const mediaId = `${workflowName}-${Date.now()}-${index++}`;
+              const mediaId = `${workflowName}-${renderIndex}-${Date.now()}-${index++}`;
 
               const record: IMediaRecord = {
                 id: mediaId,

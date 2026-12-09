@@ -61,9 +61,10 @@ arrives — renders are still queue-native task segments.
 - **ComfyUI** — when hosts + workflows are configured: list/read/create/
   update/delete/validate workflows (readonly protects the bundled examples and
   anything the agent locked with `file_mark_readonly` — one-way, validation-
-  gated), `comfyui_execute_workflow` (with optional variation toggles
-  `randomize_prompt` / `expand_prompt` / `adjust_guidance`, seed/prompt
-  overrides, and optional media binding via `media_id`),
+  gated), `comfyui_execute_workflow` (an array of per-render parameter sets —
+  up to 4 renders per call, one line of output per render — with optional
+  variation toggles `randomize_prompt` / `expand_prompt` / `adjust_guidance`,
+  seed/prompt overrides, and optional media binding via `media_id`),
   `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
   `comfyui_fetch_results` / `comfyui_interrupt` / `comfyui_system_stats` /
   `comfyui_estimate`.
