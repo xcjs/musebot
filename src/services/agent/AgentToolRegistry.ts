@@ -8,6 +8,7 @@ import { ChatChannelSearchTool, ChatReactTool, ChatReadChannelTool, ChatReadMess
 import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiInterruptTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
 import { IAgentTool } from './tools/IAgentTool.js';
 import { LlmAnalyzeMediaTool, LlmListModelsTool, LlmSubagentTool } from './tools/LlmTools.js';
+import { MathRandomNumberTool } from './tools/MathTools.js';
 import { MediaDescribeTool, MediaListTool, MediaReleaseTool } from './tools/MediaTools.js';
 import { MemoryCreateTool, MemoryDeleteTool, MemoryReadTool, MemorySearchTool, MemoryUpdateTool } from './tools/MemoryTools.js';
 import { SkillCreateTool, SkillDeleteTool, SkillListTool, SkillReadTool, SkillSearchTool, SkillUpdateTool } from './tools/SkillTools.js';
@@ -53,6 +54,9 @@ export class AgentToolRegistry {
     tools.push(new MediaReleaseTool());
     tools.push(new LlmListModelsTool(this.#services));
     tools.push(new LlmSubagentTool(this.#services));
+
+    // Math utilities (no service or host dependencies).
+    tools.push(new MathRandomNumberTool());
 
     // Defensive: some host surfaces (tests) return null features — capability
     // gating is best-effort there (Decision 55: capability-shaped).

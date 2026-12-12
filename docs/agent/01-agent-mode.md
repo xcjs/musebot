@@ -71,6 +71,9 @@ arrives — renders are still queue-native task segments.
   `comfyui_estimate`.
 - **LLM** — `llm_list_models`, `llm_subagent` (one-shot completion, optional
   per-call model), `llm_analyze_media` (vision on fetched image attachments).
+- **Math** — `math_random_number` draws a random number within bounds the
+  model picks (an integer inclusive of both ends by default; fractional with
+  `integer: false`) — handy for dice rolls, picks, and varied choices.
 
 ## Hard limits
 

@@ -31,6 +31,7 @@ describe('AgentToolRegistry', () => {
       'chat_read_channel', 'chat_read_server', 'chat_react', 'chat_reply',
       'web_fetch', 'web_search', 'web_search_list_providers',
       'llm_list_models', 'llm_subagent',
+      'math_random_number',
       'skill_list', 'skill_read', 'skill_search', 'skill_create', 'skill_update', 'skill_delete',
       'file_mark_readonly'
     ]) {
