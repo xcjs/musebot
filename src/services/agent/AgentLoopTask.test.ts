@@ -267,6 +267,7 @@ describe('AgentLoopTask', () => {
 
   type ReminderEnvelope = {
     type?: string;
+    instruction?: string;
     undelivered?: Array<{ id?: string; requestedBy?: unknown }>;
   };
 
@@ -422,6 +423,7 @@ describe('AgentLoopTask', () => {
 
     const reminders = collectReminderBodies();
     expect(reminders).toHaveLength(1);
+    expect(reminders[0]?.instruction).toContain('held in memory but never sent');
     expect(requestBodies).toHaveLength(3);
     expect(sentReplies.join('\n')).toContain('media dropped');
   }, 30000);
@@ -474,6 +476,21 @@ describe('AgentLoopTask', () => {
     };
     const systemMessage = firstBody.messages.find(message => message.role === 'system');
     expect(systemMessage?.content).toContain('unsent rendered media expires when your turn ends.');
+  }, 30000);
+
+  it('posts the final answer instead of a cap notice when the reminder round has no iterations left', async (): Promise<void> => {
+    scriptedResponses = [
+      seedTurn(),
+      { choices: [{ message: { content: 'first premature final: media dropped' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({ llmAgentMaxIterations: 2 }, makeDeliveryChannelStub());
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(sentReplies.join('\n')).toContain('first premature final');
+    expect(sentReplies.join('\n')).not.toContain('Iteration cap');
   }, 30000);
 
   it('splits the final reply at proposed break markers into separate Discord messages', async (): Promise<void> => {

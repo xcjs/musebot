@@ -148,14 +148,14 @@ export class AgentLoopTask extends LlmBaseTask<void> {
           .from(this.#mediaRegistry.values())
           .filter(record => record.delivered !== true);
 
-        if (!reminderFired && undeliveredRecords.length > 0) {
+        if (!reminderFired && undeliveredRecords.length > 0 && iterations < maxIterations) {
           context.push({ role: LlmRole.Assistant, content: turn.content || '(final answer withheld)' });
           context.push({
             role: LlmRole.User,
             content: JSON.stringify({
               type: 'delivery_reminder',
               undelivered: undeliveredRecords.map(record => ({ id: record.id, requestedBy: record.requestedBy ?? null })),
-              instruction: 'These media records were rendered but never sent: call chat_reply with their media_ids to deliver them now (optionally with text), or reply with your final answer again to finish without sending - the media expires when the turn ends.'
+              instruction: 'These media records were held in memory but never sent: call chat_reply with their media_ids to deliver them now (optionally with text), or reply with your final answer again to finish without sending - the media expires when the turn ends.'
             })
           });
           reminderFired = true;
