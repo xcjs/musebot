@@ -33,6 +33,16 @@ function makeRecord(id: string, bytes: number): IMediaRecord {
 }
 
 describe('media registry tools', () => {
+  it('keeps delivered and requestedBy on the registered record', () => {
+    const context = makeContext();
+    const record = { id: 'r-9', filename: 'a.png', contentType: 'image/png', bytes: Buffer.from('x'), sourceTool: 'comfyui_execute_workflow', sourceDetail: {}, delivered: null, requestedBy: { userId: 'user-1', username: 'tester' } };
+    expect(tryRegisterMedia(context, record)).toBeNull();
+    expect(context.mediaRegistry.get('r-9')?.delivered).toBeNull();
+    expect(context.mediaRegistry.get('r-9')?.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+    record.delivered = true;
+    expect(context.mediaRegistry.get('r-9')?.delivered).toBe(true);
+  });
+
   it('media_list reports held records, descriptions, and the budget', async () => {
     const registry = new Map<string, IMediaRecord>();
     registry.set('a-1', { ...makeRecord('a-1', 10), description: 'A test image.' });

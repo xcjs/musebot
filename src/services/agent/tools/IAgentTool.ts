@@ -55,6 +55,12 @@ export interface IMediaRecord {
   sourceDetail: Record<string, unknown>;
   // Model- or tool-authored description of what the record contains.
   description?: string;
+  // null = delivery not attempted (or not applicable); set true only when a
+  // chat_reply send actually attached the record.
+  delivered?: boolean | null;
+  // Who asked for this media, stamped at registration; null when no
+  // requester identity applies.
+  requestedBy?: { userId: string; username: string } | null;
 }
 
 // The outcome of one tool execution, returned to the model in the tool role.
