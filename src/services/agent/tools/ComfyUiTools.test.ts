@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
 import { SerializableRenderRequest } from '../../clients/media/comfy-ui/models/SerializableRenderRequest.js';
 import { RandomPromptMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/RandomPromptMutator.js';
-import { ComfyUiExecuteWorkflowTool, FileMarkReadonlyTool } from './ComfyUiTools.js';
+import { ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, FileMarkReadonlyTool } from './ComfyUiTools.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
 import { resolveSkillsBasePath, SkillDeleteTool } from './SkillTools.js';
 
@@ -406,6 +406,55 @@ describe('ComfyUiExecuteWorkflowTool', () => {
     expect(result.ok).toBe(true);
     expect(result.media?.[0]?.id.startsWith('agent/adhoc-graph-')).toBe(true);
     expect(result.content).toContain('Render 2 failed: Graph JSON is invalid:');
+  });
+
+  it('stamps the requester on execute_workflow media records', async (): Promise<void> => {
+    const { services } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+    const result = await tool.execute({ renders: [{ workflow: 'test-flow' }] }, makeContext(services));
+
+    expect(result.media?.[0]?.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+  });
+
+  it('appends the delivery hint to a result carrying media ids', async (): Promise<void> => {
+    const { services } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+    const result = await tool.execute({ renders: [{ workflow: 'test-flow' }] }, makeContext(services));
+
+    expect(result.content?.endsWith('Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.')).toBe(true);
+  });
+});
+
+describe('ComfyUiFetchResultsTool', () => {
+  it('stamps the requester on fetch_results media records and appends the hint', async (): Promise<void> => {
+    const services = createMockServiceContainer();
+    const context = makeContext(services);
+    (services as unknown as Record<string, unknown>)['comfyUiClient'] = { host: new URL('http://comfy.test') };
+
+    const historyResponse = {
+      ok: true,
+      json: (): Promise<unknown> => Promise.resolve({
+        'prompt-1': {
+          status: { status_str: 'success', completed: true },
+          outputs: { 'node-1': { images: [{ filename: 'out.png' }] } }
+        }
+      })
+    };
+    const viewResponse = {
+      ok: true,
+      arrayBuffer: (): Promise<ArrayBuffer> => Promise.resolve(new ArrayBuffer(8))
+    };
+    jest.spyOn(globalThis, 'fetch').mockImplementation(((input: unknown): Promise<unknown> => {
+      const url = String(input);
+      return url.includes('/history') ? Promise.resolve(historyResponse) : Promise.resolve(viewResponse);
+    }) as unknown as typeof fetch);
+
+    const tool = new ComfyUiFetchResultsTool();
+    const result = await tool.execute({ prompt_id: 'prompt-1' }, context);
+
+    expect(result.ok).toBe(true);
+    expect(context.mediaRegistry.get('prompt-1-0')?.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+    expect(result.content?.endsWith('Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.')).toBe(true);
   });
 });
 

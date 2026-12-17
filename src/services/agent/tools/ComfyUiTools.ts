@@ -34,6 +34,10 @@ import { BaseTask } from '../../tasks/models/BaseTask.js';
 import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, tryRegisterMedia } from './IAgentTool.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
 
+// Delivery coaching: appended to ComfyUI tool results that carry media ids so
+// the agent knows held media reaches the user only through chat_reply.
+const MEDIA_DELIVERY_HINT = 'Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.';
+
 // Read-only marker file namespace: per-file X-companion holds the marker
 // (Decision 44 mechanics): a JSON file next to the artifact whose name is
 // '.<filename>.readonly' with empty content. Bundled examples directories
@@ -692,15 +696,17 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
 
           const mediaId = `${promptId}-${index++}`;
           const filename = item.filename;
-          const budgetError = tryRegisterMedia(context, {
+          const record: IMediaRecord = {
             id: mediaId,
             filename,
             contentType: guessContentType(filename),
             bytes: blob,
             sourceTool: this.name,
             sourceDetail: { promptId, nodeId, outputKey },
-            description: `Output "${outputKey}" of ComfyUI job ${promptId} (node ${nodeId}).`
-          });
+            description: `Output "${outputKey}" of ComfyUI job ${promptId} (node ${nodeId}).`,
+            requestedBy: { userId: context.userId, username: context.username }
+          };
+          const budgetError = tryRegisterMedia(context, record);
 
           if (budgetError !== null) {
             lines.push(`media: ${mediaId} — skipped: ${budgetError}`);
@@ -708,6 +714,7 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
           }
 
           lines.push(`media: ${mediaId} (${filename}, ${blob.length} bytes)`);
+          media.push(record);
         }
       }
     }
@@ -715,6 +722,8 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
     if (media.length === 0) {
       return { ok: false, content: `Job ${promptId} completed with no fetchable outputs.` };
     }
+
+    lines.push(MEDIA_DELIVERY_HINT);
 
     return { ok: true, media, content: `Fetched ${media.length} output(s):\n${lines.join('\n')}` };
   }
@@ -911,6 +920,10 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
       lines.push(`Render ${renderIndex} failed: ${(settled.reason as Error).message}`);
     }
 
+    if (media.length > 0) {
+      lines.push(MEDIA_DELIVERY_HINT);
+    }
+
     return { ok: anySucceeded, media, content: lines.join('\n') };
   }
 
@@ -1097,7 +1110,8 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
                 bytes: file,
                 sourceTool: this.name,
                 sourceDetail: { workflow: workflowName, promptId: renderRequest.seed, channel: agentContext.channelId },
-                description: `Render output of workflow ${workflowName} (job ${renderRequest.seed}).`
+                description: `Render output of workflow ${workflowName} (job ${renderRequest.seed}).`,
+                requestedBy: { userId: agentContext.userId, username: agentContext.username }
               };
 
               const registryError = tryRegisterMedia(agentContext, record);
