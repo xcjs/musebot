@@ -122,9 +122,12 @@ partner: reasoning traces are not useful during tool calls).
 
 ## Caveats
 
-- Break markers (`<!-- musebot:turn-break -->`, Decision 67) are NOT enforced
-  on streamed finals — the pipeline splits only at Discord's hard limit; the
-  markers remain honored on non-streamed finals and the cap notice.
+- Erratum (2026-12-16): Decision 67's break markers (`<!-- musebot:turn-break -->`)
+  were removed entirely. They were never enforceable on streamed finals (this
+  caveat), leaked verbatim into streamed replies when the model proposed a
+  break, and the `---` alternate stripped legitimate horizontal rules. The
+  system prompt no longer invites break proposals and AgentReplyFormatting
+  applies only its fence-aware hard-limit split.
 - Invisible streamed failures retry regardless of error class (only the
   visibility matters); the non-streamed path keeps its explicit
   TurnHttpError/AbortError/LlmHttpError classification.

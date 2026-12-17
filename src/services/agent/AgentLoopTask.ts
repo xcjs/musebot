@@ -524,8 +524,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // in the registry rides along via chat_reply (already sent) — this route
   // is the fallback text surface, so it does not carry the registry media.
   // A streamed final answer bypasses this route entirely (it rendered
-  // through the streaming pipeline), so break markers are only enforced on
-  // the non-streamed path.
+  // through the streaming pipeline).
   async #replyFinal(text: string): Promise<void> {
     if (text.trim().length === 0) {
       return;

@@ -15,32 +15,28 @@ import { LlmStreamChunk } from '../clients/llm/models/LlmStreamChunk.js';
 import { LlmStreamToolCall } from '../clients/llm/models/LlmStreamToolCall.js';
 import type { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { AgentLoopTask } from './AgentLoopTask.js';
-import { breakIntoFinalReplies, TURN_BREAK_MARKERS } from './AgentReplyFormatting.js';
+import { breakIntoFinalReplies } from './AgentReplyFormatting.js';
 import type { IToolResult } from './tools/IAgentTool.js';
 
 // The agent's final-answer transport (issue #47) shares the chat-mode
-// machinery: the model may propose turn boundaries with the break markers,
-// and the formatter (AgentReplyFormatting) always falls back to a
+// machinery: the formatter (AgentReplyFormatting) always applies a
 // fence-aware split at Discord's 2000-char limit — chunk layout is the
-// formatter's authority, never the model's.
+// formatter's authority, never the model's. Decision 67's model-proposed
+// turn-break markers were removed (unenforceable on streamed finals);
+// `<!-- musebot:turn-break -->` and lone `---` lines are ordinary text now.
 
 describe('AgentReplyFormatting (chat-mode splitter reuse)', (): void => {
-  it('honors proposed break markers at fence boundaries, one reply per proposal', async (): Promise<void> => {
-    const marker = TURN_BREAK_MARKERS.inline;
-    const text = `Before the block.\n\n${marker}\n\`\`\`js\nconsole.log(1);\n\`\`\`\n\n${marker}\nAfter the block.`;
+  it('treats turn-break markers as ordinary text (the proposal mechanism was removed)', async (): Promise<void> => {
+    const markerText = 'Before.\n\n<!-- musebot:turn-break -->\n\nAfter.';
+    const hrText = 'Paragraph one.\n\n---\n\nParagraph two.';
 
-    const proposed = await breakIntoFinalReplies(text);
+    const markerReplies = await breakIntoFinalReplies(markerText);
+    const hrReplies = await breakIntoFinalReplies(hrText);
 
-    expect(proposed.length).toBe(3);
-    expect(proposed[0]).toContain('Before the block.');
-    expect(proposed[1]).toContain('```js');
-    expect(proposed[1]).toContain('console.log(1);');
-    expect(proposed[2]).toContain('After the block.');
-
-    for (const reply of proposed) {
-      expect(reply.includes(TURN_BREAK_MARKERS.inline)).toBe(false);
-      expect(reply.length).toBeLessThanOrEqual(2000);
-    }
+    expect(markerReplies).toHaveLength(1);
+    expect(markerReplies[0]).toContain('musebot:turn-break');
+    expect(hrReplies).toHaveLength(1);
+    expect(hrReplies[0]).toContain('---');
   });
 
   it('hard-splits an oversized message to <=2000-char chunks via the chat-mode split filter', async (): Promise<void> => {
@@ -476,6 +472,7 @@ describe('AgentLoopTask', () => {
     };
     const systemMessage = firstBody.messages.find(message => message.role === 'system');
     expect(systemMessage?.content).toContain('unsent rendered media expires when your turn ends.');
+    expect(systemMessage?.content).not.toContain('musebot:turn-break');
   }, 30000);
 
   it('posts the final answer instead of a cap notice when the reminder round has no iterations left', async (): Promise<void> => {
@@ -493,11 +490,11 @@ describe('AgentLoopTask', () => {
     expect(sentReplies.join('\n')).not.toContain('Iteration cap');
   }, 30000);
 
-  it('splits the final reply at proposed break markers into separate Discord messages', async (): Promise<void> => {
+  it('delivers the final reply as one Discord message and leaves turn-break markers as ordinary text', async (): Promise<void> => {
     scriptedResponses = [{
       choices: [{
         message: {
-          content: `Part one content.\n\n${TURN_BREAK_MARKERS.inline}\n\`\`\`js\nconsole.log(1);\n\`\`\`\n\n${TURN_BREAK_MARKERS.inline}\nPart three after the code block.`
+          content: 'Part one content.\n\n<!-- musebot:turn-break -->\n\nPart two content.'
         }
       }]
     }];
@@ -508,22 +505,13 @@ describe('AgentLoopTask', () => {
 
     expect(requestBodies.length).toBe(1);
 
-    // Three Discord messages in proposal order; the code fence opens and
-    // closes inside the second; no reply carries the marker.
-    expect(sentReplies.length).toBe(3);
+    // One Discord message; the marker is ordinary text (the proposal
+    // mechanism was removed) — no special splitting or stripping.
+    expect(sentReplies.length).toBe(1);
     expect(sentReplies[0]).toContain('Part one content.');
-    expect(sentReplies[1]).toContain('```js');
-    expect(sentReplies[1]).toContain('console.log(1);');
-    expect(sentReplies[1]).toContain('```');
-    expect(sentReplies[2]).toContain('Part three after the code block.');
-
-    for (const text of sentReplies) {
-      expect(text.includes(TURN_BREAK_MARKERS.inline)).toBe(false);
-      expect(text.length).toBeLessThanOrEqual(2000);
-    }
-
-    // The marker stays out of the model's replay of the final turn... not
-    // asserted here — only Discord delivery is formatted.
+    expect(sentReplies[0]).toContain('Part two content.');
+    expect(sentReplies[0]).toContain('musebot:turn-break');
+    expect(sentReplies[0].length).toBeLessThanOrEqual(2000);
   }, 30000);
 
   it('hard-splits an oversized final reply (no break proposal) so every chunk fits the Discord limit', async (): Promise<void> => {
