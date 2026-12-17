@@ -304,7 +304,8 @@ describe('AgentLoopTask', () => {
   function spyAttachmentDownload(): void {
     jest.spyOn(globalThis, 'fetch').mockImplementation(
       (input: unknown, init?: RequestInit): Promise<Response> => {
-        if (!String(input).includes('example.test')) {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
+        if (!url.includes('example.test')) {
           return (originalFetch as unknown as (url: unknown, requestInit?: RequestInit) => Promise<Response>)(input, init);
         }
 

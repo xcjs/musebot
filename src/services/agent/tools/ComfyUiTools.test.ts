@@ -445,7 +445,7 @@ describe('ComfyUiFetchResultsTool', () => {
       arrayBuffer: (): Promise<ArrayBuffer> => Promise.resolve(new ArrayBuffer(8))
     };
     jest.spyOn(globalThis, 'fetch').mockImplementation(((input: unknown): Promise<unknown> => {
-      const url = String(input);
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
       return url.includes('/history') ? Promise.resolve(historyResponse) : Promise.resolve(viewResponse);
     }) as unknown as typeof fetch);
 
