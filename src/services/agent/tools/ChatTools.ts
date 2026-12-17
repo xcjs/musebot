@@ -270,7 +270,8 @@ export class ChatReadMessageTool implements IAgentTool {
             bytes: buffer,
             sourceTool: this.name,
             sourceDetail: { messageId: message.id, url: attachment.url },
-            description: `Discord attachment from message ${message.id}.`
+            description: `Discord attachment from message ${message.id}.`,
+            requestedBy: { userId: context.userId, username: context.username }
           });
 
           if (budgetError !== null) {
@@ -442,6 +443,10 @@ export class ChatReplyTool implements IAgentTool {
         content: text.length > 0 ? text : undefined,
         files: toAttachmentBuilders(attachments)
       });
+
+      for (const record of attachments) {
+        record.delivered = true;
+      }
 
       const lines = attachments.map(record => `attached: ${record.id} (${record.filename}, ${record.bytes.length}B)`);
       return { ok: true, content: `Reply sent.${lines.length > 0 ? `\n${lines.join('\n')}` : ''}` };
