@@ -144,7 +144,8 @@ export class WebFetchTool implements IAgentTool {
       bytes,
       sourceTool: this.name,
       sourceDetail: { url: parsed.toString() },
-      description: `Binary download from ${parsed.toString()}`
+      description: `Binary download from ${parsed.toString()}`,
+      requestedBy: { userId: context.userId, username: context.username }
     };
 
     const registryError = tryRegisterMedia(context, record);

@@ -52,6 +52,7 @@ describe('web_fetch binary mode', () => {
     expect(record.contentType).toBe('image/png');
     expect(record.bytes).toEqual(body);
     expect(record.description).toContain('https://example.com/pictures/cat.png');
+    expect(record.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
     expect(result.media).toHaveLength(1);
   });
 
