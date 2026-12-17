@@ -130,6 +130,10 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
     let iterations = 0;
     let finalText = '';
+    // The agent gets exactly one media-delivery nudge per turn (builder
+    // call): a premature final when media is still held resumes the loop
+    // once, then a repeated final ends the turn with the media dropped.
+    let reminderFired = false;
     // A streamed final turn was already rendered through the streaming
     // pipeline while it streamed; it must not be re-posted (Decision 83).
     let finalDeliveredInline = false;
@@ -140,6 +144,24 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       const turn = await this.#sendTurn(tools, context);
 
       if (turn.toolCalls.length === 0) {
+        const undeliveredRecords = Array
+          .from(this.#mediaRegistry.values())
+          .filter(record => record.delivered !== true);
+
+        if (!reminderFired && undeliveredRecords.length > 0) {
+          context.push({ role: LlmRole.Assistant, content: turn.content || '(final answer withheld)' });
+          context.push({
+            role: LlmRole.User,
+            content: JSON.stringify({
+              type: 'delivery_reminder',
+              undelivered: undeliveredRecords.map(record => ({ id: record.id, requestedBy: record.requestedBy ?? null })),
+              instruction: 'These media records were rendered but never sent: call chat_reply with their media_ids to deliver them now (optionally with text), or reply with your final answer again to finish without sending - the media expires when the turn ends.'
+            })
+          });
+          reminderFired = true;
+          continue;
+        }
+
         finalText = turn.content;
         finalDeliveredInline = turn.deliveredInline;
         break;

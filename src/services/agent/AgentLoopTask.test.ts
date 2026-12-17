@@ -148,6 +148,7 @@ describe('AgentLoopTask', () => {
       guildId: null,
       content: '<@bot> expand my prompt',
       id: 'msg-1',
+      channelId: 'channel-1',
       attachments: new Map(),
       mentions: { users: new Map() }
     } as unknown as DiscordMessage;
@@ -262,6 +263,202 @@ describe('AgentLoopTask', () => {
       process.chdir(originalCwd);
       rmSync(workspace, { recursive: true, force: true });
     }
+  }, 30000);
+
+  type ReminderEnvelope = {
+    type?: string;
+    undelivered?: Array<{ id?: string; requestedBy?: unknown }>;
+  };
+
+  // A channel stub that serves both chat_read_message (messages.fetch) and
+  // chat_reply (send) with a two-attachment message.
+  function makeDeliveryChannelStub(): Record<string, unknown> {
+    const messageStub = {
+      id: 'msg-1',
+      author: { id: 'author-1', username: 'author', displayName: 'Author' },
+      createdAt: { toISOString: (): string => '2026-12-16T00:00:00.000Z' },
+      content: 'with attachments',
+      attachments: new Map([
+        ['a-1', { name: 'a.png', size: 8, contentType: 'image/png', url: 'https://example.test/a.png' }],
+        ['a-2', { name: 'b.png', size: 9, contentType: 'image/png', url: 'https://example.test/b.png' }]
+      ])
+    };
+    return {
+      discordClient: {
+        channels: {
+          fetch: (): Promise<unknown> => Promise.resolve({
+            isTextBased: (): boolean => true,
+            isDMBased: (): boolean => false,
+            send: (): Promise<unknown> => Promise.resolve({ id: 'sent-1' }),
+            messages: {
+              fetch: (_messageId: string): Promise<unknown> => Promise.resolve(messageStub)
+            }
+          })
+        }
+      }
+    };
+  }
+
+  // chat_read_message downloads attachment bytes through the global fetch;
+  // every other request (the harness LLM server) passes through untouched.
+  function spyAttachmentDownload(): void {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(
+      (input: unknown, init?: RequestInit): Promise<Response> => {
+        if (!String(input).includes('example.test')) {
+          return (originalFetch as unknown as (url: unknown, requestInit?: RequestInit) => Promise<Response>)(input, init);
+        }
+
+        return Promise.resolve({
+          ok: true,
+          arrayBuffer: (): Promise<ArrayBuffer> => Promise.resolve(new ArrayBuffer(8))
+        } as unknown as Response);
+      }
+    );
+  }
+
+  // Collects every injected delivery reminder across all captured chat
+  // request bodies (user-role envelopes whose content parses to
+  // type: 'delivery_reminder').
+  function collectReminderBodies(): ReminderEnvelope[] {
+    const reminders: ReminderEnvelope[] = [];
+    for (const body of requestBodies) {
+      let parsed: { messages?: Array<{ role?: string; content?: string }> };
+      try {
+        parsed = JSON.parse(body) as { messages?: Array<{ role?: string; content?: string }> };
+      } catch {
+        continue;
+      }
+      for (const message of parsed.messages ?? []) {
+        if (message.role !== 'user' || typeof message.content !== 'string') {
+          continue;
+        }
+        try {
+          const envelope = JSON.parse(message.content) as ReminderEnvelope;
+          if (envelope.type === 'delivery_reminder') {
+            reminders.push(envelope);
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    return reminders;
+  }
+
+  function maxRemindersPerRequestBody(): number {
+    let maxCount = 0;
+    for (const body of requestBodies) {
+      let parsed: { messages?: Array<{ role?: string; content?: string }> };
+      try {
+        parsed = JSON.parse(body) as { messages?: Array<{ role?: string; content?: string }> };
+      } catch {
+        continue;
+      }
+      let count = 0;
+      for (const message of parsed.messages ?? []) {
+        if (message.role !== 'user' || typeof message.content !== 'string') {
+          continue;
+        }
+        try {
+          const envelope = JSON.parse(message.content) as ReminderEnvelope;
+          if (envelope.type === 'delivery_reminder') {
+            count++;
+          }
+        } catch {
+          continue;
+        }
+      }
+      maxCount = Math.max(maxCount, count);
+    }
+    return maxCount;
+  }
+
+  function seedTurn(): unknown {
+    return {
+      choices: [{
+        message: {
+          content: '',
+          tool_calls: [{ id: 'call_0', function: { name: 'chat_read_message', arguments: '{}' } }]
+        }
+      }]
+    };
+  }
+
+  it('injects exactly one delivery reminder before a media-free final and delivers after the nudge', async (): Promise<void> => {
+    scriptedResponses = [
+      seedTurn(),
+      { choices: [{ message: { content: 'here is your image' } }] },
+      { choices: [{ message: { content: '', tool_calls: [{ id: 'call_1', function: { name: 'chat_reply', arguments: '{"text":"","media_ids":["msg-1-a0"]}' } }] } }] },
+      { choices: [{ message: { content: 'all attached' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    const reminders = collectReminderBodies();
+    expect(reminders[0]?.undelivered).toEqual([
+      { id: 'msg-1-a0', requestedBy: { userId: 'user-1', username: 'tester' } },
+      { id: 'msg-1-a1', requestedBy: { userId: 'user-1', username: 'tester' } }
+    ]);
+    expect(maxRemindersPerRequestBody()).toBe(1);
+    expect(reminders.length).toBeGreaterThanOrEqual(1);
+    expect(sentReplies.filter(reply => reply === 'all attached')).toHaveLength(1);
+  }, 30000);
+
+  it('ends the turn normally when a second final still does not deliver', async (): Promise<void> => {
+    scriptedResponses = [
+      seedTurn(),
+      { choices: [{ message: { content: 'first premature final' } }] },
+      { choices: [{ message: { content: 'second premature final: media dropped' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    const reminders = collectReminderBodies();
+    expect(reminders).toHaveLength(1);
+    expect(requestBodies).toHaveLength(3);
+    expect(sentReplies.join('\n')).toContain('media dropped');
+  }, 30000);
+
+  it('does not remind when all media was delivered', async (): Promise<void> => {
+    scriptedResponses = [
+      seedTurn(),
+      { choices: [{ message: { content: '', tool_calls: [{ id: 'call_1', function: { name: 'chat_reply', arguments: '{"text":"here","media_ids":["msg-1-a0","msg-1-a1"]}' } }] } }] },
+      { choices: [{ message: { content: 'delivered and done' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(collectReminderBodies()).toHaveLength(0);
+    expect(sentReplies).toEqual(['delivered and done']);
+  }, 30000);
+
+  it('lists every held record in the reminder envelope', async (): Promise<void> => {
+    scriptedResponses = [
+      seedTurn(),
+      { choices: [{ message: { content: 'kept as is' } }] },
+      { choices: [{ message: { content: 'dropped on the second final' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    const reminders = collectReminderBodies();
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]?.undelivered).toEqual([
+      { id: 'msg-1-a0', requestedBy: { userId: 'user-1', username: 'tester' } },
+      { id: 'msg-1-a1', requestedBy: { userId: 'user-1', username: 'tester' } }
+    ]);
   }, 30000);
 
   it('splits the final reply at proposed break markers into separate Discord messages', async (): Promise<void> => {
