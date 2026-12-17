@@ -461,6 +461,20 @@ describe('AgentLoopTask', () => {
     ]);
   }, 30000);
 
+  it('teaches the media delivery contract in the system prompt', async (): Promise<void> => {
+    scriptedResponses = [{ choices: [{ message: { content: 'all done' } }] }];
+
+    const services = makeServices();
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    const firstBody = JSON.parse(requestBodies[0]) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    const systemMessage = firstBody.messages.find(message => message.role === 'system');
+    expect(systemMessage?.content).toContain('unsent rendered media expires when your turn ends.');
+  }, 30000);
+
   it('splits the final reply at proposed break markers into separate Discord messages', async (): Promise<void> => {
     scriptedResponses = [{
       choices: [{

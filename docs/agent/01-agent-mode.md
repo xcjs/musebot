@@ -50,6 +50,10 @@ arrives — renders are still queue-native task segments.
   `media_release` (drop records to free the registry budget). Registry media
   is what `chat_reply` attaches, `llm_analyze_media` inspects, and ComfyUI
   workflow bindings consume.
+- **Media delivery** — rendered media reaches the user only through
+  `chat_reply` with media ids. Media-producing tools hint at this in their
+  results, and the agent is reminded once per turn about still-unsent media
+  before it finishes; unsent media expires when the turn ends.
 - **Memory** — when long-term memory is enabled and you opted in via `/memory`:
   `memory_search`, `memory_read`, `memory_create`, `memory_update`,
   `memory_delete`. Everything is author-scoped; there is no agent-side consent
