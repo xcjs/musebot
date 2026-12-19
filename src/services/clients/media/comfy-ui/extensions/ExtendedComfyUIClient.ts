@@ -12,7 +12,7 @@ import { SupportedNode } from './SupportedNode.js';
 export class ExtendedComfyUIClient extends ComfyUIClient {
   readonly #baseUrl = `http://${this.serverAddress}/`;
 
-  async getMultiMedia(prompt: Prompt): Promise<MediaCollectionResponse> {
+  async getMultiMedia(prompt: Prompt, onPromptId?: (promptId: string) => void): Promise<MediaCollectionResponse> {
     if (!this.ws) {
       throw new Error(
         'WebSocket client is not connected. Please call connect() before interacting.',
@@ -21,6 +21,7 @@ export class ExtendedComfyUIClient extends ComfyUIClient {
 
     const queue = await this.queuePrompt(prompt);
     const promptId = queue.prompt_id;
+    onPromptId?.(promptId);
 
     return new Promise<MediaCollectionResponse>((resolve, reject) => {
       const multiMediaResponse: MediaCollectionResponse = {};

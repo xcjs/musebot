@@ -35,8 +35,11 @@ arrives — renders are still queue-native task segments.
 - **Read its channel** — search your own messages (`chat_channel_search`),
   fetch recent traffic (`chat_read_recent`, `chat_read_since`), read the message
   it was asked about (`chat_read_message` — sender info, attachment metadata,
-  and the attachment contents held in memory), and inspect channel/server
-  metadata (`chat_read_channel`, `chat_read_server`).
+  and the attachment contents held in memory), inspect channel/server
+  metadata (`chat_read_channel`, `chat_read_server`), look up or search server
+  members (`chat_lookup_user`), list server custom emojis for reactions
+  (`chat_list_emojis`), and edit messages the bot itself sent
+  (`chat_edit_message`).
 - **Web** — `web_fetch` (readable page text — or, with `binary: true`, download a
   non-HTML/non-JSON file into the session media registry and get back a media
   id; both modes take an optional `accept` HTTP header for content
@@ -55,9 +58,9 @@ arrives — renders are still queue-native task segments.
   results, and the agent is reminded once per turn about still-unsent media
   before it finishes; unsent media expires when the turn ends.
 - **Memory** — when long-term memory is enabled and you opted in via `/memory`:
-  `memory_search`, `memory_read`, `memory_create`, `memory_update`,
-  `memory_delete`. Everything is author-scoped; there is no agent-side consent
-  toggle.
+  `memory_search`, `memory_read`, `memory_list`, `memory_create`,
+  `memory_update`, `memory_delete`. Everything is author-scoped; there is no
+  agent-side consent toggle.
 - **Skills** — markdown instruction packs under `workflows/<botId>/skills/`.
   The agent can list, read, search, create, update, and delete packs; bundled
   and locked packs are protected. No skill content enters the prompt unless
@@ -71,13 +74,21 @@ arrives — renders are still queue-native task segments.
   variation toggles `randomize_prompt` / `expand_prompt` / `adjust_guidance`,
   seed/prompt overrides, and optional media binding via `media_id`),
   `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
-  `comfyui_fetch_results` / `comfyui_interrupt` / `comfyui_system_stats` /
-  `comfyui_estimate`.
+  `comfyui_list_jobs` / `comfyui_fetch_results` / `comfyui_interrupt` /
+  `comfyui_system_stats` / `comfyui_estimate`.
 - **LLM** — `llm_list_models`, `llm_subagent` (one-shot completion, optional
   per-call model), `llm_analyze_media` (vision on fetched image attachments).
 - **Math** — `math_random_number` draws a random number within bounds the
   model picks (an integer inclusive of both ends by default; fractional with
-  `integer: false`) — handy for dice rolls, picks, and varied choices.
+  `integer: false`); `math_calculate` safely evaluates arithmetic expressions
+  (operators, parentheses, constants, and common functions); `math_random_choice`
+  picks one or more unique items from a list; `math_shuffle` returns a shuffled
+  copy; `math_roll` rolls dice notation such as `2d6+3` or `d20`.
+- **Time** — `time_now` reports the current UTC timestamp, Unix epoch, and the
+  local wall clock for an optional IANA timezone (default UTC).
+- **Scratchpad** — ephemeral per-conversation notes (`scratchpad_write`,
+  `scratchpad_read`, `scratchpad_clear`) the agent can use for plans and
+  intermediate bookkeeping; notes are discarded when the task ends.
 
 ## Hard limits
 

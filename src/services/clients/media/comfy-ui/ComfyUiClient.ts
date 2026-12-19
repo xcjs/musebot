@@ -48,7 +48,7 @@ export class ComfyUiClient {
     this.#logger.info(`Selected host: ${this.#host}`);
   }
 
-  async render(prompts: Prompt[]): Promise<MediaCollectionResponse> {
+  async render(prompts: Prompt[], onPromptId?: (promptId: string) => void): Promise<MediaCollectionResponse> {
     await this.#client.connect();
 
     const timeoutMs = this.#configurationService.comfyUiTimeoutMinutes * 60 * 1000;
@@ -65,7 +65,7 @@ export class ComfyUiClient {
     prompts.forEach((prompt) => {
       this.#logger.info('Sending workflow to ComfyUI:', prompt);
       delete prompt.$musebotDefaults;
-      mediaCollectionResponsePromises.push(this.#client.getMultiMedia(prompt));
+      mediaCollectionResponsePromises.push(this.#client.getMultiMedia(prompt, onPromptId));
     });
 
     const renderPromise = Promise.allSettled(mediaCollectionResponsePromises).then(async (results) => {

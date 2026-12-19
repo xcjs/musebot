@@ -83,6 +83,18 @@ export interface IAgentTool {
   execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult>;
 }
 
+// A ComfyUI render submitted by the agent during this conversation session.
+export interface IAgentJobRecord {
+  id: string;
+  workflow: string;
+  promptId: string | null;
+  status: 'pending' | 'running' | 'completed' | 'failed';
+  mediaIds: string[];
+  startedAt: string;
+  finishedAt?: string;
+  error?: string;
+}
+
 export interface IToolContext {
   services: import('../../IBotServiceContainer.js').IBotServiceContainer;
   channelId: string;
@@ -94,6 +106,10 @@ export interface IToolContext {
   // Media registry for this agent session (chat_read_message bindings,
   // comfyui_fetch_results outputs) — keyed by IMediaRecord.id.
   mediaRegistry: Map<string, IMediaRecord>;
+  // Per-turn scratchpad notes (cleared when the conversation task ends).
+  scratchpad: Map<string, string>;
+  // ComfyUI render jobs submitted during this conversation session.
+  comfyUiJobs: IAgentJobRecord[];
 }
 
 // Per-record ingestion cap (single file; Discord attachment limits).

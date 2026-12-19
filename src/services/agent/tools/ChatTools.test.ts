@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
-import { ChatReadMessageTool, ChatReplyTool } from './ChatTools.js';
+import { ChatEditMessageTool, ChatListEmojisTool, ChatLookupUserTool, ChatReadMessageTool, ChatReplyTool } from './ChatTools.js';
 import { IMediaRecord, IToolContext, tryRegisterMedia } from './IAgentTool.js';
 
 describe('ChatTools media delivery', () => {
@@ -17,7 +17,9 @@ describe('ChatTools media delivery', () => {
       userId: 'user-1',
       username: 'tester',
       originMessageId: null,
-      mediaRegistry: new Map()
+      mediaRegistry: new Map(),
+      scratchpad: new Map(),
+      comfyUiJobs: []
     };
     return { services, context };
   }
@@ -134,5 +136,141 @@ describe('ChatTools media delivery', () => {
       userId: 'user-1',
       username: 'tester'
     });
+  });
+
+  it('includes the sent message id in the chat_reply result', async (): Promise<void> => {
+    const { services, context } = makeFixture();
+    override(services, 'discordClient', {
+      channels: {
+        fetch: (): Promise<unknown> => Promise.resolve({
+          isTextBased: (): boolean => true,
+          isDMBased: (): boolean => false,
+          send: (): Promise<unknown> => Promise.resolve({ id: 'sent-42' })
+        })
+      }
+    });
+
+    const result = await new ChatReplyTool().execute({ text: 'hello' }, context);
+    expect(result.ok).toBe(true);
+    expect(result.content).toBe('Reply sent (message id: sent-42).');
+  });
+
+  it('chat_lookup_user returns member details by id and falls back to users.fetch', async (): Promise<void> => {
+    const { services, context } = makeFixture();
+    context.guildId = 'guild-1';
+    const member = {
+      user: { id: 'user-9', username: 'alice', bot: false, createdTimestamp: 1700000000000 },
+      displayName: 'Alice A',
+      joinedTimestamp: 1700000100000,
+      roles: { cache: new Map([['r-1', { name: 'Moderator' }]]) }
+    };
+    override(services, 'discordClient', {
+      guilds: {
+        fetch: (): Promise<unknown> => Promise.resolve({
+          members: { fetch: (id: string): Promise<unknown> => id === 'user-9' ? Promise.resolve(member) : Promise.reject(new Error('not found')) }
+        })
+      },
+      users: {
+        fetch: (): Promise<unknown> => Promise.resolve({
+          id: 'user-8', username: 'bob', displayName: 'Bobby', bot: false, createdTimestamp: 1700000000000
+        })
+      }
+    });
+
+    const found = await new ChatLookupUserTool().execute({ user_id: 'user-9' }, context);
+    expect(found.ok).toBe(true);
+    expect(JSON.parse(found.content)).toMatchObject({
+      id: 'user-9', username: 'alice', displayName: 'Alice A', roles: ['Moderator']
+    });
+
+    const fallback = await new ChatLookupUserTool().execute({ user_id: 'user-8' }, context);
+    expect(fallback.ok).toBe(true);
+    expect(JSON.parse(fallback.content)).toMatchObject({
+      id: 'user-8', username: 'bob', joined: null, roles: []
+    });
+  });
+
+  it('chat_lookup_user searches members and validates its inputs', async (): Promise<void> => {
+    const { services, context } = makeFixture();
+    context.guildId = 'guild-1';
+    override(services, 'discordClient', {
+      guilds: {
+        fetch: (): Promise<unknown> => Promise.resolve({
+          members: {
+            fetch: (): Promise<unknown> => Promise.resolve(new Map([[
+              'user-9',
+              { user: { id: 'user-9', username: 'alice', bot: false }, displayName: 'Alice A' }
+            ]]))
+          }
+        })
+      }
+    });
+
+    expect((await new ChatLookupUserTool().execute({}, context)).content).toContain('user_id or a query');
+    const search = await new ChatLookupUserTool().execute({ query: 'ali' }, context);
+    expect(search.ok).toBe(true);
+    expect(search.content).toContain('user-9 alice (Alice A)');
+
+    context.guildId = null;
+    expect((await new ChatLookupUserTool().execute({ query: 'ali' }, context)).content)
+      .toContain('requires a server');
+  });
+
+  it('chat_list_emojis lists custom emoji mentions and handles empty/no-guild cases', async (): Promise<void> => {
+    const { services, context } = makeFixture();
+    expect((await new ChatListEmojisTool().execute({}, context)).ok).toBe(false);
+
+    context.guildId = 'guild-1';
+    override(services, 'discordClient', {
+      guilds: {
+        fetch: (): Promise<unknown> => Promise.resolve({
+          emojis: { cache: new Map([
+            ['e-1', { id: 'e-1', name: 'party', animated: false }],
+            ['e-2', { id: 'e-2', name: 'spin', animated: true }]
+          ]) }
+        })
+      }
+    });
+
+    const result = await new ChatListEmojisTool().execute({}, context);
+    expect(result.ok).toBe(true);
+    expect(JSON.parse(result.content)).toEqual([
+      { id: 'e-1', name: 'party', animated: false, mention: '<:party:e-1>' },
+      { id: 'e-2', name: 'spin', animated: true, mention: '<a:spin:e-2>' }
+    ]);
+  });
+
+  it('chat_edit_message edits only bot-authored messages', async (): Promise<void> => {
+    const { services, context } = makeFixture();
+    const edit = jest.fn((_options: { content: string }): Promise<void> => Promise.resolve());
+    let authorId = 'someone-else';
+    override(services, 'discordClient', {
+      user: { id: 'bot-1' },
+      channels: {
+        fetch: (): Promise<unknown> => Promise.resolve({
+          messages: {
+            fetch: (): Promise<unknown> => Promise.resolve({
+              author: { id: authorId },
+              edit
+            })
+          }
+        })
+      }
+    });
+
+    const notBot = await new ChatEditMessageTool().execute({ message_id: 'm-1', text: 'new' }, context);
+    expect(notBot.ok).toBe(false);
+    expect(notBot.content).toContain('Only messages the bot sent');
+
+    authorId = 'bot-1';
+    const edited = await new ChatEditMessageTool().execute({ message_id: 'm-1', text: 'new text' }, context);
+    expect(edited.ok).toBe(true);
+    expect(edited.content).toBe('Edited message m-1.');
+    expect(edit).toHaveBeenCalledWith({ content: 'new text' });
+
+    authorId = 'someone-else';
+    const rejected = await new ChatEditMessageTool().execute({ message_id: 'm-2', text: 'new text' }, context);
+    expect(rejected.ok).toBe(false);
+    expect(rejected.content).toContain('Only messages the bot sent');
   });
 });

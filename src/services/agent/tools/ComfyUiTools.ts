@@ -31,7 +31,7 @@ import { ResourceType } from '../../parallelization/ResourceType.js';
 import { TaskStatus } from '../../tasks/enums/TaskStatus.js';
 import { ITaskQueue } from '../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../tasks/models/BaseTask.js';
-import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, tryRegisterMedia } from './IAgentTool.js';
+import { IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, tryRegisterMedia } from './IAgentTool.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
 
 // Delivery coaching: appended to ComfyUI tool results that carry media ids so
@@ -611,6 +611,42 @@ export class ComfyUiQueueStatusTool implements IAgentTool {
   }
 }
 
+// Lists renders submitted via comfyui_execute_workflow during this
+// conversation session, with prompt ids, status, and held media ids.
+export class ComfyUiListJobsTool implements IAgentTool {
+  readonly name = 'comfyui_list_jobs';
+  readonly description = 'List ComfyUI render jobs submitted in this conversation (workflow, prompt id, status, held media ids) to recover results or check progress.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {},
+    required: [],
+    additionalProperties: false
+  };
+
+  execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const jobs = context.comfyUiJobs;
+    if (jobs.length === 0) {
+      return Promise.resolve({ ok: true, content: 'No ComfyUI jobs have been submitted in this conversation.' });
+    }
+
+    const lines = jobs.map((job, index) => {
+      const parts = [
+        `${index + 1}. ${job.workflow}`,
+        `prompt_id=${job.promptId ?? 'unknown'}`,
+        `status=${job.status}`,
+        `media=[${job.mediaIds.join(', ')}]`
+      ];
+      if (job.error !== undefined) {
+        parts.push(`error=${job.error}`);
+      }
+      parts.push(`(started ${job.startedAt}${job.finishedAt !== undefined ? `, finished ${job.finishedAt}` : ''})`);
+      return parts.join(' ');
+    });
+
+    return Promise.resolve({ ok: true, content: lines.join('\n') });
+  }
+}
+
 // Fetches completed job outputs (Decision 50). Bytes are held in the media
 // registry — never written to disk.
 export class ComfyUiFetchResultsTool implements IAgentTool {
@@ -1089,8 +1125,22 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
     Promise<{ error: Error | null; media: IMediaRecord[]; doneAt: number }> {
 
     const agentContext = context;
+    const job: IAgentJobRecord = {
+      id: `job-${context.comfyUiJobs.length + 1}`,
+      workflow: workflowName,
+      promptId: null,
+      status: 'pending',
+      mediaIds: [],
+      startedAt: new Date().toISOString()
+    };
+    context.comfyUiJobs.push(job);
 
-    const task = this.#buildRenderTask(context, prompt, renderRequest);
+    const task = this.#buildRenderTask(context, prompt, renderRequest, (promptId: string): void => {
+      job.promptId = promptId;
+      if (job.status === 'pending') {
+        job.status = 'running';
+      }
+    });
 
     return await new Promise((resolve) => {
       task.onSuccess = (mediaCollection: MediaCollectionResponse): void => {
@@ -1127,16 +1177,25 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
         }
 
         setTimeout((): void => {
+          job.finishedAt = new Date().toISOString();
           if (media.length === 0) {
-            resolve({ error: new Error('The render completed with no fetchable outputs.'), media: [], doneAt: Date.now() });
+            const message = 'The render completed with no fetchable outputs.';
+            job.status = 'failed';
+            job.error = message;
+            resolve({ error: new Error(message), media: [], doneAt: Date.now() });
             return;
           }
 
+          job.status = 'completed';
+          job.mediaIds = media.map(record => record.id);
           resolve({ error: null, media, doneAt: Date.now() });
         }, 250);
       };
 
       task.onFailure = (error: Error): void => {
+        job.status = 'failed';
+        job.error = error.message;
+        job.finishedAt = new Date().toISOString();
         resolve({ error, media: [], doneAt: Date.now() });
       };
 
@@ -1150,16 +1209,19 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
   // minimal typed render task of its own (ComfyUiBaseTask keeps the
   // LLM-unload wait). Typed BaseTask<void>: the callback contract.
   #buildRenderTask(context: IToolContext, prompt: unknown,
-    _renderRequest: SerializableRenderRequest): BaseTask<MediaCollectionResponse> {
+    _renderRequest: SerializableRenderRequest,
+    onPromptId?: (promptId: string) => void): BaseTask<MediaCollectionResponse> {
     const container = context.services;
 
     class AgentRenderTask extends BaseTask<MediaCollectionResponse> {
       comfyUiClientRef: ComfyUiClient;
+      onPromptId?: (promptId: string) => void;
 
       constructor(services: IBotServiceContainer) {
         super(services);
         this.logger = services.getLogger('AgentRenderTask');
         this.comfyUiClientRef = services.comfyUiClient;
+        this.onPromptId = onPromptId;
 
         // The parent agent loop task busy-waits on this render's completion
         // promise (#enqueueRender resolves via onSuccess/onFailure). Marking
@@ -1184,7 +1246,7 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
       override async process(): Promise<void> {
         await super.process();
         try {
-          const mediaCollection = await this.comfyUiClientRef.render([prompt as never]);
+          const mediaCollection = await this.comfyUiClientRef.render([prompt as never], this.onPromptId);
           this.taskStatus = TaskStatus.Successful;
           this.invokeOnSuccess(mediaCollection);
         } catch (error) {

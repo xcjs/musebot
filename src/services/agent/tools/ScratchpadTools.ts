@@ -1,0 +1,152 @@
+// Agent scratchpad tools: ephemeral per-conversation notes the model can use
+// to keep track of plans, intermediate results, and multi-step bookkeeping.
+// The pad lives in the task context and is discarded when the task ends.
+// `scratchpad_*` is the family prefix — add future note utilities alongside
+// these.
+
+import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+
+export const MAX_SCRATCHPAD_ENTRIES = 20;
+export const MAX_SCRATCHPAD_VALUE_CHARS = 4000;
+export const MAX_SCRATCHPAD_TOTAL_CHARS = 8000;
+
+const SCRATCHPAD_KEY_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/;
+
+function validateKey(raw: unknown): { key: string } | { error: string } {
+  const key = typeof raw === 'string' ? raw.trim() : '';
+  if (!SCRATCHPAD_KEY_PATTERN.test(key)) {
+    return { error: 'The key must be 1-40 characters using letters, digits, hyphens, or underscores, starting with a letter or digit.' };
+  }
+  return { key };
+}
+
+function scratchpadTotalChars(pad: Map<string, string>): number {
+  let total = 0;
+  for (const value of pad.values()) {
+    total += value.length;
+  }
+  return total;
+}
+
+export class ScratchpadWriteTool implements IAgentTool {
+  readonly name = 'scratchpad_write';
+  readonly description = 'Write or replace a note in this conversation\'s scratchpad (ephemeral notes cleared when the task ends).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      key: { type: 'string', description: 'Note key (1-40 chars: letters, digits, hyphens, underscores).' },
+      value: { type: 'string', description: 'Note contents.' }
+    },
+    required: ['key', 'value'],
+    additionalProperties: false
+  };
+
+  execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const keyResult = validateKey(input['key']);
+    if ('error' in keyResult) {
+      return Promise.resolve({ ok: false, content: keyResult.error });
+    }
+    const { key } = keyResult;
+
+    const value = typeof input['value'] === 'string' ? input['value'] : '';
+    if (value.length === 0) {
+      return Promise.resolve({ ok: false, content: 'The value parameter is required.' });
+    }
+    if (value.length > MAX_SCRATCHPAD_VALUE_CHARS) {
+      return Promise.resolve({
+        ok: false,
+        content: `The value is too long (max ${MAX_SCRATCHPAD_VALUE_CHARS} characters).`
+      });
+    }
+
+    const pad = context.scratchpad;
+    if (!pad.has(key) && pad.size >= MAX_SCRATCHPAD_ENTRIES) {
+      return Promise.resolve({
+        ok: false,
+        content: `The scratchpad already holds ${MAX_SCRATCHPAD_ENTRIES} notes; clear or overwrite one first.`
+      });
+    }
+
+    const existingChars = pad.get(key)?.length ?? 0;
+    if (scratchpadTotalChars(pad) - existingChars + value.length > MAX_SCRATCHPAD_TOTAL_CHARS) {
+      return Promise.resolve({
+        ok: false,
+        content: `The scratchpad would exceed its ${MAX_SCRATCHPAD_TOTAL_CHARS} character total; clear or shorten notes first.`
+      });
+    }
+
+    pad.set(key, value);
+    return Promise.resolve({
+      ok: true,
+      content: `Wrote scratchpad note '${key}' (${value.length} chars).`
+    });
+  }
+}
+
+export class ScratchpadReadTool implements IAgentTool {
+  readonly name = 'scratchpad_read';
+  readonly description = 'Read a note from this conversation\'s scratchpad by key, or list all notes when key is omitted.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      key: { type: 'string', description: 'Note key; omit to list all notes.' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const pad = context.scratchpad;
+
+    if (input['key'] !== undefined) {
+      const keyResult = validateKey(input['key']);
+      if ('error' in keyResult) {
+        return Promise.resolve({ ok: false, content: keyResult.error });
+      }
+      const value = pad.get(keyResult.key);
+      if (value === undefined) {
+        return Promise.resolve({ ok: false, content: `No scratchpad note named '${keyResult.key}'.` });
+      }
+      return Promise.resolve({ ok: true, content: value });
+    }
+
+    if (pad.size === 0) {
+      return Promise.resolve({ ok: true, content: 'The scratchpad is empty.' });
+    }
+
+    const lines = Array.from(pad.entries()).map(([key, value]) => `${key}: ${value}`);
+    return Promise.resolve({ ok: true, content: lines.join('\n') });
+  }
+}
+
+export class ScratchpadClearTool implements IAgentTool {
+  readonly name = 'scratchpad_clear';
+  readonly description = 'Clear one scratchpad note by key, or clear the entire scratchpad when key is omitted.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      key: { type: 'string', description: 'Note key to remove; omit to clear all notes.' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const pad = context.scratchpad;
+
+    if (input['key'] !== undefined) {
+      const keyResult = validateKey(input['key']);
+      if ('error' in keyResult) {
+        return Promise.resolve({ ok: false, content: keyResult.error });
+      }
+      if (!pad.delete(keyResult.key)) {
+        return Promise.resolve({ ok: false, content: `No scratchpad note named '${keyResult.key}'.` });
+      }
+      return Promise.resolve({ ok: true, content: `Cleared scratchpad note '${keyResult.key}'.` });
+    }
+
+    const count = pad.size;
+    pad.clear();
+    return Promise.resolve({ ok: true, content: `Cleared scratchpad (${count} note(s)).` });
+  }
+}

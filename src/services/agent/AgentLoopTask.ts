@@ -47,7 +47,7 @@ import { TaskStatus } from '../tasks/enums/TaskStatus.js';
 import { breakIntoFinalReplies } from './AgentReplyFormatting.js';
 import { AgentSystemPromptBuilder } from './AgentSystemPromptBuilder.js';
 import { AgentToolRegistry } from './AgentToolRegistry.js';
-import { IAgentTool, IMediaRecord, IToolContext, IToolResult } from './tools/IAgentTool.js';
+import { IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolResult } from './tools/IAgentTool.js';
 import { buildToolReplayMessages, buildToolWireDefinitions, createStreamedToolCallAssembler, IToolCallRecord, safeParseArguments } from './wire/ToolWireAdapter.js';
 
 // Turn-POST retry classification: timeouts, host saturation (429), and host
@@ -79,6 +79,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #replyService: IReplyService<DiscordMessage, MessageReaction, Attachment, DiscordMessage>;
   readonly #attachmentService: DiscordAttachmentService;
   readonly #mediaRegistry: Map<string, IMediaRecord> = new Map();
+  readonly #scratchpad: Map<string, string> = new Map();
+  readonly #comfyUiJobs: IAgentJobRecord[] = [];
 
   // Streaming availability for this task session (Decision 83): a stream
   // request that fails before anything rendered flips this off, and the
@@ -107,7 +109,9 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       userId: this.#message.author.id,
       username: this.#message.author.username,
       originMessageId: this.#message.id,
-      mediaRegistry: this.#mediaRegistry
+      mediaRegistry: this.#mediaRegistry,
+      scratchpad: this.#scratchpad,
+      comfyUiJobs: this.#comfyUiJobs
     };
 
     const systemPrompt = AgentSystemPromptBuilder.build(this.#services, tools);

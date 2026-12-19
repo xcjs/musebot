@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
 import { SerializableRenderRequest } from '../../clients/media/comfy-ui/models/SerializableRenderRequest.js';
 import { RandomPromptMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/RandomPromptMutator.js';
-import { ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, FileMarkReadonlyTool } from './ComfyUiTools.js';
+import { ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiListJobsTool, FileMarkReadonlyTool } from './ComfyUiTools.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
 import { resolveSkillsBasePath, SkillDeleteTool } from './SkillTools.js';
 
@@ -423,6 +423,58 @@ describe('ComfyUiExecuteWorkflowTool', () => {
 
     expect(result.content?.endsWith('Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.')).toBe(true);
   });
+
+  it('records submitted renders in the conversation job list', async (): Promise<void> => {
+    const { services } = makeRenderServices();
+    const tool = new ComfyUiExecuteWorkflowTool(services as never);
+    const context = makeContext(services);
+
+    const result = await tool.execute({ renders: [{ workflow: 'test-flow' }, { workflow: 'missing-flow' }] }, context);
+
+    expect(result.ok).toBe(true);
+    expect(context.comfyUiJobs).toHaveLength(1);
+    expect(context.comfyUiJobs[0]).toMatchObject({
+      workflow: 'test-flow',
+      status: 'completed'
+    });
+    expect(context.comfyUiJobs[0]?.mediaIds).toHaveLength(1);
+    expect(context.comfyUiJobs[0]?.finishedAt).toBeDefined();
+  });
+});
+
+describe('ComfyUiListJobsTool', () => {
+  it('reports an empty job list and formats recorded jobs', async () => {
+    const context = makeContext();
+    const tool = new ComfyUiListJobsTool();
+
+    expect((await tool.execute({}, context)).content)
+      .toBe('No ComfyUI jobs have been submitted in this conversation.');
+
+    context.comfyUiJobs.push({
+      id: 'job-1',
+      workflow: 'test-flow',
+      promptId: 'prompt-9',
+      status: 'completed',
+      mediaIds: ['m-1', 'm-2'],
+      startedAt: '2026-12-19T00:00:00.000Z',
+      finishedAt: '2026-12-19T00:00:10.000Z'
+    });
+    context.comfyUiJobs.push({
+      id: 'job-2',
+      workflow: 'other-flow',
+      promptId: null,
+      status: 'failed',
+      mediaIds: [],
+      startedAt: '2026-12-19T00:01:00.000Z',
+      finishedAt: '2026-12-19T00:01:05.000Z',
+      error: 'boom'
+    });
+
+    const result = await tool.execute({}, context);
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('1. test-flow prompt_id=prompt-9 status=completed media=[m-1, m-2]');
+    expect(result.content).toContain('2. other-flow prompt_id=unknown status=failed media=[] error=boom');
+  });
 });
 
 describe('ComfyUiFetchResultsTool', () => {
@@ -469,6 +521,8 @@ function makeContext(services: unknown = null): import('./IAgentTool.js').IToolC
     userId: 'user-1',
     username: 'tester',
     originMessageId: null,
-    mediaRegistry: new Map()
+    mediaRegistry: new Map(),
+    scratchpad: new Map(),
+    comfyUiJobs: []
   };
 }

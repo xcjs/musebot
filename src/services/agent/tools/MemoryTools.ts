@@ -112,6 +112,50 @@ export class MemoryReadTool implements IAgentTool {
   }
 }
 
+export class MemoryListTool implements IAgentTool {
+  readonly name = 'memory_list';
+  readonly description = 'List the asker\'s stored memory entries, most recent first (author-scoped, no query needed).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      limit: { type: 'number', description: 'Maximum entries to return (default 20, cap 50).' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    if (!await requireConsent(this.#services, context.userId)) {
+      return { ok: false, content: 'This user has not consented to long-term memory.' };
+    }
+
+    const rawLimit = Math.floor(Number(input['limit'] ?? 20));
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 50) : 20;
+
+    try {
+      const memoryService: MemoryService = this.#services.getMemoryService() as MemoryService;
+      const entries = (await memoryService.getDatabaseForTools()).listMemoryEntries(context.userId, limit);
+
+      if (entries.length === 0) {
+        return { ok: true, content: 'No memory entries stored yet.' };
+      }
+
+      return {
+        ok: true,
+        content: entries.map(entry => `#${entry.id} (${entry.createdAt}): ${entry.text}`).join('\n')
+      };
+    } catch (error) {
+      return { ok: false, content: `Memory list failed: ${(error as Error).message}` };
+    }
+  }
+}
+
 export class MemoryCreateTool implements IAgentTool {
   readonly name = 'memory_create';
   readonly description = 'Store a new entry in the asker\'s memory space (returns its id).';

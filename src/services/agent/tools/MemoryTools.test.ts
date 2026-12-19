@@ -10,7 +10,7 @@ import { LlmChatMessage } from '../../clients/llm/models/LlmChatMessage.js';
 import { SupportedFeature } from '../../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
 import type { IToolContext } from './IAgentTool.js';
-import { MemoryCreateTool as CreateTool, MemoryReadTool } from './MemoryTools.js';
+import { MemoryCreateTool as CreateTool, MemoryListTool, MemoryReadTool } from './MemoryTools.js';
 import { MemorySearchTool } from './MemoryTools.js';
 
 const EMBEDDING = [1, 0.2, 0.3, 0.4];
@@ -79,7 +79,9 @@ describe('memory tools against the real MemoryService stack', () => {
       userId: USER_CONSENTED,
       username: 'tester',
       originMessageId: null,
-      mediaRegistry: new Map()
+      mediaRegistry: new Map(),
+      scratchpad: new Map(),
+      comfyUiJobs: []
     };
   });
 
@@ -126,5 +128,30 @@ describe('memory tools against the real MemoryService stack', () => {
       .execute({ ids: [id] }, toolContext);
     expect(read.ok).toBe(true);
     expect(read.content).toContain('renew license');
+  });
+
+  it('memory_list returns recent entries for the asker, newest first', async () => {
+    const tool = new MemoryListTool(services);
+    expect((await tool.execute({}, toolContext)).content).toBe('No memory entries stored yet.');
+
+    await new CreateTool(services).execute({ text: 'first note' }, toolContext);
+    await new CreateTool(services).execute({ text: 'second note' }, toolContext);
+
+    const all = await tool.execute({}, toolContext);
+    expect(all.ok).toBe(true);
+    expect(all.content).toContain('first note');
+    expect(all.content).toContain('second note');
+    expect(all.content.indexOf('second note')).toBeLessThan(all.content.indexOf('first note'));
+
+    const limited = await tool.execute({ limit: 1 }, toolContext);
+    expect(limited.content).toContain('second note');
+    expect(limited.content).not.toContain('first note');
+  });
+
+  it('memory_list refuses users without consent', async () => {
+    const stranger = { ...toolContext, userId: 'user-stranger' };
+    const result = await new MemoryListTool(services).execute({}, stranger);
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('consent');
   });
 });

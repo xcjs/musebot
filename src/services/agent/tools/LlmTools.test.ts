@@ -39,7 +39,9 @@ function makeContext(): IToolContext {
     userId: 'user-1',
     username: 'tester',
     originMessageId: null,
-    mediaRegistry: new Map<string, IMediaRecord>()
+    mediaRegistry: new Map<string, IMediaRecord>(),
+    scratchpad: new Map(),
+    comfyUiJobs: []
   };
 }
 

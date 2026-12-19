@@ -17,7 +17,9 @@ function makeContext(registry: Map<string, IMediaRecord> = new Map<string, IMedi
     userId: 'user-1',
     username: 'tester',
     originMessageId: null,
-    mediaRegistry: registry
+    mediaRegistry: registry,
+    scratchpad: new Map(),
+    comfyUiJobs: []
   };
 }
 

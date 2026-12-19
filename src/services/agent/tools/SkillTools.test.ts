@@ -16,7 +16,9 @@ function makeContext(): import('../tools/IAgentTool.js').IToolContext {
     userId: 'user-1',
     username: 'tester',
     originMessageId: null,
-    mediaRegistry: new Map()
+    mediaRegistry: new Map(),
+    scratchpad: new Map(),
+    comfyUiJobs: []
   };
 }
 

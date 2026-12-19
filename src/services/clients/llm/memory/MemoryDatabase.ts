@@ -442,6 +442,16 @@ export class MemoryDatabase {
     ).all(userId, `%${query.replaceAll('%', '\\%').replaceAll('_', '\\_')}%`, limit) as Array<{ id: number; text: string; createdAt: string }>;
   }
 
+  listMemoryEntries(userId: string, limit: number): Array<{ id: number; text: string; createdAt: string }> {
+    this.#ensureEntryTable();
+
+    return this.#db.prepare(
+      `SELECT id, text, createdAt FROM AgentMemoryEntry
+       WHERE userId = ?
+       ORDER BY createdAt DESC, id DESC LIMIT ?`
+    ).all(userId, limit) as Array<{ id: number; text: string; createdAt: string }>;
+  }
+
   updateMemoryEntry(id: number, userId: string, text: string): boolean {
     this.#ensureEntryTable();
 

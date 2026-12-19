@@ -16,6 +16,8 @@ function makeContext(): IToolContext & { registry: Map<string, IMediaRecord> } {
     username: 'tester',
     originMessageId: null,
     mediaRegistry: registry,
+    scratchpad: new Map(),
+    comfyUiJobs: [],
     registry
   };
 }

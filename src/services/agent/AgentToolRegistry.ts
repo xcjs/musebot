@@ -4,14 +4,16 @@
 import { BotMode } from '../../enums/BotMode.js';
 import { SupportedFeature } from '../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
-import { ChatChannelSearchTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
-import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiInterruptTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
+import { ChatChannelSearchTool, ChatEditMessageTool, ChatListEmojisTool, ChatLookupUserTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
+import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiInterruptTool, ComfyUiListJobsTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
 import { IAgentTool } from './tools/IAgentTool.js';
 import { LlmAnalyzeMediaTool, LlmListModelsTool, LlmSubagentTool } from './tools/LlmTools.js';
-import { MathRandomNumberTool } from './tools/MathTools.js';
+import { MathCalculateTool, MathRandomChoiceTool, MathRandomNumberTool, MathRollTool, MathShuffleTool } from './tools/MathTools.js';
 import { MediaDescribeTool, MediaListTool, MediaReleaseTool } from './tools/MediaTools.js';
-import { MemoryCreateTool, MemoryDeleteTool, MemoryReadTool, MemorySearchTool, MemoryUpdateTool } from './tools/MemoryTools.js';
+import { MemoryCreateTool, MemoryDeleteTool, MemoryListTool, MemoryReadTool, MemorySearchTool, MemoryUpdateTool } from './tools/MemoryTools.js';
+import { ScratchpadClearTool, ScratchpadReadTool, ScratchpadWriteTool } from './tools/ScratchpadTools.js';
 import { SkillCreateTool, SkillDeleteTool, SkillListTool, SkillReadTool, SkillSearchTool, SkillUpdateTool } from './tools/SkillTools.js';
+import { TimeNowTool } from './tools/TimeTools.js';
 import { WebCrawlTool } from './tools/WebCrawlTool.js';
 import { WebFetchTool } from './tools/WebFetchTool.js';
 import { WebSearchListProvidersTool, WebSearchTool } from './tools/WebSearchTool.js';
@@ -41,8 +43,11 @@ export class AgentToolRegistry {
     tools.push(new ChatReadMessageTool());
     tools.push(new ChatReadChannelTool());
     tools.push(new ChatReadServerTool());
+    tools.push(new ChatLookupUserTool());
+    tools.push(new ChatListEmojisTool());
     tools.push(new ChatReactTool());
     tools.push(new ChatReplyTool());
+    tools.push(new ChatEditMessageTool());
 
     tools.push(new WebSearchTool());
     tools.push(new WebSearchListProvidersTool(new WebSearchTool()));
@@ -57,6 +62,18 @@ export class AgentToolRegistry {
 
     // Math utilities (no service or host dependencies).
     tools.push(new MathRandomNumberTool());
+    tools.push(new MathCalculateTool());
+    tools.push(new MathRandomChoiceTool());
+    tools.push(new MathShuffleTool());
+    tools.push(new MathRollTool());
+
+    // Time utilities (no service or host dependencies).
+    tools.push(new TimeNowTool());
+
+    // Scratchpad notes (ephemeral, per-task in-memory state).
+    tools.push(new ScratchpadWriteTool());
+    tools.push(new ScratchpadReadTool());
+    tools.push(new ScratchpadClearTool());
 
     // Defensive: some host surfaces (tests) return null features — capability
     // gating is best-effort there (Decision 55: capability-shaped).
@@ -69,6 +86,7 @@ export class AgentToolRegistry {
     if (featureService?.hasFeature(SupportedFeature.LongTermMemory) === true) {
       tools.push(new MemorySearchTool(this.#services));
       tools.push(new MemoryReadTool(this.#services));
+      tools.push(new MemoryListTool(this.#services));
       tools.push(new MemoryCreateTool(this.#services));
       tools.push(new MemoryUpdateTool(this.#services));
       tools.push(new MemoryDeleteTool(this.#services));
@@ -102,6 +120,7 @@ export class AgentToolRegistry {
       tools.push(new ComfyUiListModelsTool());
       tools.push(new ComfyUiListNodesTool());
       tools.push(new ComfyUiQueueStatusTool());
+      tools.push(new ComfyUiListJobsTool());
       tools.push(new ComfyUiFetchResultsTool());
       tools.push(new ComfyUiInterruptTool());
       tools.push(new ComfyUiSystemStatsTool());

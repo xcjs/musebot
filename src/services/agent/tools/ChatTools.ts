@@ -6,13 +6,17 @@
 // chat_read_message: sender + attachment metadata; attachment bytes in
 //   memory only.
 // chat_read_channel / chat_read_server: read-only metadata.
+// chat_lookup_user: look up a server member or user by id, or search members.
+// chat_list_emojis: list the server's custom emojis.
 // chat_react: emoji reaction on a message already surfaced to the conversation.
 // chat_reply: send the turn's reply; optional attachments from the media
 //   registry. This is how media reaches the user in agent mode.
+// chat_edit_message: edit a message the bot itself sent.
 
 import {
   BaseGuildTextChannel,
   Client as DiscordClient,
+  GuildMember,
   Message as DiscordMessage,
   SnowflakeUtil
 } from 'discord.js';
@@ -361,6 +365,140 @@ export class ChatReadServerTool implements IAgentTool {
   }
 }
 
+export class ChatLookupUserTool implements IAgentTool {
+  readonly name = 'chat_lookup_user';
+  readonly description = 'Look up a Discord user or server member by user_id (display name, username, roles, account creation, join date), or search server members by query. Provide one of user_id or query.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      user_id: { type: 'string', description: 'A Discord user/member id.' },
+      query: { type: 'string', description: 'A name fragment to search server members (username or display name).' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const userId = safeString(input['user_id']).trim();
+    const query = safeString(input['query']).trim();
+
+    if (userId.length === 0 && query.length === 0) {
+      return { ok: false, content: 'Provide a user_id or a query.' };
+    }
+
+    const discordClient = context.services.discordClient;
+
+    if (userId.length > 0) {
+      if (context.guildId !== null) {
+        try {
+          const guild = await discordClient.guilds.fetch(context.guildId);
+          const member = await guild.members.fetch(userId);
+
+          return {
+            ok: true,
+            content: JSON.stringify({
+              id: member.user.id,
+              username: member.user.username,
+              displayName: member.displayName,
+              bot: member.user.bot,
+              accountCreated: new Date(member.user.createdTimestamp).toISOString(),
+              joined: member.joinedTimestamp !== null ? new Date(member.joinedTimestamp).toISOString() : null,
+              roles: Array.from(member.roles.cache.values()).map(role => role.name)
+            }, null, 2)
+          };
+        } catch {
+          // Fall through to the global user lookup (e.g. not a server member).
+        }
+      }
+
+      try {
+        const user = await discordClient.users.fetch(userId);
+        return {
+          ok: true,
+          content: JSON.stringify({
+            id: user.id,
+            username: user.username,
+            displayName: user.displayName,
+            bot: user.bot,
+            accountCreated: new Date(user.createdTimestamp).toISOString(),
+            joined: null,
+            roles: []
+          }, null, 2)
+        };
+      } catch {
+        return { ok: false, content: `User ${userId} could not be fetched.` };
+      }
+    }
+
+    if (context.guildId === null) {
+      return { ok: false, content: 'Member search requires a server.' };
+    }
+
+    let members: GuildMember[];
+    try {
+      const guild = await discordClient.guilds.fetch(context.guildId);
+      try {
+        const fetched = await guild.members.fetch({ query, limit: 10 });
+        members = Array.from(fetched.values());
+      } catch {
+        const needle = query.toLowerCase();
+        members = Array.from(guild.members.cache.values())
+          .filter(member => member.user.username.toLowerCase().includes(needle)
+            || member.displayName.toLowerCase().includes(needle))
+          .slice(0, 10);
+      }
+    } catch (error) {
+      return { ok: false, content: `Member search failed: ${(error as Error).message}` };
+    }
+
+    if (members.length === 0) {
+      return { ok: true, content: `No members matched '${query}'.` };
+    }
+
+    const lines = members.map(member =>
+      `${member.user.id} ${member.user.username} (${member.displayName})${member.user.bot ? ' [bot]' : ''}`);
+    return { ok: true, content: lines.join('\n') };
+  }
+}
+
+export class ChatListEmojisTool implements IAgentTool {
+  readonly name = 'chat_list_emojis';
+  readonly description = 'List this server\'s custom emojis (name, id, animated flag, mention syntax) for use with chat_react.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {},
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    if (context.guildId === null) {
+      return { ok: false, content: 'This conversation is not in a server.' };
+    }
+
+    try {
+      const guild = await context.services.discordClient.guilds.fetch(context.guildId);
+      const emojis = Array.from(guild.emojis.cache.values()).slice(0, 100);
+
+      if (emojis.length === 0) {
+        return { ok: true, content: 'This server has no custom emojis; use unicode emojis with chat_react.' };
+      }
+
+      return {
+        ok: true,
+        content: JSON.stringify(emojis.map(emoji => ({
+          id: emoji.id,
+          name: emoji.name,
+          animated: emoji.animated ?? false,
+          mention: `<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>`
+        })), null, 2)
+      };
+    } catch (error) {
+      return { ok: false, content: `Could not read server emojis: ${(error as Error).message}` };
+    }
+  }
+}
+
 export class ChatReactTool implements IAgentTool {
   readonly name = 'chat_react';
   readonly description = 'Add an emoji reaction to a message already surfaced in this conversation (from chat_channel_search / chat_read_recent / the origin message).';
@@ -439,7 +577,7 @@ export class ChatReplyTool implements IAgentTool {
       .filter((record): record is IMediaRecord => record !== undefined);
 
     try {
-      await channel.send({
+      const sent = await channel.send({
         content: text.length > 0 ? text : undefined,
         files: toAttachmentBuilders(attachments)
       });
@@ -449,9 +587,60 @@ export class ChatReplyTool implements IAgentTool {
       }
 
       const lines = attachments.map(record => `attached: ${record.id} (${record.filename}, ${record.bytes.length}B)`);
-      return { ok: true, content: `Reply sent.${lines.length > 0 ? `\n${lines.join('\n')}` : ''}` };
+      return {
+        ok: true,
+        content: `Reply sent (message id: ${sent.id}).${lines.length > 0 ? `\n${lines.join('\n')}` : ''}`
+      };
     } catch (error) {
       return { ok: false, content: `Discord rejected the reply: ${(error as Error).message}` };
+    }
+  }
+}
+
+export class ChatEditMessageTool implements IAgentTool {
+  readonly name = 'chat_edit_message';
+  readonly description = 'Edit the text of a message the bot sent in this channel. Only messages authored by the bot itself can be edited.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      message_id: { type: 'string', description: 'The id of a message the bot sent.' },
+      text: { type: 'string', description: 'The replacement text (markdown supported, max 2000 characters).' }
+    },
+    required: ['message_id', 'text'],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const messageId = safeString(input['message_id']).trim();
+    const text = safeString(input['text']);
+
+    if (messageId.length === 0) {
+      return { ok: false, content: 'The message_id parameter is required.' };
+    }
+    if (text.trim().length === 0) {
+      return { ok: false, content: 'The text parameter is required.' };
+    }
+
+    if (!isConfiguredChannel(context.services, context.channelId)) {
+      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    try {
+      const channel = await context.services.discordClient.channels.fetch(context.channelId);
+      if (channel === null || !('messages' in channel)) {
+        return { ok: false, content: 'The origin channel is not fetchable.' };
+      }
+
+      const message = await channel.messages.fetch(messageId);
+      const botId = context.services.discordClient.user?.id;
+      if (botId === undefined || message.author?.id !== botId) {
+        return { ok: false, content: 'Only messages the bot sent can be edited.' };
+      }
+
+      await message.edit({ content: text.slice(0, 2000) });
+      return { ok: true, content: `Edited message ${messageId}.` };
+    } catch (error) {
+      return { ok: false, content: `Edit failed: ${(error as Error).message}` };
     }
   }
 }
