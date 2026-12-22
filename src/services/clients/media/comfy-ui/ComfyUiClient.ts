@@ -116,6 +116,10 @@ export class ComfyUiClient {
     return this.#client.getSystemStats();
   }
 
+  async interrupt(): Promise<void> {
+    await this.#client.interrupt();
+  }
+
   async disconnect(): Promise<void> {
     try {
       await this.#client.interrupt();

@@ -7,7 +7,7 @@
 // the User-Agent stays code-owned.
 
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
-import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, tryRegisterMedia } from './IAgentTool.js';
+import { allocateMediaId, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, mediaObjectCapBytes, tryRegisterMedia } from './IAgentTool.js';
 
 export class WebFetchTool implements IAgentTool {
   readonly name = 'web_fetch';
@@ -119,9 +119,10 @@ export class WebFetchTool implements IAgentTool {
       };
     }
 
+    const maxObjectBytes = mediaObjectCapBytes(context);
     const declaredSize = Number(response.headers.get('content-length') ?? '0');
-    if (Number.isFinite(declaredSize) && declaredSize > MAX_MEDIA_FILE_BYTES) {
-      return { ok: false, content: `The download is ${declaredSize} bytes, over the ${MAX_MEDIA_FILE_BYTES} byte cap.` };
+    if (Number.isFinite(declaredSize) && declaredSize > maxObjectBytes) {
+      return { ok: false, content: `The download is ${declaredSize} bytes, over the ${maxObjectBytes} byte cap.` };
     }
 
     let bytes: Buffer;
@@ -131,12 +132,12 @@ export class WebFetchTool implements IAgentTool {
       return { ok: false, content: `The download body could not be read: ${(error as Error).message}` };
     }
 
-    if (bytes.length > MAX_MEDIA_FILE_BYTES) {
-      return { ok: false, content: `The download is ${bytes.length} bytes, over the ${MAX_MEDIA_FILE_BYTES} byte cap.` };
+    if (bytes.length > maxObjectBytes) {
+      return { ok: false, content: `The download is ${bytes.length} bytes, over the ${maxObjectBytes} byte cap.` };
     }
 
     const filename = this.#filenameFromUrl(parsed);
-    const mediaId = `web-${Date.now()}-${this.#mediaCounter++}`;
+    const mediaId = allocateMediaId(context, `web-${Date.now()}-${this.#mediaCounter++}`);
     const record: IMediaRecord = {
       id: mediaId,
       filename,
@@ -153,12 +154,14 @@ export class WebFetchTool implements IAgentTool {
       return { ok: false, content: registryError };
     }
 
+    const nudge = mediaCleanupNudge(context);
     return {
       ok: true,
       media: [record],
       content: `media id: ${mediaId}\nfilename: ${filename}\ncontentType: ${contentType}\nsize: ${bytes.length} bytes `
-        + '(held in memory — reference it with the chat_reply media parameter, llm_analyze_media, or a workflow media binding;'
+        + '(held in memory — reference it with the chat_reply media_ids parameter, llm_analyze_media, or a workflow media binding;'
         + ' raw bytes are not part of this conversation).'
+        + (nudge.length > 0 ? `\n${nudge}` : '')
     };
   }
 

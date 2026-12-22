@@ -91,7 +91,7 @@ export class LlmClient implements ILlmClient {
     this.#logger.info(`Calling the LLM API with the prompt: ${prompt}`);
 
     try {
-      const body = await this.#postChat(request);
+      const body = await this.#postChat(request, options?.signal);
       await this.#maybeUnloadOverride(options);
       return { request, response: this.#toGenerateResult(body) };
     } catch (error) {
@@ -617,12 +617,12 @@ export class LlmClient implements ILlmClient {
     return parts;
   }
 
-  async #postChat(request: ILlmRequest): Promise<LlmChatCompletionResponse> {
-    return await this.#postJson<LlmChatCompletionResponse>('/chat/completions', this.#toWireRequest(request));
+  async #postChat(request: ILlmRequest, signal?: AbortSignal): Promise<LlmChatCompletionResponse> {
+    return await this.#postJson<LlmChatCompletionResponse>('/chat/completions', this.#toWireRequest(request), signal);
   }
 
-  async #postJson<TResponse>(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest): Promise<TResponse> {
-    const response = await this.#fetchResponse(path, request);
+  async #postJson<TResponse>(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest, signal?: AbortSignal): Promise<TResponse> {
+    const response = await this.#fetchResponse(path, request, signal);
 
     if (!response.ok) {
       throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));

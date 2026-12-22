@@ -573,6 +573,138 @@ describe('ConfigurationService', () => {
   });
 });
 
+describe('ConfigurationService agent configuration', () => {
+  function makeAgentService(
+    agent?: Record<string, unknown>,
+    llmOverrides: Record<string, unknown> = {}
+  ): ConfigurationService {
+    const config = {
+      ...validChatBotConfig,
+      llm: { ...validChatBotConfig.llm, ...llmOverrides },
+      ...(agent !== undefined ? { agent } : {})
+    } as unknown as IBotConfig;
+
+    (ConfigLoader.load as jest.Mock).mockReturnValue({
+      global: globalConfig,
+      bots: [config]
+    });
+
+    return new ConfigurationService(config);
+  }
+
+  it('should default all agent settings when bots[].agent is absent', (): void => {
+    const service = makeAgentService();
+
+    expect(service.llmAgentMaxIterations).toBe(8);
+    expect(service.llmAgentTurnTimeoutSeconds).toBe(120);
+    expect(service.llmAgentTurnRetries).toBe(2);
+    expect(service.agentMediaStoreMaxObjectBytes).toBe(24 * 1024 * 1024);
+    expect(service.agentMediaStoreMaxChannelBytes).toBe(96 * 1024 * 1024);
+    expect(service.agentMediaStoreMaxEntriesPerChannel).toBe(100);
+    expect(service.agentMediaStoreMaxTotalBytes).toBe(384 * 1024 * 1024);
+    expect(service.agentMediaStoreIdleTtlMinutes).toBe(1440);
+    expect(service.agentScratchpadMaxValueChars).toBe(4096);
+    expect(service.agentScratchpadMaxEntries).toBe(20);
+    expect(service.agentScratchpadMaxTotalChars).toBe(8000);
+    expect(service.agentJobMaxHistoryPerChannel).toBe(100);
+    expect(service.agentJobEventsMaxPending).toBe(50);
+  });
+
+  it('should read bots[].agent fields and override legacy llm.agent* values', (): void => {
+    const service = makeAgentService(
+      { maxIterations: 3, turnTimeoutSeconds: 15, turnRetries: 0 },
+      { agentMaxIterations: 99, agentTurnTimeoutSeconds: 99, agentTurnRetries: 9 }
+    );
+
+    expect(service.llmAgentMaxIterations).toBe(3);
+    expect(service.llmAgentTurnTimeoutSeconds).toBe(15);
+    expect(service.llmAgentTurnRetries).toBe(0);
+  });
+
+  it('should fall back to legacy llm.agent* values for unset bots[].agent fields', (): void => {
+    const service = makeAgentService(
+      { maxIterations: 4 },
+      { agentMaxIterations: 99, agentTurnTimeoutSeconds: 45, agentTurnRetries: 5 }
+    );
+
+    expect(service.llmAgentMaxIterations).toBe(4);
+    expect(service.llmAgentTurnTimeoutSeconds).toBe(45);
+    expect(service.llmAgentTurnRetries).toBe(5);
+  });
+
+  it('should read mediaStore, scratchpad, jobs, and jobEvents settings', (): void => {
+    const service = makeAgentService({
+      mediaStore: {
+        maxObjectBytes: 1024,
+        maxChannelBytes: 2048,
+        maxEntriesPerChannel: 3,
+        maxTotalBytes: 4096,
+        idleTtlMinutes: 5
+      },
+      scratchpad: {
+        maxValueChars: 100,
+        maxEntries: 2,
+        maxTotalChars: 300
+      },
+      jobs: {
+        maxHistoryPerChannel: 7
+      },
+      jobEvents: {
+        maxPending: 9
+      }
+    });
+
+    expect(service.agentMediaStoreMaxObjectBytes).toBe(1024);
+    expect(service.agentMediaStoreMaxChannelBytes).toBe(2048);
+    expect(service.agentMediaStoreMaxEntriesPerChannel).toBe(3);
+    expect(service.agentMediaStoreMaxTotalBytes).toBe(4096);
+    expect(service.agentMediaStoreIdleTtlMinutes).toBe(5);
+    expect(service.agentScratchpadMaxValueChars).toBe(100);
+    expect(service.agentScratchpadMaxEntries).toBe(2);
+    expect(service.agentScratchpadMaxTotalChars).toBe(300);
+    expect(service.agentJobMaxHistoryPerChannel).toBe(7);
+    expect(service.agentJobEventsMaxPending).toBe(9);
+  });
+
+  it('should accept zero for non-negative integer agent settings', (): void => {
+    const service = makeAgentService({
+      maxIterations: 0,
+      turnTimeoutSeconds: 0,
+      turnRetries: 0,
+      mediaStore: { idleTtlMinutes: 0 },
+      scratchpad: { maxEntries: 0 },
+      jobEvents: { maxPending: 0 }
+    });
+
+    expect(service.llmAgentMaxIterations).toBe(0);
+    expect(service.llmAgentTurnTimeoutSeconds).toBe(0);
+    expect(service.llmAgentTurnRetries).toBe(0);
+    expect(service.agentMediaStoreIdleTtlMinutes).toBe(0);
+    expect(service.agentScratchpadMaxEntries).toBe(0);
+    expect(service.agentJobEventsMaxPending).toBe(0);
+  });
+
+  const invalidAgentSettings: Array<{ label: string; agent: Record<string, unknown>; path: string }> = [
+    { label: 'negative agent.maxIterations', agent: { maxIterations: -1 }, path: 'agent.maxIterations' },
+    { label: 'non-integer agent.turnTimeoutSeconds', agent: { turnTimeoutSeconds: 1.5 }, path: 'agent.turnTimeoutSeconds' },
+    { label: 'negative agent.turnRetries', agent: { turnRetries: -2 }, path: 'agent.turnRetries' },
+    { label: 'negative agent.mediaStore.maxObjectBytes', agent: { mediaStore: { maxObjectBytes: -1 } }, path: 'agent.mediaStore.maxObjectBytes' },
+    { label: 'non-integer agent.mediaStore.maxChannelBytes', agent: { mediaStore: { maxChannelBytes: 1024.5 } }, path: 'agent.mediaStore.maxChannelBytes' },
+    { label: 'negative agent.mediaStore.maxEntriesPerChannel', agent: { mediaStore: { maxEntriesPerChannel: -3 } }, path: 'agent.mediaStore.maxEntriesPerChannel' },
+    { label: 'non-integer agent.mediaStore.maxTotalBytes', agent: { mediaStore: { maxTotalBytes: 2048.5 } }, path: 'agent.mediaStore.maxTotalBytes' },
+    { label: 'negative agent.mediaStore.idleTtlMinutes', agent: { mediaStore: { idleTtlMinutes: -5 } }, path: 'agent.mediaStore.idleTtlMinutes' },
+    { label: 'non-integer agent.scratchpad.maxValueChars', agent: { scratchpad: { maxValueChars: 50.5 } }, path: 'agent.scratchpad.maxValueChars' },
+    { label: 'negative agent.scratchpad.maxEntries', agent: { scratchpad: { maxEntries: -1 } }, path: 'agent.scratchpad.maxEntries' },
+    { label: 'non-integer agent.scratchpad.maxTotalChars', agent: { scratchpad: { maxTotalChars: 100.5 } }, path: 'agent.scratchpad.maxTotalChars' },
+    { label: 'negative agent.jobs.maxHistoryPerChannel', agent: { jobs: { maxHistoryPerChannel: -1 } }, path: 'agent.jobs.maxHistoryPerChannel' },
+    { label: 'non-integer agent.jobEvents.maxPending', agent: { jobEvents: { maxPending: 2.5 } }, path: 'agent.jobEvents.maxPending' }
+  ];
+
+  it.each(invalidAgentSettings)('should reject $label', ({ agent, path }): void => {
+    expect(() => makeAgentService(agent)).toThrow(`Invalid ${path}: expected a non-negative integer.`);
+  });
+});
+
 describe('ConfigurationService error cases', () => {
   beforeEach(() => {
     (ConfigLoader.load as jest.Mock).mockImplementation(() => {

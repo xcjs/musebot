@@ -12,6 +12,30 @@ export const MAX_SCRATCHPAD_TOTAL_CHARS = 8000;
 
 const SCRATCHPAD_KEY_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/;
 
+interface IScratchpadLimits {
+  maxValueChars: number;
+  maxEntries: number;
+  maxTotalChars: number;
+}
+
+function scratchpadLimits(context: IToolContext): IScratchpadLimits {
+  try {
+    const config = (context.services as { configurationService?: import('../../environment-settings/IConfigurationService.js').IConfigurationService } | null)
+      ?.configurationService;
+    return {
+      maxValueChars: config?.agentScratchpadMaxValueChars ?? MAX_SCRATCHPAD_VALUE_CHARS,
+      maxEntries: config?.agentScratchpadMaxEntries ?? MAX_SCRATCHPAD_ENTRIES,
+      maxTotalChars: config?.agentScratchpadMaxTotalChars ?? MAX_SCRATCHPAD_TOTAL_CHARS
+    };
+  } catch {
+    return {
+      maxValueChars: MAX_SCRATCHPAD_VALUE_CHARS,
+      maxEntries: MAX_SCRATCHPAD_ENTRIES,
+      maxTotalChars: MAX_SCRATCHPAD_TOTAL_CHARS
+    };
+  }
+}
+
 function validateKey(raw: unknown): { key: string } | { error: string } {
   const key = typeof raw === 'string' ? raw.trim() : '';
   if (!SCRATCHPAD_KEY_PATTERN.test(key)) {
@@ -48,30 +72,31 @@ export class ScratchpadWriteTool implements IAgentTool {
     }
     const { key } = keyResult;
 
+    const limits = scratchpadLimits(context);
     const value = typeof input['value'] === 'string' ? input['value'] : '';
     if (value.length === 0) {
       return Promise.resolve({ ok: false, content: 'The value parameter is required.' });
     }
-    if (value.length > MAX_SCRATCHPAD_VALUE_CHARS) {
+    if (value.length > limits.maxValueChars) {
       return Promise.resolve({
         ok: false,
-        content: `The value is too long (max ${MAX_SCRATCHPAD_VALUE_CHARS} characters).`
+        content: `The value is too long (max ${limits.maxValueChars} characters).`
       });
     }
 
     const pad = context.scratchpad;
-    if (!pad.has(key) && pad.size >= MAX_SCRATCHPAD_ENTRIES) {
+    if (!pad.has(key) && pad.size >= limits.maxEntries) {
       return Promise.resolve({
         ok: false,
-        content: `The scratchpad already holds ${MAX_SCRATCHPAD_ENTRIES} notes; clear or overwrite one first.`
+        content: `The scratchpad already holds ${limits.maxEntries} notes; clear or overwrite one first.`
       });
     }
 
     const existingChars = pad.get(key)?.length ?? 0;
-    if (scratchpadTotalChars(pad) - existingChars + value.length > MAX_SCRATCHPAD_TOTAL_CHARS) {
+    if (scratchpadTotalChars(pad) - existingChars + value.length > limits.maxTotalChars) {
       return Promise.resolve({
         ok: false,
-        content: `The scratchpad would exceed its ${MAX_SCRATCHPAD_TOTAL_CHARS} character total; clear or shorten notes first.`
+        content: `The scratchpad would exceed its ${limits.maxTotalChars} character total; clear or shorten notes first.`
       });
     }
 

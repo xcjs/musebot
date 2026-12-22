@@ -7,7 +7,7 @@
 // media_describe: set a record's filename and/or description.
 // media_import: store text, base64, or hex data as a new registry object.
 
-import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, MAX_MEDIA_TOTAL_BYTES, tryRegisterMedia } from './IAgentTool.js';
+import { allocateMediaId, getMediaRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, MAX_MEDIA_TOTAL_BYTES, mediaCleanupNudge, mediaObjectCapBytes, tryRegisterMedia } from './IAgentTool.js';
 import { resolveContentType } from './MediaContentType.js';
 
 // Lists every held media record with its descriptor metadata.
@@ -26,17 +26,42 @@ export class MediaListTool implements IAgentTool {
     const heldBytes = records.reduce((sum, record) => sum + record.bytes.length, 0);
 
     if (records.length === 0) {
-      return Promise.resolve({ ok: true, content: 'No media is currently held in memory.' });
+      const nudge = mediaCleanupNudge(context);
+      return Promise.resolve({
+        ok: true,
+        content: ['No media is currently held in memory.', ...(nudge.length > 0 ? [nudge] : [])].join('\n')
+      });
     }
 
-    const lines = records.map(record => [
-      `${record.id}: ${record.filename} (${record.contentType}, ${record.bytes.length} bytes)`,
-      `  source: ${record.sourceTool}`,
-      `  description: ${record.description ?? '(none)'}`
-    ].join('\n'));
+    const lines = records.map(record => {
+      const kind = record.kind !== undefined ? `, kind ${record.kind}` : '';
+      const meta: string[] = [
+        `${record.id}: ${record.filename} (${record.contentType}${kind}, ${record.bytes.length} bytes)`,
+        `  source: ${record.sourceTool}`,
+        `  description: ${record.description ?? '(none)'}`
+      ];
+      if (record.createdAt !== undefined) {
+        meta.push(`  created: ${record.createdAt}${record.lastAccessedAt !== undefined ? `, last accessed: ${record.lastAccessedAt}` : ''}`);
+      }
+      if (record.requestedBy !== undefined && record.requestedBy !== null) {
+        meta.push(`  requested by: ${record.requestedBy.username} (${record.requestedBy.userId}), delivered: ${record.delivered === true}`);
+      }
+      if (context.mediaStore?.isPinned(record.id) === true) {
+        meta.push('  pinned by an active job');
+      }
+      return meta.join('\n');
+    });
 
-    lines.push(`total: ${records.length} record(s), ${heldBytes} bytes `
-      + `(per-file cap ${MAX_MEDIA_FILE_BYTES}, session budget ${MAX_MEDIA_TOTAL_BYTES})`);
+    if (context.mediaStore !== undefined) {
+      lines.push(`total: ${records.length} record(s), ${heldBytes} bytes (${context.mediaStore.limitsDescription()})`);
+    } else {
+      lines.push(`total: ${records.length} record(s), ${heldBytes} bytes `
+        + `(per-file cap ${MAX_MEDIA_FILE_BYTES}, session budget ${MAX_MEDIA_TOTAL_BYTES})`);
+    }
+    const nudge = mediaCleanupNudge(context);
+    if (nudge.length > 0) {
+      lines.push(nudge);
+    }
 
     return Promise.resolve({ ok: true, content: lines.join('\n') });
   }
@@ -63,7 +88,7 @@ export class MediaDescribeTool implements IAgentTool {
       return Promise.resolve({ ok: false, content: 'The id parameter is required.' });
     }
 
-    const record: IMediaRecord | undefined = context.mediaRegistry.get(id);
+    const record: IMediaRecord | undefined = getMediaRecord(context, id);
     if (record === undefined) {
       return Promise.resolve({ ok: false, content: `Media id ${id} is not held in memory (see media_list).` });
     }
@@ -83,9 +108,11 @@ export class MediaDescribeTool implements IAgentTool {
       record.description = description;
     }
 
+    const nudge = mediaCleanupNudge(context);
     return Promise.resolve({
       ok: true,
       content: `${record.id}: updated to ${record.filename} — description: ${record.description ?? '(none)'}`
+        + (nudge.length > 0 ? `\n${nudge}` : '')
     });
   }
 }
@@ -110,6 +137,23 @@ export class MediaReleaseTool implements IAgentTool {
     }
 
     if (raw.toLowerCase() === 'all') {
+      if (context.mediaStore !== undefined) {
+        const result = context.mediaStore.releaseAll();
+        const lines = [`Released ${result.released} media record(s); ${result.freed} bytes freed.`];
+        if (result.blocked.length > 0) {
+          lines.push(`Pinned by active jobs and kept: ${result.blocked.join(', ')}.`);
+        }
+        if (context.mediaStore.map.size === 0) {
+          lines.push('The registry is now empty.');
+        } else {
+          lines.push(`${context.mediaStore.map.size} record(s) remain held.`);
+        }
+        const nudgeAll = mediaCleanupNudge(context);
+        if (nudgeAll.length > 0) {
+          lines.push(nudgeAll);
+        }
+        return Promise.resolve({ ok: result.released > 0 || result.blocked.length === 0, content: lines.join('\n') });
+      }
       const count = context.mediaRegistry.size;
       const freed = this.#heldBytes(context);
       context.mediaRegistry.clear();
@@ -124,6 +168,7 @@ export class MediaReleaseTool implements IAgentTool {
 
     const released: string[] = [];
     const missing: string[] = [];
+    const blocked: string[] = [];
     let freed = 0;
 
     for (const id of requested) {
@@ -133,8 +178,16 @@ export class MediaReleaseTool implements IAgentTool {
         continue;
       }
 
+      if (context.mediaStore !== undefined) {
+        const result = context.mediaStore.release(id);
+        if (!result.ok) {
+          blocked.push(result.error ?? `${id}: release refused.`);
+          continue;
+        }
+      } else {
+        context.mediaRegistry.delete(id);
+      }
       freed += record.bytes.length;
-      context.mediaRegistry.delete(id);
       released.push(id);
     }
 
@@ -146,6 +199,13 @@ export class MediaReleaseTool implements IAgentTool {
 
     if (missing.length > 0) {
       lines.push(`Not held in memory: ${missing.join(', ')}.`);
+    }
+    if (blocked.length > 0) {
+      lines.push(...blocked.map(message => `Cannot release: ${message}`));
+    }
+    const nudge = mediaCleanupNudge(context);
+    if (nudge.length > 0) {
+      lines.push(nudge);
     }
 
     return Promise.resolve({ ok: released.length > 0, content: lines.join('\n') });
@@ -218,17 +278,18 @@ export class MediaImportTool implements IAgentTool {
       bytes = decoded.bytes;
     }
 
-    if (bytes.length > MAX_MEDIA_FILE_BYTES) {
+    const maxObjectBytes = mediaObjectCapBytes(context);
+    if (bytes.length > maxObjectBytes) {
       return Promise.resolve({
         ok: false,
-        content: `The stored object is ${bytes.length} bytes, over the ${MAX_MEDIA_FILE_BYTES} byte cap.`
+        content: `The stored object is ${bytes.length} bytes, over the ${maxObjectBytes} byte cap.`
       });
     }
 
     const rawContentType = typeof input['content_type'] === 'string' ? input['content_type'].trim().toLowerCase() : '';
     const contentType = resolveContentType(rawContentType, filename);
     const description = typeof input['description'] === 'string' ? input['description'].trim() : '';
-    const mediaId = `import-${Date.now()}-${this.#mediaCounter++}`;
+    const mediaId = allocateMediaId(context, `import-${Date.now()}-${this.#mediaCounter++}`);
     const record: IMediaRecord = {
       id: mediaId,
       filename,
@@ -245,11 +306,13 @@ export class MediaImportTool implements IAgentTool {
       return Promise.resolve({ ok: false, content: registryError });
     }
 
+    const nudge = mediaCleanupNudge(context);
     return Promise.resolve({
       ok: true,
       media: [record],
       content: `media id: ${mediaId}\nfilename: ${filename}\ncontentType: ${contentType}\nsize: ${bytes.length} bytes `
-        + '(stored in memory — reference it with the chat_reply media_ids attachment parameter, llm_analyze_media, or a ComfyUI workflow media binding).'
+        + '(stored in memory — reference it with the chat_reply media_ids attachment parameter, llm_analyze_media, or {{ mediaStore.' + mediaId + '.* }} templates).'
+        + (nudge.length > 0 ? `\n${nudge}` : '')
     });
   }
 

@@ -386,7 +386,7 @@ describe('AgentLoopTask', () => {
     scriptedResponses = [
       seedTurn(),
       { choices: [{ message: { content: 'here is your image' } }] },
-      { choices: [{ message: { content: '', tool_calls: [{ id: 'call_1', function: { name: 'chat_reply', arguments: '{"text":"","media_ids":["msg-1-a0"]}' } }] } }] },
+      { choices: [{ message: { content: '', tool_calls: [{ id: 'call_1', function: { name: 'chat_reply', arguments: '{"text":"","media_ids":["1"]}' } }] } }] },
       { choices: [{ message: { content: 'all attached' } }] }
     ];
 
@@ -397,8 +397,8 @@ describe('AgentLoopTask', () => {
 
     const reminders = collectReminderBodies();
     expect(reminders[0]?.undelivered).toEqual([
-      { id: 'msg-1-a0', requestedBy: { userId: 'user-1', username: 'tester' } },
-      { id: 'msg-1-a1', requestedBy: { userId: 'user-1', username: 'tester' } }
+      { id: '1', requestedBy: { userId: 'user-1', username: 'tester' } },
+      { id: '2', requestedBy: { userId: 'user-1', username: 'tester' } }
     ]);
     expect(maxRemindersPerRequestBody()).toBe(1);
     expect(reminders.length).toBeGreaterThanOrEqual(1);
@@ -427,7 +427,7 @@ describe('AgentLoopTask', () => {
   it('does not remind when all media was delivered', async (): Promise<void> => {
     scriptedResponses = [
       seedTurn(),
-      { choices: [{ message: { content: '', tool_calls: [{ id: 'call_1', function: { name: 'chat_reply', arguments: '{"text":"here","media_ids":["msg-1-a0","msg-1-a1"]}' } }] } }] },
+      { choices: [{ message: { content: '', tool_calls: [{ id: 'call_1', function: { name: 'chat_reply', arguments: '{"text":"here","media_ids":["1","2"]}' } }] } }] },
       { choices: [{ message: { content: 'delivered and done' } }] }
     ];
 
@@ -455,8 +455,8 @@ describe('AgentLoopTask', () => {
     const reminders = collectReminderBodies();
     expect(reminders).toHaveLength(1);
     expect(reminders[0]?.undelivered).toEqual([
-      { id: 'msg-1-a0', requestedBy: { userId: 'user-1', username: 'tester' } },
-      { id: 'msg-1-a1', requestedBy: { userId: 'user-1', username: 'tester' } }
+      { id: '1', requestedBy: { userId: 'user-1', username: 'tester' } },
+      { id: '2', requestedBy: { userId: 'user-1', username: 'tester' } }
     ]);
   }, 30000);
 
@@ -607,6 +607,359 @@ describe('AgentLoopTask', () => {
 
     expect(requestBodies.length).toBe(1);
     expect(sentReplies).toEqual([]);
+  }, 30000);
+
+  type AgentContextEnvelope = {
+    type?: string;
+    tool?: string;
+    ok?: boolean;
+    result?: string;
+    jobId?: string;
+    kind?: string;
+    status?: string;
+    resultStoreIds?: string[];
+    requester?: Record<string, unknown>;
+    instruction?: string;
+    from?: string;
+    userId?: string;
+    text?: string;
+  };
+
+  function requestEnvelopes(bodyIndex: number): AgentContextEnvelope[] {
+    const parsed = JSON.parse(requestBodies[bodyIndex]) as {
+      messages?: Array<{ role?: string; content?: string }>;
+    };
+    const envelopes: AgentContextEnvelope[] = [];
+    for (const message of parsed.messages ?? []) {
+      if (message.role !== 'user' || typeof message.content !== 'string') {
+        continue;
+      }
+      try {
+        const envelope = JSON.parse(message.content) as AgentContextEnvelope;
+        if (envelope !== null && typeof envelope === 'object') {
+          envelopes.push(envelope);
+        }
+      } catch {
+        continue;
+      }
+    }
+    return envelopes;
+  }
+
+  function toolResults(bodyIndex: number): AgentContextEnvelope[] {
+    return requestEnvelopes(bodyIndex).filter(envelope => envelope.type === 'tool_result');
+  }
+
+  it('resolves mediaStore and scratchpad template references in tool arguments before dispatch', async (): Promise<void> => {
+    const services = makeServices();
+    const store = services.agentMediaStore.getChannelHandle('channel-1');
+    expect(store.register({
+      id: '1',
+      filename: 'note.txt',
+      contentType: 'text/plain',
+      bytes: Buffer.from('hello media'),
+      sourceTool: 'test',
+      sourceDetail: {},
+      delivered: true
+    })).toBeNull();
+
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [{
+              id: 'call_write',
+              function: {
+                name: 'scratchpad_write',
+                arguments: JSON.stringify({ key: 'plan', value: 'step one' })
+              }
+            }]
+          }
+        }]
+      },
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [
+              {
+                id: 'call_media_text',
+                function: {
+                  name: 'encoding_base64',
+                  arguments: JSON.stringify({ mode: 'encode', text: '{{ mediaStore.1.text }}' })
+                }
+              },
+              {
+                id: 'call_scratchpad',
+                function: {
+                  name: 'encoding_base64',
+                  arguments: JSON.stringify({ mode: 'encode', text: '{{ scratchpad.plan }}' })
+                }
+              },
+              {
+                id: 'call_accessors',
+                function: {
+                  name: 'encoding_url',
+                  arguments: JSON.stringify({
+                    mode: 'encode',
+                    text: '{{ mediaStore.1.filename }} {{ mediaStore.1.contentType }} {{ mediaStore.1.size }}'
+                  })
+                }
+              }
+            ]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'templated done' } }] }
+    ];
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(requestBodies).toHaveLength(3);
+    expect(toolResults(2)).toEqual([
+      {
+        type: 'tool_result',
+        tool: 'scratchpad_write',
+        ok: true,
+        result: "Wrote scratchpad note 'plan' (8 chars)."
+      },
+      {
+        type: 'tool_result',
+        tool: 'encoding_base64',
+        ok: true,
+        result: Buffer.from('hello media').toString('base64')
+      },
+      {
+        type: 'tool_result',
+        tool: 'encoding_base64',
+        ok: true,
+        result: Buffer.from('step one').toString('base64')
+      },
+      {
+        type: 'tool_result',
+        tool: 'encoding_url',
+        ok: true,
+        result: 'note.txt%20text%2Fplain%2011'
+      }
+    ]);
+    expect(sentReplies).toEqual(['templated done']);
+  }, 30000);
+
+  it('returns tool_result errors without dispatching when a template reference is missing', async (): Promise<void> => {
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [
+              {
+                id: 'call_missing_media',
+                function: {
+                  name: 'encoding_base64',
+                  arguments: JSON.stringify({ mode: 'encode', text: '{{ mediaStore.99.text }}' })
+                }
+              },
+              {
+                id: 'call_missing_scratchpad',
+                function: {
+                  name: 'scratchpad_read',
+                  arguments: JSON.stringify({ key: '{{ scratchpad.missing }}' })
+                }
+              }
+            ]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'missing refs handled' } }] }
+    ];
+
+    const services = makeServices();
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(toolResults(1)).toEqual([
+      {
+        type: 'tool_result',
+        tool: 'encoding_base64',
+        ok: false,
+        result: 'Media id 99 is not held in memory (see media_list). No media is currently held in this channel.'
+      },
+      {
+        type: 'tool_result',
+        tool: 'scratchpad_read',
+        ok: false,
+        result: "Scratchpad note 'missing' does not exist. The scratchpad is empty."
+      }
+    ]);
+  }, 30000);
+
+  it('skips template resolution for tool rawParameters', async (): Promise<void> => {
+    const services = makeServices();
+    const store = services.agentMediaStore.getChannelHandle('channel-1');
+    expect(store.register({
+      id: '1',
+      filename: 'note.txt',
+      contentType: 'text/plain',
+      bytes: Buffer.from('expanded'),
+      sourceTool: 'test',
+      sourceDetail: {},
+      delivered: true
+    })).toBeNull();
+
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [{
+              id: 'call_json',
+              function: {
+                name: 'encoding_json',
+                arguments: JSON.stringify({ mode: 'encode', text: '{{ mediaStore.1.text }}' })
+              }
+            }]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'raw done' } }] }
+    ];
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(toolResults(1)).toEqual([
+      {
+        type: 'tool_result',
+        tool: 'encoding_json',
+        ok: true,
+        result: '"{{ mediaStore.1.text }}"'
+      }
+    ]);
+  }, 30000);
+
+  it('returns early on an event turn when no job events are pending', async (): Promise<void> => {
+    const services = makeServices();
+    const drainSpy = jest.spyOn(services.agentMediaStore, 'drainJobEvents');
+
+    const task = new AgentLoopTask(services, makeMessage(), { eventTurn: true });
+    await task.process();
+
+    expect(drainSpy).toHaveBeenCalledWith('channel-1');
+    expect(requestBodies).toEqual([]);
+    expect(sentReplies).toEqual([]);
+  }, 30000);
+
+  it('drains pending job events into a normal turn with job_event_note context', async (): Promise<void> => {
+    const services = makeServices();
+    services.agentMediaStore.appendJobEvent('channel-1', {
+      jobId: 'job-1',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: ['1'],
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-1',
+        userId: 'user-1',
+        username: 'tester'
+      }
+    });
+    services.agentMediaStore.appendJobEvent('channel-1', {
+      jobId: 'job-2',
+      kind: 'txt2vid',
+      status: 'failed',
+      resultStoreIds: [],
+      error: 'render failed',
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-1',
+        userId: 'user-1',
+        username: 'tester'
+      }
+    });
+
+    scriptedResponses = [{ choices: [{ message: { content: 'job events acknowledged' } }] }];
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(services.agentMediaStore.peekJobEvents('channel-1')).toEqual([]);
+    expect(requestBodies).toHaveLength(1);
+
+    const envelopes = requestEnvelopes(0);
+    expect(envelopes.map(envelope => envelope.type)).toEqual([
+      'job_event',
+      'job_event',
+      'job_event_note',
+      'user_message'
+    ]);
+    expect(envelopes[0]).toMatchObject({
+      type: 'job_event',
+      jobId: 'job-1',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: ['1'],
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-1',
+        userId: 'user-1',
+        username: 'tester'
+      }
+    });
+    expect(envelopes[1]).toMatchObject({
+      type: 'job_event',
+      jobId: 'job-2',
+      kind: 'txt2vid',
+      status: 'failed',
+      resultStoreIds: [],
+      error: 'render failed'
+    });
+    expect(envelopes[2]?.instruction).toContain('{{ mediaStore.<id>.* }}');
+    expect(envelopes[3]).toMatchObject({
+      type: 'user_message',
+      from: 'tester',
+      userId: 'user-1',
+      text: '<@bot> expand my prompt'
+    });
+    expect(sentReplies).toEqual(['job events acknowledged']);
+  }, 30000);
+
+  it('executes an event turn with only the drained synthetic event context', async (): Promise<void> => {
+    const services = makeServices();
+    services.agentMediaStore.appendJobEvent('channel-1', {
+      jobId: 'job-1',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: ['1'],
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-1',
+        userId: 'user-1',
+        username: 'tester'
+      }
+    });
+
+    scriptedResponses = [{ choices: [{ message: { content: 'event turn complete' } }] }];
+
+    const task = new AgentLoopTask(services, makeMessage(), { eventTurn: true });
+    await task.process();
+
+    expect(services.agentMediaStore.peekJobEvents('channel-1')).toEqual([]);
+    expect(requestBodies).toHaveLength(1);
+
+    const envelopes = requestEnvelopes(0);
+    expect(envelopes.map(envelope => envelope.type)).toEqual(['job_event', 'job_event_note']);
+    expect(envelopes[0]).toMatchObject({
+      type: 'job_event',
+      jobId: 'job-1',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: ['1']
+    });
+    expect(envelopes[1]?.instruction).toContain('Use {{ mediaStore.<id>.* }} templates');
+    expect(envelopes.some(envelope => envelope.type === 'user_message')).toBe(false);
+    expect(sentReplies).toEqual(['event turn complete']);
   }, 30000);
 
   // ---- Streaming (Decision 83, bots[].llm.streamsResponse) ----------------

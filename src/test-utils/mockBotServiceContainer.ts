@@ -3,6 +3,7 @@ import { jest } from '@jest/globals';
 import { BotMode } from '../enums/BotMode.js';
 import { NodeEnvironment } from '../enums/NodeEnvironment.js';
 import { TaskQueueStrategy } from '../enums/TaskQueueStrategy.js';
+import { AgentMediaStore } from '../services/agent/AgentMediaStore.js';
 import type { IConfigurationService } from '../services/environment-settings/IConfigurationService.js';
 import type { IGlobalConfiguration } from '../services/environment-settings/IGlobalConfiguration.js';
 import type { IBotServiceContainer } from '../services/IBotServiceContainer.js';
@@ -114,6 +115,16 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
       llmAgentMaxIterations: 8,
       llmAgentTurnTimeoutSeconds: 120,
       llmAgentTurnRetries: 2,
+      agentMediaStoreMaxObjectBytes: 24 * 1024 * 1024,
+      agentMediaStoreMaxChannelBytes: 96 * 1024 * 1024,
+      agentMediaStoreMaxEntriesPerChannel: 100,
+      agentMediaStoreMaxTotalBytes: 384 * 1024 * 1024,
+      agentMediaStoreIdleTtlMinutes: 1440,
+      agentScratchpadMaxValueChars: 4096,
+      agentScratchpadMaxEntries: 20,
+      agentScratchpadMaxTotalChars: 8000,
+      agentJobMaxHistoryPerChannel: 100,
+      agentJobEventsMaxPending: 50,
       applicationName: 'Musebot',
       isProduction: false
     },
@@ -174,6 +185,16 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     llmAgentMaxIterations: 8,
     llmAgentTurnTimeoutSeconds: 120,
     llmAgentTurnRetries: 2,
+    agentMediaStoreMaxObjectBytes: 24 * 1024 * 1024,
+    agentMediaStoreMaxChannelBytes: 96 * 1024 * 1024,
+    agentMediaStoreMaxEntriesPerChannel: 100,
+    agentMediaStoreMaxTotalBytes: 384 * 1024 * 1024,
+    agentMediaStoreIdleTtlMinutes: 1440,
+    agentScratchpadMaxValueChars: 4096,
+    agentScratchpadMaxEntries: 20,
+    agentScratchpadMaxTotalChars: 8000,
+    agentJobMaxHistoryPerChannel: 100,
+    agentJobEventsMaxPending: 50,
     applicationName: 'Musebot',
     isProduction: false
   };
@@ -225,6 +246,8 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     getCustomInteractionTask: () => null as never,
     getWorkflowMutator: () => null as never,
     getReplyService: () => null as never,
+
+    agentMediaStore: new AgentMediaStore(configurationService as unknown as IConfigurationService, logger),
 
     // Expose mocks for test access
     workflowService: null as never,

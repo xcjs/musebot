@@ -34,6 +34,7 @@ function createMockReplyService(promptWithoutMentions: string): jest.Mocked<Disc
 function createMockServices(replyService: jest.Mocked<DiscordReplyService>): IBotServiceContainer {
   return {
     configurationService: null as never,
+    agentMediaStore: null as never,
     featureService: null as never,
     taskQueue: null as never,
     typingService: null as never,

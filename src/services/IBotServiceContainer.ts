@@ -8,6 +8,7 @@ import {
 import { BotInteraction } from '../enums/BotInteraction.js';
 import { IHttpExchange } from '../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../models/IHttpExchangeWithAttachedData.js';
+import { AgentMediaStore } from './agent/AgentMediaStore.js';
 import { ComfyUiReplyService } from './clients/chat/discord/comfy-ui/ComfyUiReplyService.js';
 import { IActionRowBuilderFactory } from './clients/chat/discord/components/IActionRowBuilderFactory.js';
 import { LlmReplyService } from './clients/chat/discord/llm/LlmReplyService.js';
@@ -60,6 +61,7 @@ export interface IBotServiceContainer {
   parallelizationStrategy: IParallelizationStrategy;
   webContentService: WebContentService;
   llmHostFlavorRegistry: LlmHostFlavorRegistry;
+  agentMediaStore: AgentMediaStore;
 
   getWorkflowMutator(interactionType: BotInteraction, workflow: IWorkflow): IWorkflowMutator;
 

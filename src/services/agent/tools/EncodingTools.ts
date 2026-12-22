@@ -5,8 +5,10 @@
 // encoding_base64: encode UTF-8 text to base64/base64url or decode back.
 // encoding_hex: encode UTF-8 text to lowercase hex or decode back.
 // encoding_url: percent-encode or decode a URL component.
+// encoding_json: encode text as a JSON string literal or decode back.
 
 import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+import { decodeJsonStringLiteral, encodeJsonStringLiteral, LosslessJsonError } from './json-lossless.js';
 
 export const MAX_ENCODING_INPUT_CHARS = 10000;
 export const MAX_ENCODING_OUTPUT_CHARS = 30000;
@@ -182,6 +184,43 @@ export class EncodingUrlTool implements IAgentTool {
       return Promise.resolve(successResult(decodeURIComponent(prepared.text)));
     } catch {
       return Promise.resolve({ ok: false, content: 'The input is not valid URL percent-encoding.' });
+    }
+  }
+}
+
+export class EncodingJsonTool implements IAgentTool {
+  readonly name = 'encoding_json';
+  readonly description = 'Encode plain text as a JSON string literal (including surrounding double quotes, with standard JSON escaping) or decode a JSON string literal back to raw text. mode: "encode" or "decode". Decoding requires a valid JSON string literal and rejects malformed JSON or non-string JSON values with a positioned syntax error. Returns the transformed text.';
+  readonly rawParameters = ['text'];
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      mode: MODE_PROPERTY,
+      text: { type: 'string', description: 'The plain text to encode, or the JSON string literal (with quotes) to decode.' }
+    },
+    required: ['mode', 'text'],
+    additionalProperties: false
+  };
+
+  execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+    const prepared = prepareInput(input);
+    if ('error' in prepared) {
+      return Promise.resolve({ ok: false, content: prepared.error });
+    }
+
+    if (prepared.mode === 'encode') {
+      return Promise.resolve(successResult(encodeJsonStringLiteral(prepared.text)));
+    }
+
+    try {
+      const decoded = decodeJsonStringLiteral(prepared.text);
+      return Promise.resolve(successResult(decoded));
+    } catch (error) {
+      if (error instanceof LosslessJsonError) {
+        return Promise.resolve({ ok: false, content: `The input is not a valid JSON string: ${error.message}.` });
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      return Promise.resolve({ ok: false, content: `The input is not a valid JSON string: ${message}.` });
     }
   }
 }

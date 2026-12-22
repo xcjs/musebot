@@ -9,10 +9,14 @@ Enable it per bot in `config.jsonc`:
 "mode": "agent"
 ```
 
-The loop's iteration cap is configurable via `bots[].llm.agentMaxIterations`
-(maximum LLM turns per conversational turn; default 8). Each LLM turn is
-bounded by `bots[].llm.agentTurnTimeoutSeconds` (default 120; 0 disables) and
-failed turns retry `bots[].llm.agentTurnRetries` times (default 2) on timeout,
+Agent-mode settings are grouped under `bots[].agent.*` (per bot, alongside
+`bots[].llm` / `bots[].comfyUi`). The loop's iteration cap is configurable via
+`bots[].agent.maxIterations` (maximum LLM turns per conversational turn;
+default 8; legacy `bots[].llm.agentMaxIterations` is still read as a fallback).
+Each LLM turn is bounded by `bots[].agent.turnTimeoutSeconds` (default 120; 0
+disables; legacy `bots[].llm.agentTurnTimeoutSeconds` fallback) and failed turns
+retry `bots[].agent.turnRetries` times (default 2; legacy
+`bots[].llm.agentTurnRetries` fallback) on timeout,
 HTTP 5xx, or HTTP 429 with a short backoff — other client errors (4xx) fail
 the turn immediately. This keeps a cold model window (llama.cpp
 `--sleep-idle-seconds`, Ollama `keep_alive`) from hanging a queued task
@@ -46,18 +50,33 @@ arrives — renders are still queue-native task segments.
   negotiation) and `web_search` across the bundled providers (the
   Wikipedia / Stack Exchange / Hacker News verticals; see
   `web_search_list_providers`). Pagination supported.
-- **Media registry** — everything the agent holds in memory this session
-  (fetched attachments, web downloads, render outputs, imported text/binary
-  objects): `media_list` (ids, filenames, content types, sizes, descriptions,
-  budget), `media_describe` (set a record's filename/description),
-  `media_import` (store UTF-8 text or decoded base64/hex data as a new object
-  under the same media caps), and `media_release` (drop records to free the
-  registry budget). Registry media is what `chat_reply` attaches,
-  `llm_analyze_media` inspects, and ComfyUI workflow bindings consume.
+- **Media registry** — a persistent in-memory per-channel media store shared
+  across users in that bot+channel for the process lifetime (never written to
+  disk; cleared on restart). Everything the agent holds — fetched attachments,
+  web downloads, render outputs, imported text/binary objects — is stored as
+  bytes with filename/content-type metadata under autoincrementing integer ids.
+  `media_list` (ids, metadata, sizes, limits, cleanup candidates),
+  `media_describe` (set a record's filename/description), `media_import` (store
+  UTF-8 text or decoded base64/hex data), and `media_release` (drop records to
+  free budget; pinned job inputs are refused) operate on it; add/read results
+  include a cleanup nudge. Limits live under `bots[].agent.mediaStore.*`
+  (`maxObjectBytes`, `maxChannelBytes`, `maxEntriesPerChannel`,
+  `maxTotalBytes`, `idleTtlMinutes`). Registry media is what `chat_reply`
+  attaches, `llm_analyze_media` inspects, and ComfyUI workflow bindings consume.
 - **Media delivery** — rendered media reaches the user only through
   `chat_reply` with media ids. Media-producing tools hint at this in their
   results, and the agent is reminded once per turn about still-unsent media
-  before it finishes; unsent media expires when the turn ends.
+  before it finishes.
+- **Templating and JSON** — all tool string inputs pass through a single-pass
+  Mustache-style template pass supporting `{{ mediaStore.<id> }}` /
+  `{{ mediaStore.<id>.<accessor> }}` (`.text`, `.json`, `.base64`,
+  `.base64url`, `.hex`, `.uint8array`, `.filename`, `.contentType`, `.size`) and
+  `{{ scratchpad.<key> }}`; `\\{{` escapes a literal tag and tool-declared raw
+  parameters skip the pass. `mustache_check` / `mustache_build` /
+  `mustache_apply` validate, build contexts for, and render templates;
+  `json_check` / `json_get` / `json_build` validate, extract from, and build
+  lossless JSON (large integers preserved); `encoding_json` encodes/decodes JSON
+  string literals.
 - **Memory** — when long-term memory is enabled and you opted in via `/memory`:
   `memory_search`, `memory_read`, `memory_list`, `memory_create`,
   `memory_update`, `memory_delete`. Everything is author-scoped; there is no
@@ -69,16 +88,24 @@ arrives — renders are still queue-native task segments.
 - **ComfyUI** — when hosts + workflows are configured: list/read/create/
   update/delete/validate workflows (readonly protects the bundled examples and
   anything the agent locked with `file_mark_readonly` — one-way, validation-
-  gated), `comfyui_execute_workflow` (an array of per-render parameter sets —
-  up to 10 renders per call (Discord's per-message attachment limit), one line
-  of output per render — with optional
-  variation toggles `randomize_prompt` / `expand_prompt` / `adjust_guidance`,
-  seed/prompt overrides, and optional media binding via `media_id`),
-  `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
-  `comfyui_list_jobs` / `comfyui_fetch_results` / `comfyui_interrupt` /
-  `comfyui_system_stats` / `comfyui_estimate`.
-- **LLM** — `llm_list_models`, `llm_subagent` (one-shot completion, optional
-  per-call model), `llm_analyze_media` (vision on fetched image attachments).
+  gated), `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
+  `comfyui_fetch_results` / `comfyui_system_stats` / `comfyui_estimate`.
+  Renders are submitted explicitly through `taskqueue_enqueue` (catalog
+  workflow or graph JSON, optional prompt/seed/size/steps/cfgScale overrides,
+  variation toggles, and `media_id` binding), returning a job id immediately;
+  results park into the media store when the job settles.
+- **Task queue** — `taskqueue_list` (queue channels and jobs scoped to this
+  bot/channel), `taskqueue_enqueue` (`comfyui_render` or `llm_subagent`;
+  queued workflows/graphs may reference stored media via deferred templating),
+  and `taskqueue_remove` (cancel owned queued/running jobs or delete settled
+  history). Running ComfyUI cancellations interrupt the owned render. Job
+  settlement posts a completion event to the channel's agent inbox, which
+  triggers a follow-up agent turn (and pending events drain into the next
+  normal turn), so the agent can attach the parked results.
+- **LLM** — `llm_list_models`, queued LLM subagent jobs via
+  `taskqueue_enqueue` (one-shot completion, optional per-call model; result
+  text parked in the media store), `llm_analyze_media` (vision on fetched image
+  attachments).
 - **Math** — `math_random_number` draws a random number within bounds the
   model picks (an integer inclusive of both ends by default; fractional with
   `integer: false`); `math_calculate` safely evaluates arithmetic expressions
@@ -91,13 +118,16 @@ arrives — renders are still queue-native task segments.
   `mode: "encode" | "decode"`: `encoding_base64` (standard base64 or unpadded
   base64url with `url_safe: true`; decoding accepts both and ignores
   whitespace), `encoding_hex` (lowercase hex; decoding ignores whitespace and
-  an optional `0x` prefix), and `encoding_url` (percent-encoding with
-  `encodeURIComponent` semantics; `+` stays a literal plus). Decoding rejects
-  malformed input and non-UTF-8 bytes. Encoded output is text; use
-  `media_import` to store it as a registry media object.
+  an optional `0x` prefix), `encoding_url` (percent-encoding with
+  `encodeURIComponent` semantics; `+` stays a literal plus), and `encoding_json`
+  (JSON string literal escape/unescape). Decoding rejects malformed input and
+  non-UTF-8 bytes. Encoded output is text; use `media_import` to store it as a
+  registry media object.
 - **Scratchpad** — ephemeral per-conversation notes (`scratchpad_write`,
   `scratchpad_read`, `scratchpad_clear`) the agent can use for plans and
-  intermediate bookkeeping; notes are discarded when the task ends.
+  intermediate bookkeeping; notes are discarded when the task ends. Limits live
+  under `bots[].agent.scratchpad.*` (`maxValueChars`, `maxEntries`,
+  `maxTotalChars`).
 
 ## Hard limits
 

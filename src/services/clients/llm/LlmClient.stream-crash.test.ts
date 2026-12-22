@@ -74,6 +74,16 @@ function createMockConfigurationService(port: number): IConfigurationService {
     llmAgentMaxIterations: 8,
     llmAgentTurnTimeoutSeconds: 120,
     llmAgentTurnRetries: 2,
+    agentMediaStoreMaxObjectBytes: 25165824,
+    agentMediaStoreMaxChannelBytes: 100663296,
+    agentMediaStoreMaxEntriesPerChannel: 100,
+    agentMediaStoreMaxTotalBytes: 402653184,
+    agentMediaStoreIdleTtlMinutes: 1440,
+    agentScratchpadMaxValueChars: 4096,
+    agentScratchpadMaxEntries: 20,
+    agentScratchpadMaxTotalChars: 8000,
+    agentJobMaxHistoryPerChannel: 100,
+    agentJobEventsMaxPending: 50,
     applicationName: 'Musebot',
     isProduction: false,
   };
@@ -82,6 +92,7 @@ function createMockConfigurationService(port: number): IConfigurationService {
 function createMockServices(configurationService: IConfigurationService, logger: jest.Mocked<ILogger>): IBotServiceContainer {
   return {
     configurationService,
+    agentMediaStore: null as never,
     featureService: null as never,
     taskQueue: null as never,
     typingService: null as never,

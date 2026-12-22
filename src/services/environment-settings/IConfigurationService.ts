@@ -47,6 +47,17 @@ export interface IConfigurationService {
   get llmAgentTurnTimeoutSeconds(): number;
   get llmAgentTurnRetries(): number;
 
+  agentMediaStoreMaxObjectBytes: number;
+  agentMediaStoreMaxChannelBytes: number;
+  agentMediaStoreMaxEntriesPerChannel: number;
+  agentMediaStoreMaxTotalBytes: number;
+  agentMediaStoreIdleTtlMinutes: number;
+  agentScratchpadMaxValueChars: number;
+  agentScratchpadMaxEntries: number;
+  agentScratchpadMaxTotalChars: number;
+  agentJobMaxHistoryPerChannel: number;
+  agentJobEventsMaxPending: number;
+
   applicationName: string;
   isProduction: boolean;
 }

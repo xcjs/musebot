@@ -78,6 +78,7 @@ function createMockServices(
 ): IBotServiceContainer {
   return {
     configurationService: config,
+    agentMediaStore: null as never,
     featureService,
     taskQueue,
     typingService: null as never,

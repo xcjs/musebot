@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   EncodingBase64Tool,
   EncodingHexTool,
+  EncodingJsonTool,
   EncodingUrlTool,
   MAX_ENCODING_INPUT_CHARS,
   MAX_ENCODING_OUTPUT_CHARS
@@ -111,8 +112,67 @@ describe('EncodingUrlTool', () => {
   });
 });
 
+describe('EncodingJsonTool', () => {
+  const tool = new EncodingJsonTool();
+
+  it('encodes and decodes JSON string literals with standard escaping', async () => {
+    const original = 'Line 1\n"quoted" \\ \t\u0001 🎉';
+    const encoded = await tool.execute({ mode: 'encode', text: original }, makeContext());
+    expect(encoded).toEqual({ ok: true, content: '"Line 1\\n\\"quoted\\" \\\\ \\t\\u0001 🎉"' });
+
+    const decoded = await tool.execute({ mode: 'decode', text: encoded.content }, makeContext());
+    expect(decoded).toEqual({ ok: true, content: original });
+  });
+
+  it('handles empty and unicode payloads and marks text as raw', async () => {
+    expect(tool.rawParameters).toEqual(['text']);
+    expect(tool.name).toBe('encoding_json');
+    expect(tool.parameters.required).toEqual(['mode', 'text']);
+
+    const empty = await tool.execute({ mode: 'encode', text: '""' }, makeContext());
+    expect(empty).toEqual({ ok: true, content: '"\\"\\""' });
+    expect(await tool.execute({ mode: 'decode', text: '"\\"\\""' }, makeContext()))
+      .toEqual({ ok: true, content: '""' });
+
+    const unicode = await tool.execute({ mode: 'encode', text: '\ud800 🎉' }, makeContext());
+    expect(unicode).toEqual({ ok: true, content: '"\\ud800 🎉"' });
+    expect(await tool.execute({ mode: 'decode', text: '"\\ud800\\ud83c\\udf89"' }, makeContext()))
+      .toEqual({ ok: true, content: '\ud800🎉' });
+  });
+
+  it('rejects malformed JSON, non-string roots, and trailing content with positions', async () => {
+    const malformed = await tool.execute({ mode: 'decode', text: '"abc' }, makeContext());
+    expect(malformed.ok).toBe(false);
+    expect(malformed.content).toContain('not a valid JSON string');
+    expect(malformed.content).toContain('line 1, column 1 (offset 0)');
+
+    const nonString = await tool.execute({ mode: 'decode', text: '{"a":1}' }, makeContext());
+    expect(nonString.ok).toBe(false);
+    expect(nonString.content).toContain('Expected a JSON string literal');
+    expect(nonString.content).toContain('JSON object');
+
+    const trailing = await tool.execute({ mode: 'decode', text: '"a" "b"' }, makeContext());
+    expect(trailing.ok).toBe(false);
+    expect(trailing.content).toContain('Unexpected trailing content');
+    expect(trailing.content).toContain('offset 4');
+  });
+
+  it('caps input and encoded output sizes through the shared encoding limits', async () => {
+    const tooLong = await tool.execute({ mode: 'encode', text: 'a'.repeat(MAX_ENCODING_INPUT_CHARS + 1) }, makeContext());
+    expect(tooLong.ok).toBe(false);
+    expect(tooLong.content).toContain('too long');
+
+    const escaping = await tool.execute(
+      { mode: 'encode', text: '\u0000'.repeat(Math.floor(MAX_ENCODING_OUTPUT_CHARS / 6) + 1) },
+      makeContext()
+    );
+    expect(escaping.ok).toBe(false);
+    expect(escaping.content).toContain('encoded result is too long');
+  });
+});
+
 describe('encoding tool parameter validation', () => {
-  const tools = [new EncodingBase64Tool(), new EncodingHexTool(), new EncodingUrlTool()];
+  const tools = [new EncodingBase64Tool(), new EncodingHexTool(), new EncodingUrlTool(), new EncodingJsonTool()];
 
   it('rejects missing text and invalid modes', async () => {
     for (const tool of tools) {

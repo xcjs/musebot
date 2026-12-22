@@ -13,6 +13,7 @@ import { BotMode } from '../enums/BotMode.js';
 import { IHttpExchange } from '../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../models/IHttpExchangeWithAttachedData.js';
 import { AgentLoopTask } from './agent/AgentLoopTask.js';
+import { AgentMediaStore } from './agent/AgentMediaStore.js';
 import { ComfyUiReplyService } from './clients/chat/discord/comfy-ui/ComfyUiReplyService.js';
 import { ActionRowBuilderFactory } from './clients/chat/discord/components/ActionRowBuilderFactory.js';
 import { IActionRowBuilderFactory } from './clients/chat/discord/components/IActionRowBuilderFactory.js';
@@ -166,6 +167,11 @@ export class BotServiceContainer implements IBotServiceContainer {
       this.#llmHostFlavorRegistry = new LlmHostFlavorRegistry(this.getLogger('LlmHostFlavorRegistry'));
     }
     return this.#llmHostFlavorRegistry;
+  }
+
+  readonly #agentMediaStore: AgentMediaStore;
+  get agentMediaStore(): AgentMediaStore {
+    return this.#agentMediaStore;
   }
 
   // Transients -------------------------------------------------------------/
@@ -395,9 +401,69 @@ export class BotServiceContainer implements IBotServiceContainer {
     return this.#globalServiceContainer.getTaskChannelPostProcessor(this, channelName);
   }
 
+  #registerAgentJobSettlementHandler(): void {
+    this.taskQueue.addJobSettledHandler((job, _task) => {
+      const owner = job.owner;
+      if (owner === null || owner.botId !== this.#configurationService.botId) {
+        return;
+      }
+
+      const handle = this.#agentMediaStore.getChannelHandle(owner.channelId);
+      handle.unpinByJob(job.id);
+      const overflow = job.error !== undefined && job.error.startsWith('store_overflow');
+      const event = this.#agentMediaStore.appendJobEvent(owner.channelId, {
+        jobId: job.id,
+        kind: job.kind,
+        status: job.status,
+        resultStoreIds: job.resultStoreIds,
+        ...(job.error !== undefined ? { error: job.error } : {}),
+        ...(overflow ? { cleanupHint: handle.cleanupNudge() } : {}),
+        requester: {
+          botId: owner.botId,
+          channelId: owner.channelId,
+          ...(owner.userId !== undefined ? { userId: owner.userId } : {}),
+          ...(owner.username !== undefined ? { username: owner.username } : {})
+        }
+      });
+
+      if (this.#configurationService.botFunction !== BotMode.Agent) {
+        return;
+      }
+
+      void this.#dispatchAgentEventTurn(event.jobId, owner.channelId, owner.originMessageId ?? null).catch((error: unknown) => {
+        this.getLogger('BotServiceContainer').warn(`Could not dispatch follow-up agent turn for job ${job.id}:`, error);
+      });
+    });
+  }
+
+  async #dispatchAgentEventTurn(jobId: string, channelId: string, originMessageId: string | null): Promise<void> {
+    if (originMessageId === null) {
+      return;
+    }
+
+    try {
+      const channel = await this.#discordClient.channels.fetch(channelId);
+      if (channel === null) {
+        return;
+      }
+      const message = await (channel as unknown as {
+        messages?: { fetch(id: string): Promise<DiscordMessage> };
+      }).messages?.fetch(originMessageId);
+      if (message === undefined) {
+        return;
+      }
+      const task = new AgentLoopTask(this, message, { eventTurn: true }) as BaseTask<unknown>;
+      this.taskQueue.add(task);
+    } catch (error) {
+      this.getLogger('BotServiceContainer').warn(`Could not fetch origin message for job ${jobId}; the job_event remains in the channel inbox for the next agent turn:`, error);
+    }
+  }
+
   constructor(globalContainer: GlobalServiceContainer, botConfig: IBotConfig) {
     this.#globalServiceContainer = globalContainer;
     this.#configurationService = new ConfigurationService(botConfig);
+    this.#agentMediaStore = new AgentMediaStore(this.#configurationService, this.getLogger('AgentMediaStore'));
+    this.#registerAgentJobSettlementHandler();
     this.#workflowService = new WorkflowService(this.getLogger('WorkflowService'), botConfig.botId);
     this.#webContentService = new WebContentService(this.getLogger('WebContentService'));
     this.#featureService = new FeatureService(this);

@@ -23,7 +23,7 @@ import {
 
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
 import { toAttachmentBuilders } from './ComfyUiTools.js';
-import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, tryRegisterMedia } from './IAgentTool.js';
+import { allocateMediaId, getMediaRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, mediaObjectCapBytes, tryRegisterMedia } from './IAgentTool.js';
 
 const MAX_FETCH = 100;
 
@@ -246,13 +246,14 @@ export class ChatReadMessageTool implements IAgentTool {
       `content: ${message.content}`
     ];
 
+    const maxObjectBytes = mediaObjectCapBytes(context);
     let index = 0;
     for (const attachment of message.attachments.values()) {
       const metaLine = `attachment: ${attachment.name} (${attachment.contentType ?? 'unknown'}, ${attachment.size}B)`;
 
       // Size cap (builder call, Decision 28).
-      if (attachment.size > MAX_MEDIA_FILE_BYTES) {
-        lines.push(`${metaLine} — skipped: over the ${MAX_MEDIA_FILE_BYTES} byte in-memory cap.`);
+      if (attachment.size > maxObjectBytes) {
+        lines.push(`${metaLine} — skipped: over the ${maxObjectBytes} byte in-memory cap.`);
         continue;
       }
 
@@ -265,9 +266,13 @@ export class ChatReadMessageTool implements IAgentTool {
           }
 
           const buffer = Buffer.from(await response.arrayBuffer());
-          const mediaId = `${message.id}-a${index++}`;
+          if (buffer.length > maxObjectBytes) {
+            lines.push(`${metaLine} — skipped: over the ${maxObjectBytes} byte in-memory cap.`);
+            continue;
+          }
+          const mediaId = allocateMediaId(context, `${message.id}-a${index++}`);
 
-          const budgetError = tryRegisterMedia(context, {
+          const record: IMediaRecord = {
             id: mediaId,
             filename: attachment.name ?? `attachment-${mediaId}`,
             contentType: attachment.contentType ?? 'application/octet-stream',
@@ -276,20 +281,26 @@ export class ChatReadMessageTool implements IAgentTool {
             sourceDetail: { messageId: message.id, url: attachment.url },
             description: `Discord attachment from message ${message.id}.`,
             requestedBy: { userId: context.userId, username: context.username }
-          });
+          };
+          const budgetError = tryRegisterMedia(context, record);
 
           if (budgetError !== null) {
             lines.push(`${metaLine} — skipped: ${budgetError}`);
             continue;
           }
 
-          lines.push(`${metaLine} — media id ${mediaId} (${buffer.length} bytes held in memory).`);
+          attachments.push(record);
+          lines.push(`${metaLine} — media id ${record.id} (${buffer.length} bytes held in memory).`);
         } catch (error) {
           lines.push(`${metaLine} — download error: ${(error as Error).message}`);
         }
       }
     }
 
+    const nudge = mediaCleanupNudge(context);
+    if (nudge.length > 0) {
+      lines.push(nudge);
+    }
     return { ok: true, media: attachments.length > 0 ? attachments : undefined, content: lines.join('\n') };
   }
 }
@@ -561,7 +572,7 @@ export class ChatReplyTool implements IAgentTool {
       ? (input['media_ids'] as unknown[]).map(id => (typeof id === 'string' ? id : '')).filter(id => id.length > 0).slice(0, 9)
       : [];
 
-    const missing = mediaIdList.filter(id => !context.mediaRegistry.has(id));
+    const missing = mediaIdList.filter(id => getMediaRecord(context, id) === undefined);
     if (missing.length > 0) {
       return { ok: false, content: `Unknown media id(s): ${missing.join(', ')}.` };
     }

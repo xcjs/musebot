@@ -31,7 +31,7 @@ import { ResourceType } from '../../parallelization/ResourceType.js';
 import { TaskStatus } from '../../tasks/enums/TaskStatus.js';
 import { ITaskQueue } from '../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../tasks/models/BaseTask.js';
-import { IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, tryRegisterMedia } from './IAgentTool.js';
+import { allocateMediaId, IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, tryRegisterMedia } from './IAgentTool.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
 
 // Delivery coaching: appended to ComfyUI tool results that carry media ids so
@@ -730,7 +730,7 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
 
           const blob = await fetchMediaBlob(client, item.filename, item.subfolder ?? '', item.type ?? 'output');
 
-          const mediaId = `${promptId}-${index++}`;
+          const mediaId = allocateMediaId(context, `${promptId}-${index++}`);
           const filename = item.filename;
           const record: IMediaRecord = {
             id: mediaId,
@@ -749,7 +749,7 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
             continue;
           }
 
-          lines.push(`media: ${mediaId} (${filename}, ${blob.length} bytes)`);
+          lines.push(`media: ${record.id} (${filename}, ${blob.length} bytes)`);
           media.push(record);
         }
       }
@@ -760,6 +760,10 @@ export class ComfyUiFetchResultsTool implements IAgentTool {
     }
 
     lines.push(MEDIA_DELIVERY_HINT);
+    const nudge = mediaCleanupNudge(context);
+    if (nudge.length > 0) {
+      lines.push(nudge);
+    }
 
     return { ok: true, media, content: `Fetched ${media.length} output(s):\n${lines.join('\n')}` };
   }

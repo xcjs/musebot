@@ -245,31 +245,6 @@
         // Set it to 0 to disable the reasoning view entirely.
         // "reasoningViewLines": 25,
 
-        // Maximum number of agent-loop LLM turns per conversational turn.
-        // Only applies to bots running "mode": "agent".
-        // Required: Optional
-        // Default:  8
-        // Type:     Integer
-        // "agentMaxIterations": 8,
-
-        // How long a single agent-loop LLM POST may take (per attempt),
-        // in seconds. Prevents a cold model window (llama.cpp
-        // --sleep-idle-seconds, Ollama keep_alive) from hanging a queued
-        // agent task indefinitely. Only applies to agent mode.
-        // Required: Optional
-        // Default:  120
-        // Type:     Integer
-        // Set it to 0 to disable the per-turn timeout entirely.
-        // "agentTurnTimeoutSeconds": 120,
-
-        // How many times a failed agent-loop LLM turn retries (on timeout,
-        // HTTP 5xx, or HTTP 429) with a short backoff. Other 4xx client
-        // errors are never retried. Only applies to agent mode.
-        // Required: Optional
-        // Default:  2
-        // Type:     Integer
-        // "agentTurnRetries": 2,
-
         // The number of similar memories to retrieve from the vector store when
         // augmenting the LLM prompt. Only applies when embeddingModel is set.
         // Required: Optional
@@ -295,6 +270,79 @@
         // Type:     Number
         // "contextCompressionThreshold": 0.75
       },
+
+      // Per-bot agent-mode settings (only applies to bots running
+      // "mode": "agent"). Legacy bots[].llm.agentMaxIterations,
+      // agentTurnTimeoutSeconds, and agentTurnRetries are still accepted as
+      // fallbacks for the corresponding fields below.
+      // "agent": {
+      //   // Maximum number of agent-loop LLM turns per conversational turn.
+      //   // Required: Optional
+      //   // Default:  8
+      //   // Type:     Integer
+      //   "maxIterations": 8,
+      //
+      //   // How long a single agent-loop LLM POST may take (per attempt),
+      //   // in seconds. Prevents a cold model window (llama.cpp
+      //   // --sleep-idle-seconds, Ollama keep_alive) from hanging a queued
+      //   // agent task indefinitely. Set it to 0 to disable the per-turn
+      //   // timeout entirely.
+      //   // Required: Optional
+      //   // Default:  120
+      //   // Type:     Integer
+      //   "turnTimeoutSeconds": 120,
+      //
+      //   // How many times a failed agent-loop LLM turn retries (on timeout,
+      //   // HTTP 5xx, or HTTP 429) with a short backoff. Other 4xx client
+      //   // errors are never retried.
+      //   // Required: Optional
+      //   // Default:  2
+      //   // Type:     Integer
+      //   "turnRetries": 2,
+      //
+      //   // Per-channel persistent in-memory media store limits.
+      //   "mediaStore": {
+      //     // Maximum size of a single stored object in bytes.
+      //     // Default: 25165824 (24 MiB)
+      //     "maxObjectBytes": 25165824,
+      //     // Maximum total bytes held by one channel's store.
+      //     // Default: 100663296 (96 MiB)
+      //     "maxChannelBytes": 100663296,
+      //     // Maximum number of entries held by one channel's store.
+      //     // Default: 100
+      //     "maxEntriesPerChannel": 100,
+      //     // Maximum total bytes held across all channels for this bot.
+      //     // Default: 402653184 (384 MiB)
+      //     "maxTotalBytes": 402653184,
+      //     // Idle entries untouched for this many minutes are evicted
+      //     // (0 disables idle eviction).
+      //     // Default: 1440 (24 hours)
+      //     "idleTtlMinutes": 1440
+      //   },
+      //
+      //   // Per-task scratchpad limits.
+      //   "scratchpad": {
+      //     // Default: 4096
+      //     "maxValueChars": 4096,
+      //     // Default: 20
+      //     "maxEntries": 20,
+      //     // Default: 8000
+      //     "maxTotalChars": 8000
+      //   },
+      //
+      //   // Task-queue job history retained per channel.
+      //   // Default: 100
+      //   "jobs": {
+      //     "maxHistoryPerChannel": 100
+      //   },
+      //
+      //   // Pending job-completion events retained per channel before the
+      //   // oldest are dropped.
+      //   // Default: 50
+      //   "jobEvents": {
+      //     "maxPending": 50
+      //   }
+      // },
 
       // Multi-modal settings for cross-capable features.
       "multiModal": {

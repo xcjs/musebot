@@ -219,18 +219,71 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get llmAgentMaxIterations(): number {
-    return this.#botConfig.llm?.agentMaxIterations
+    return this.#botConfig.agent?.maxIterations
+      ?? this.#botConfig.llm?.agentMaxIterations
       ?? 8;
   }
 
   get llmAgentTurnTimeoutSeconds(): number {
-    return this.#botConfig.llm?.agentTurnTimeoutSeconds
+    return this.#botConfig.agent?.turnTimeoutSeconds
+      ?? this.#botConfig.llm?.agentTurnTimeoutSeconds
       ?? 120;
   }
 
   get llmAgentTurnRetries(): number {
-    return this.#botConfig.llm?.agentTurnRetries
+    return this.#botConfig.agent?.turnRetries
+      ?? this.#botConfig.llm?.agentTurnRetries
       ?? 2;
+  }
+
+  get agentMediaStoreMaxObjectBytes(): number {
+    return this.#botConfig.agent?.mediaStore?.maxObjectBytes
+      ?? 24 * 1024 * 1024;
+  }
+
+  get agentMediaStoreMaxChannelBytes(): number {
+    return this.#botConfig.agent?.mediaStore?.maxChannelBytes
+      ?? 96 * 1024 * 1024;
+  }
+
+  get agentMediaStoreMaxEntriesPerChannel(): number {
+    return this.#botConfig.agent?.mediaStore?.maxEntriesPerChannel
+      ?? 100;
+  }
+
+  get agentMediaStoreMaxTotalBytes(): number {
+    return this.#botConfig.agent?.mediaStore?.maxTotalBytes
+      ?? 384 * 1024 * 1024;
+  }
+
+  get agentMediaStoreIdleTtlMinutes(): number {
+    return this.#botConfig.agent?.mediaStore?.idleTtlMinutes
+      ?? 1440;
+  }
+
+  get agentScratchpadMaxValueChars(): number {
+    return this.#botConfig.agent?.scratchpad?.maxValueChars
+      ?? 4096;
+  }
+
+  get agentScratchpadMaxEntries(): number {
+    return this.#botConfig.agent?.scratchpad?.maxEntries
+      ?? 20;
+  }
+
+  get agentScratchpadMaxTotalChars(): number {
+    return this.#botConfig.agent?.scratchpad?.maxTotalChars
+      ?? 8000;
+  }
+
+  get agentJobMaxHistoryPerChannel(): number {
+    return this.#botConfig.agent?.jobs?.maxHistoryPerChannel
+      ?? 100;
+  }
+
+  get agentJobEventsMaxPending(): number {
+    return this.#botConfig.agent?.jobEvents?.maxPending
+      ?? 50;
   }
 
   get applicationName(): string {
@@ -251,8 +304,41 @@ export class ConfigurationService implements IConfigurationService {
 
     this.#validateMusebotEnvVars();
     this.#validateMode();
+    this.#validateAgentConfig();
 
     this.#logConfiguration();
+  }
+
+  #validateAgentConfig(): void {
+    const agent = this.#botConfig.agent;
+    if (agent === undefined) {
+      return;
+    }
+
+    const checks: Array<[string, number | undefined]> = [
+      ['agent.maxIterations', agent.maxIterations],
+      ['agent.turnTimeoutSeconds', agent.turnTimeoutSeconds],
+      ['agent.turnRetries', agent.turnRetries],
+      ['agent.mediaStore.maxObjectBytes', agent.mediaStore?.maxObjectBytes],
+      ['agent.mediaStore.maxChannelBytes', agent.mediaStore?.maxChannelBytes],
+      ['agent.mediaStore.maxEntriesPerChannel', agent.mediaStore?.maxEntriesPerChannel],
+      ['agent.mediaStore.maxTotalBytes', agent.mediaStore?.maxTotalBytes],
+      ['agent.mediaStore.idleTtlMinutes', agent.mediaStore?.idleTtlMinutes],
+      ['agent.scratchpad.maxValueChars', agent.scratchpad?.maxValueChars],
+      ['agent.scratchpad.maxEntries', agent.scratchpad?.maxEntries],
+      ['agent.scratchpad.maxTotalChars', agent.scratchpad?.maxTotalChars],
+      ['agent.jobs.maxHistoryPerChannel', agent.jobs?.maxHistoryPerChannel],
+      ['agent.jobEvents.maxPending', agent.jobEvents?.maxPending]
+    ];
+
+    for (const [path, value] of checks) {
+      if (value === undefined) {
+        continue;
+      }
+      if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+        throw new Error(`Invalid ${path}: expected a non-negative integer.`);
+      }
+    }
   }
 
   #validateMusebotEnvVars(): void {
@@ -339,9 +425,9 @@ Detected environment variables: ${envVarList}`);
     this.#log.info(`bots[].llm.contextCompressionThreshold: ${this.llmContextCompressionThreshold}`);
     this.#log.info(`bots[].llm.embeddingInputLimit: ${this.llmEmbeddingInputLimit}`);
     this.#log.info(`bots[].llm.reasoningViewLines: ${this.llmReasoningViewLines}`);
-    this.#log.info(`bots[].llm.agentMaxIterations: ${this.llmAgentMaxIterations}`);
-    this.#log.info(`bots[].llm.agentTurnTimeoutSeconds: ${this.llmAgentTurnTimeoutSeconds}`);
-    this.#log.info(`bots[].llm.agentTurnRetries: ${this.llmAgentTurnRetries}`);
+    this.#log.info(`bots[].agent.maxIterations: ${this.llmAgentMaxIterations}`);
+    this.#log.info(`bots[].agent.turnTimeoutSeconds: ${this.llmAgentTurnTimeoutSeconds}`);
+    this.#log.info(`bots[].agent.turnRetries: ${this.llmAgentTurnRetries}`);
 
     this.#log.info(`bots[].multiModal.randomPrompts: ${this.randomPrompts.join(' | ')}`);
 

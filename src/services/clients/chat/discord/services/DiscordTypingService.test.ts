@@ -58,7 +58,13 @@ describe('TypingService', () => {
       isChannelActive: jest.fn<(_channelName: string) => boolean>().mockReturnValue(false),
       hasChannelTasks: jest.fn<(_channelName: string) => boolean>().mockReturnValue(false),
       hasChannelTaskMatching: jest.fn<(_channelName: string, _predicate: (task: BaseTask<unknown>) => boolean) => boolean>().mockReturnValue(false),
-      add: jest.fn()
+      add: jest.fn(),
+      listChannels: jest.fn<() => string[]>().mockReturnValue([]),
+      listJobs: jest.fn<() => never[]>().mockReturnValue([]),
+      getJob: jest.fn<() => null>().mockReturnValue(null),
+      removeJob: jest.fn<() => { ok: boolean; error?: string }>().mockReturnValue({ ok: false }),
+      reportJobResult: jest.fn(),
+      addJobSettledHandler: jest.fn()
     };
 
     mockLogger = {

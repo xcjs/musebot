@@ -40,11 +40,11 @@ export interface IBotConfig {
     contextCompressionThreshold?: number;
     /** Maximum number of reasoning lines shown in the streaming reasoning view (default 25). */
     reasoningViewLines?: number;
-    /** Maximum number of agent-loop iterations per conversational turn (default 8). */
+    /** @deprecated Use bots[].agent.maxIterations. Legacy agent-loop iteration cap (default 8). */
     agentMaxIterations?: number;
-    /** Per-LLM-POST timeout for an agent-loop turn, in seconds (default 120; 0 disables). */
+    /** @deprecated Use bots[].agent.turnTimeoutSeconds. Legacy per-turn LLM POST timeout (default 120; 0 disables). */
     agentTurnTimeoutSeconds?: number;
-    /** Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2; other 4xx never retried). */
+    /** @deprecated Use bots[].agent.turnRetries. Legacy failed agent-loop turn retries (default 2). */
     agentTurnRetries?: number;
   };
 
@@ -57,5 +57,32 @@ export interface IBotConfig {
     retryDelayMs?: number;
     strategy?: TaskQueueStrategy;
     forceSerialAcrossHosts?: boolean;
+  };
+
+  agent?: {
+    /** Maximum number of agent-loop iterations per conversational turn (default 8). */
+    maxIterations?: number;
+    /** Per-LLM-POST timeout for an agent-loop turn, in seconds (default 120; 0 disables). */
+    turnTimeoutSeconds?: number;
+    /** Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2; other 4xx never retried). */
+    turnRetries?: number;
+    mediaStore?: {
+      maxObjectBytes?: number;
+      maxChannelBytes?: number;
+      maxEntriesPerChannel?: number;
+      maxTotalBytes?: number;
+      idleTtlMinutes?: number;
+    };
+    scratchpad?: {
+      maxValueChars?: number;
+      maxEntries?: number;
+      maxTotalChars?: number;
+    };
+    jobs?: {
+      maxHistoryPerChannel?: number;
+    };
+    jobEvents?: {
+      maxPending?: number;
+    };
   };
 }

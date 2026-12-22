@@ -47,7 +47,8 @@ import { TaskStatus } from '../tasks/enums/TaskStatus.js';
 import { breakIntoFinalReplies } from './AgentReplyFormatting.js';
 import { AgentSystemPromptBuilder } from './AgentSystemPromptBuilder.js';
 import { AgentToolRegistry } from './AgentToolRegistry.js';
-import { IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolResult } from './tools/IAgentTool.js';
+import { createReservedLookup, resolveTemplateArguments } from './templating/TemplateEngine.js';
+import { collectMediaStoreReferences, IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolResult } from './tools/IAgentTool.js';
 import { buildToolReplayMessages, buildToolWireDefinitions, createStreamedToolCallAssembler, IToolCallRecord, safeParseArguments } from './wire/ToolWireAdapter.js';
 
 // Turn-POST retry classification: timeouts, host saturation (429), and host
@@ -78,26 +79,36 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #message: DiscordMessage;
   readonly #replyService: IReplyService<DiscordMessage, MessageReaction, Attachment, DiscordMessage>;
   readonly #attachmentService: DiscordAttachmentService;
-  readonly #mediaRegistry: Map<string, IMediaRecord> = new Map();
+  readonly #mediaStoreHandle: ReturnType<IBotServiceContainer['agentMediaStore']['getChannelHandle']>;
+  readonly #mediaRegistry: Map<string, IMediaRecord>;
   readonly #scratchpad: Map<string, string> = new Map();
   readonly #comfyUiJobs: IAgentJobRecord[] = [];
+  readonly #eventTurn: boolean;
 
   // Streaming availability for this task session (Decision 83): a stream
   // request that fails before anything rendered flips this off, and the
   // task keeps using the non-streamed turn transport afterward.
   #streamingAvailable = true;
 
-  constructor(services: IBotServiceContainer, message: DiscordMessage) {
+  constructor(services: IBotServiceContainer, message: DiscordMessage, options?: { eventTurn?: boolean }) {
     super(services);
     this.logger = services.getLogger('AgentLoopTask');
     this.#services = services;
     this.#message = message;
+    this.#eventTurn = options?.eventTurn === true;
     this.#replyService = services.getReplyService();
     this.#attachmentService = new DiscordAttachmentService();
+    this.#mediaStoreHandle = services.agentMediaStore.getChannelHandle(message.channelId);
+    this.#mediaRegistry = this.#mediaStoreHandle.map;
   }
 
   override async process(): Promise<void> {
     await super.process();
+
+    const pendingEvents = this.#services.agentMediaStore.drainJobEvents(this.#message.channelId);
+    if (this.#eventTurn && pendingEvents.length === 0) {
+      return;
+    }
 
     const registry = new AgentToolRegistry(this.#services);
     const tools = registry.buildTools();
@@ -110,9 +121,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       username: this.#message.author.username,
       originMessageId: this.#message.id,
       mediaRegistry: this.#mediaRegistry,
+      mediaStore: this.#mediaStoreHandle,
       scratchpad: this.#scratchpad,
       comfyUiJobs: this.#comfyUiJobs
     };
+
+    const templateLookup = createReservedLookup(this.#mediaStoreHandle, this.#scratchpad, { errorOnMissing: true });
 
     const systemPrompt = AgentSystemPromptBuilder.build(this.#services, tools);
     const userText = this.#replyService.getMessageWithoutBotMentions(this.#message);
@@ -124,9 +138,23 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     });
 
     const context: LlmMessage[] = [
-      { role: LlmRole.System, content: systemPrompt },
-      { role: LlmRole.User, content: userMessageText }
+      { role: LlmRole.System, content: systemPrompt }
     ];
+    for (const event of pendingEvents) {
+      context.push({ role: LlmRole.User, content: JSON.stringify({ type: 'job_event', ...event }) });
+    }
+    if (pendingEvents.length > 0) {
+      context.push({
+        role: LlmRole.User,
+        content: JSON.stringify({
+          type: 'job_event_note',
+          instruction: 'A background job settled and its event is above. Use {{ mediaStore.<id>.* }} templates or media_release as needed; deliver results with chat_reply if appropriate, or reply with your final answer to finish.'
+        })
+      });
+    }
+    if (!this.#eventTurn) {
+      context.push({ role: LlmRole.User, content: userMessageText });
+    }
 
     // Tool loop (Decision 10): chained calls within one conversational turn
     // are the loop's core; the iteration cap bounds each turn (builder call).
@@ -190,10 +218,19 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         if (tool === undefined) {
           result = { ok: false, content: `Unknown tool '${toolCall.name}'.` };
         } else {
-          try {
-            result = await tool.execute(toolCall.arguments, toolContext);
-          } catch (error) {
-            result = { ok: false, content: `Tool '${toolCall.name}' threw: ${(error as Error).message}` };
+          const resolvedArgs = resolveTemplateArguments(toolCall.arguments, templateLookup, tool.rawParameters ?? []);
+          if ('error' in resolvedArgs) {
+            result = { ok: false, content: resolvedArgs.error };
+          } else {
+            const referencedMediaIds = collectMediaStoreReferences(toolCall.arguments);
+            const callContext = referencedMediaIds.length > 0
+              ? { ...toolContext, referencedMediaIds }
+              : toolContext;
+            try {
+              result = await tool.execute(resolvedArgs.value, callContext);
+            } catch (error) {
+              result = { ok: false, content: `Tool '${toolCall.name}' threw: ${(error as Error).message}` };
+            }
           }
         }
 

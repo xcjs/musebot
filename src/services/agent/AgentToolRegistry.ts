@@ -5,15 +5,18 @@ import { BotMode } from '../../enums/BotMode.js';
 import { SupportedFeature } from '../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { ChatChannelSearchTool, ChatEditMessageTool, ChatListEmojisTool, ChatLookupUserTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
-import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiInterruptTool, ComfyUiListJobsTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
-import { EncodingBase64Tool, EncodingHexTool, EncodingUrlTool } from './tools/EncodingTools.js';
+import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiFetchResultsTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
+import { EncodingBase64Tool, EncodingHexTool, EncodingJsonTool, EncodingUrlTool } from './tools/EncodingTools.js';
 import { IAgentTool } from './tools/IAgentTool.js';
-import { LlmAnalyzeMediaTool, LlmListModelsTool, LlmSubagentTool } from './tools/LlmTools.js';
+import { JsonBuildTool, JsonCheckTool, JsonGetTool } from './tools/JsonTools.js';
+import { LlmAnalyzeMediaTool, LlmListModelsTool } from './tools/LlmTools.js';
 import { MathCalculateTool, MathRandomChoiceTool, MathRandomNumberTool, MathRollTool, MathShuffleTool } from './tools/MathTools.js';
 import { MediaDescribeTool, MediaImportTool, MediaListTool, MediaReleaseTool } from './tools/MediaTools.js';
 import { MemoryCreateTool, MemoryDeleteTool, MemoryListTool, MemoryReadTool, MemorySearchTool, MemoryUpdateTool } from './tools/MemoryTools.js';
+import { MustacheApplyTool, MustacheBuildTool, MustacheCheckTool } from './tools/MustacheTools.js';
 import { ScratchpadClearTool, ScratchpadReadTool, ScratchpadWriteTool } from './tools/ScratchpadTools.js';
 import { SkillCreateTool, SkillDeleteTool, SkillListTool, SkillReadTool, SkillSearchTool, SkillUpdateTool } from './tools/SkillTools.js';
+import { TaskQueueEnqueueTool, TaskQueueListTool, TaskQueueRemoveTool } from './tools/TaskQueueTools.js';
 import { TimeNowTool } from './tools/TimeTools.js';
 import { WebCrawlTool } from './tools/WebCrawlTool.js';
 import { WebFetchTool } from './tools/WebFetchTool.js';
@@ -60,7 +63,11 @@ export class AgentToolRegistry {
     tools.push(new MediaReleaseTool());
     tools.push(new MediaImportTool());
     tools.push(new LlmListModelsTool(this.#services));
-    tools.push(new LlmSubagentTool(this.#services));
+
+    // Explicit task queue control (Decisions 109, 112).
+    tools.push(new TaskQueueListTool(this.#services));
+    tools.push(new TaskQueueEnqueueTool(this.#services));
+    tools.push(new TaskQueueRemoveTool(this.#services));
 
     // Math utilities (no service or host dependencies).
     tools.push(new MathRandomNumberTool());
@@ -76,6 +83,17 @@ export class AgentToolRegistry {
     tools.push(new EncodingBase64Tool());
     tools.push(new EncodingHexTool());
     tools.push(new EncodingUrlTool());
+    tools.push(new EncodingJsonTool());
+
+    // Mustache templating tools (shared with the Decision 108 input pass).
+    tools.push(new MustacheCheckTool());
+    tools.push(new MustacheBuildTool());
+    tools.push(new MustacheApplyTool());
+
+    // JSON utilities (lossless token-preserving parser/serializer).
+    tools.push(new JsonCheckTool());
+    tools.push(new JsonGetTool());
+    tools.push(new JsonBuildTool());
 
     // Scratchpad notes (ephemeral, per-task in-memory state).
     tools.push(new ScratchpadWriteTool());
@@ -123,13 +141,10 @@ export class AgentToolRegistry {
       tools.push(new ComfyUiUpdateWorkflowTool(this.#services));
       tools.push(new ComfyUiDeleteWorkflowTool(this.#services));
       tools.push(new ComfyUiValidateWorkflowTool(this.#services));
-      tools.push(new ComfyUiExecuteWorkflowTool(this.#services));
       tools.push(new ComfyUiListModelsTool());
       tools.push(new ComfyUiListNodesTool());
       tools.push(new ComfyUiQueueStatusTool());
-      tools.push(new ComfyUiListJobsTool());
       tools.push(new ComfyUiFetchResultsTool());
-      tools.push(new ComfyUiInterruptTool());
       tools.push(new ComfyUiSystemStatsTool());
       tools.push(new ComfyUiEstimateTool());
     }

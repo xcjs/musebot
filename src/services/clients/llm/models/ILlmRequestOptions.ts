@@ -3,4 +3,6 @@
 // pool-selected model exactly as before.
 export interface ILlmRequestOptions {
   model?: string;
+  // Cooperative cancellation: aborts the in-flight HTTP request (Decision 112).
+  signal?: AbortSignal;
 }

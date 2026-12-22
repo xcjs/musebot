@@ -43,3 +43,16 @@ export function resolveContentType(blobType: string, filename: string): string {
 
   return guessContentType(filename);
 }
+
+// Coarse media kind stored as metadata on channel-store records.
+export function resolveMediaKind(contentType: string): string {
+  const normalized = contentType.toLowerCase();
+  if (normalized === 'application/json' || normalized.endsWith('+json')) {
+    return 'json';
+  }
+  const slash = normalized.indexOf('/');
+  if (slash > 0) {
+    return normalized.slice(0, slash);
+  }
+  return 'binary';
+}

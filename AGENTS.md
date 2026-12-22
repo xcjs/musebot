@@ -252,9 +252,13 @@ All configuration is via `config.jsonc` (or `config.json`), JSON5-parsed by
 | `bots[].llm.embeddingModel`                | Embedding model name (enables long-term memory in chat mode) |
 | `bots[].llm.embeddingInputLimit`           | Embedding input chunk size in characters — oversized inputs are chunked and pooled, not truncated (default 2000) |
 | `bots[].llm.reasoningViewLines`            | Visible reasoning view line cap during streaming (default 25) |
-| `bots[].llm.agentMaxIterations`            | Agent-loop iteration cap per conversational turn (default 8) |
-| `bots[].llm.agentTurnTimeoutSeconds`       | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120; 0 disables) |
-| `bots[].llm.agentTurnRetries`              | Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2; other 4xx never retried) |
+| `bots[].agent.maxIterations`               | Agent-loop iteration cap per conversational turn (default 8; legacy `llm.agentMaxIterations` fallback) |
+| `bots[].agent.turnTimeoutSeconds`          | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120; 0 disables; legacy `llm.agentTurnTimeoutSeconds` fallback) |
+| `bots[].agent.turnRetries`                 | Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2; other 4xx never retried; legacy `llm.agentTurnRetries` fallback) |
+| `bots[].agent.mediaStore.*`                | Per-channel media store limits (`maxObjectBytes`, `maxChannelBytes`, `maxEntriesPerChannel`, `maxTotalBytes`, `idleTtlMinutes`) |
+| `bots[].agent.scratchpad.*`                | Per-task scratchpad limits (`maxValueChars`, `maxEntries`, `maxTotalChars`) |
+| `bots[].agent.jobs.maxHistoryPerChannel`   | Settled agent job history retained per channel (default 100) |
+| `bots[].agent.jobEvents.maxPending`        | Pending job-completion events retained per channel (default 50) |
 | `bots[].llm.topK`                          | Number of similar memories retrieved per prompt |
 | `bots[].llm.contextWindow`                 | Max context window in tokens (optional override; when unset, read from the host's catalog — Ollama `/api/show` or an OpenAI-compatible `/models` — falling back to 4096) |
 | `bots[].llm.contextCompressionThreshold`   | Fraction of the window that triggers compression |

@@ -32,10 +32,13 @@ describe('AgentToolRegistry', () => {
       'chat_react', 'chat_reply', 'chat_edit_message',
       'web_fetch', 'web_search', 'web_search_list_providers',
       'media_list', 'media_describe', 'media_release', 'media_import',
-      'llm_list_models', 'llm_subagent',
+      'llm_list_models',
       'math_random_number', 'math_calculate', 'math_random_choice', 'math_shuffle', 'math_roll',
       'time_now',
-      'encoding_base64', 'encoding_hex', 'encoding_url',
+      'encoding_base64', 'encoding_hex', 'encoding_url', 'encoding_json',
+      'mustache_check', 'mustache_build', 'mustache_apply',
+      'json_check', 'json_get', 'json_build',
+      'taskqueue_list', 'taskqueue_enqueue', 'taskqueue_remove',
       'scratchpad_write', 'scratchpad_read', 'scratchpad_clear',
       'skill_list', 'skill_read', 'skill_search', 'skill_create', 'skill_update', 'skill_delete',
       'file_mark_readonly'
@@ -44,6 +47,10 @@ describe('AgentToolRegistry', () => {
     }
 
     expect(names).not.toContain('memory_search');
+    expect(names).not.toContain('llm_subagent');
+    expect(names).not.toContain('comfyui_execute_workflow');
+    expect(names).not.toContain('comfyui_interrupt');
+    expect(names).not.toContain('comfyui_list_jobs');
   });
 
   it('registers llm_analyze_media when audio input is a probed feature', (): void => {
