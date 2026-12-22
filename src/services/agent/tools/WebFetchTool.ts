@@ -7,7 +7,7 @@
 // the User-Agent stays code-owned.
 
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
-import { allocateMediaId, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, mediaObjectCapBytes, tryRegisterMedia } from './IAgentTool.js';
+import { allocateMediaId, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, mediaObjectCapBytes, truncateTextWithMediaStore, tryRegisterMedia } from './IAgentTool.js';
 
 export class WebFetchTool implements IAgentTool {
   readonly name = 'web_fetch';
@@ -61,7 +61,14 @@ export class WebFetchTool implements IAgentTool {
       return { ok: false, content: 'The page could not be fetched as HTML text (timeout, error, or non-HTML content).' };
     }
 
-    return { ok: true, content: result.content.slice(0, 30000) };
+    const hostName = parsed.hostname.replace(/[^a-zA-Z0-9.-]/g, '_');
+    return truncateTextWithMediaStore(context, result.content, {
+      inlineLimit: 30000,
+      filename: `web-fetch-${hostName}.txt`,
+      sourceTool: this.name,
+      description: `Readable text from ${parsed.toString()}.`,
+      sourceDetail: { url: parsed.toString() }
+    });
   }
 
   // Validates the optional agent-supplied Accept header. null means "not

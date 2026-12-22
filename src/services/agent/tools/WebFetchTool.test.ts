@@ -123,6 +123,25 @@ describe('web_fetch text mode (unchanged)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(registry.size).toBe(0);
   });
+
+  it('stores long page text in the media store and returns an excerpt plus reference', async () => {
+    const { registry, ...context } = makeContext();
+    const longBody = `START${'x'.repeat(40000)}END`;
+
+    const result = await new WebFetchTool({
+      fetchContent: () => ({ url: 'https://example.com/page', content: longBody })
+    } as never).execute({ url: 'https://example.com/page' }, context);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('reference: {{ mediaStore.');
+    expect(result.content).toContain('filename: web-fetch-example.com.txt');
+    expect(result.content).toContain('full output was 40008 characters');
+    expect(result.content).toContain('START' + 'x'.repeat(29995));
+    expect(result.content).not.toContain('END');
+    expect(registry.size).toBe(1);
+    const record = result.media?.[0];
+    expect(record?.bytes.toString('utf8')).toBe(longBody);
+  });
 });
 
 describe('web_fetch Accept header (Decision 79)', () => {

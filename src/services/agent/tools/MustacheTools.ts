@@ -11,7 +11,10 @@ import {
   validateContextKey,
   validateTemplate
 } from '../templating/TemplateEngine.js';
-import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+import { allocateMediaId, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, tryRegisterMedia } from './IAgentTool.js';
+import { resolveContentType } from './MediaContentType.js';
+
+const MAX_MUSTACHE_FILENAME_CHARS = 200;
 
 function safeString(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -184,12 +187,13 @@ export class MustacheBuildTool implements IAgentTool {
 
 export class MustacheApplyTool implements IAgentTool {
   readonly name = 'mustache_apply';
-  readonly description = 'Render a Mustache-style template against a context object. Interpolation is raw by default (no HTML escaping unless escape_html is true); supports dotted own-property paths, sections (#name/^name//name), comments, and reserved {{ mediaStore.<id>[.<accessor>] }} / {{ scratchpad.<key> }} references. Reports missing and unused variables; missing values render empty unless strict is true.';
+  readonly description = 'Render a Mustache-style template against a context object and store the rendered output in the channel media store as a UTF-8 text object, returning its media id and {{ mediaStore.<id>.text }} reference instead of the output text. Interpolation is raw by default (no HTML escaping unless escape_html is true); supports dotted own-property paths, sections (#name/^name//name), comments, and reserved {{ mediaStore.<id>[.<accessor>] }} / {{ scratchpad.<key> }} references. Reports missing and unused variables; missing values render empty unless strict is true. Optional filename defaults to mustache-output.txt and determines the content type by extension.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       template: { type: 'string', description: 'Template text to render.' },
       context: { type: 'object', description: 'Optional context object (or a JSON object string) supplying template variables.' },
+      filename: { type: 'string', description: 'Optional filename for the stored output object (max 200 chars; default "mustache-output.txt"). Its extension sets the content type (e.g. .json, .txt, .md).' },
       strict: { type: 'boolean', description: 'If true, missing variables fail the call instead of rendering empty (default false).' },
       escape_html: { type: 'boolean', description: 'If true, HTML-escape single-brace interpolations (default false; triple braces stay raw).' }
     },
@@ -205,6 +209,12 @@ export class MustacheApplyTool implements IAgentTool {
     }
     if (template.length > MAX_TEMPLATE_CHARS) {
       return Promise.resolve({ ok: false, content: `The template is too long (max ${MAX_TEMPLATE_CHARS} characters).` });
+    }
+
+    const rawFilename = typeof input['filename'] === 'string' ? input['filename'].trim() : '';
+    const filename = rawFilename.length > 0 ? rawFilename : 'mustache-output.txt';
+    if (filename.length > MAX_MUSTACHE_FILENAME_CHARS) {
+      return Promise.resolve({ ok: false, content: `The filename is too long (max ${MAX_MUSTACHE_FILENAME_CHARS} characters).` });
     }
 
     const parsedContext = parseContextParameter(input['context']);
@@ -230,12 +240,44 @@ export class MustacheApplyTool implements IAgentTool {
       if (unused.length > 0) {
         notes.push(`unused: ${unused.join(', ')}`);
       }
-      const content = notes.length > 0
-        ? `${rendered.output}\n\nTemplate notes: ${notes.join('; ')}`
-        : rendered.output;
-      return Promise.resolve({ ok: true, content });
+
+      const bytes = Buffer.from(rendered.output, 'utf8');
+      const contentType = resolveContentType('', filename);
+      const mediaId = allocateMediaId(toolContext, `mustache-${Date.now()}-${this.#mediaCounter++}`);
+      const record: IMediaRecord = {
+        id: mediaId,
+        filename,
+        contentType,
+        bytes,
+        sourceTool: this.name,
+        sourceDetail: { templateChars: template.length, outputChars: rendered.output.length },
+        description: 'Rendered output of a mustache template.',
+        requestedBy: { userId: toolContext.userId, username: toolContext.username }
+      };
+      const registryError = tryRegisterMedia(toolContext, record);
+      if (registryError !== null) {
+        return Promise.resolve({ ok: false, content: registryError });
+      }
+
+      const nudge = mediaCleanupNudge(toolContext);
+      const lines = [
+        `media id: ${mediaId}`,
+        `reference: {{ mediaStore.${mediaId}.text }}`,
+        `filename: ${filename}`,
+        `contentType: ${contentType}`,
+        `size: ${bytes.length} bytes (rendered output stored in the channel media store — reference it with {{ mediaStore.${mediaId}.text }} or other accessors in later tool inputs).`
+      ];
+      if (notes.length > 0) {
+        lines.push(`Template notes: ${notes.join('; ')}`);
+      }
+      if (nudge.length > 0) {
+        lines.push(nudge);
+      }
+      return Promise.resolve({ ok: true, media: [record], content: lines.join('\n') });
     } catch (error) {
       return Promise.resolve({ ok: false, content: (error as Error).message });
     }
   }
+
+  #mediaCounter = 0;
 }

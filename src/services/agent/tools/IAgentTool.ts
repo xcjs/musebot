@@ -1,6 +1,8 @@
 // Shared tool contracts for agent mode (Decision 55: capability-shaped,
 // gated by probed features; Decision 9: no process calls, no arbitrary file RW).
 
+import { resolveContentType } from './MediaContentType.js';
+
 // JSON-schema fragment describing one tool parameter.
 export interface IToolParameterProperty {
   type: string;
@@ -239,4 +241,125 @@ export function getMediaRecord(context: IToolContext, id: string): IMediaRecord 
     context.mediaStore?.touch(id);
   }
   return record;
+}
+
+export interface IStoreTextMediaOptions {
+  text: string;
+  filename: string;
+  sourceTool: string;
+  description: string;
+  contentType?: string;
+  sourceDetail?: Record<string, unknown>;
+}
+
+export type StoreTextMediaResult =
+  | { record: IMediaRecord; reference: string }
+  | { error: string };
+
+let fallbackTextMediaCounter = 0;
+
+// Stores UTF-8 text as a channel-store media record and returns its reference.
+// Used by tools whose outputs can be large enough to pass by reference instead
+// of inline in the conversation (Decision 116).
+export function storeTextMedia(
+  context: IToolContext,
+  options: IStoreTextMediaOptions
+): StoreTextMediaResult {
+  const bytes = Buffer.from(options.text, 'utf8');
+  const cap = mediaObjectCapBytes(context);
+  if (bytes.length > cap) {
+    return { error: `The stored object is ${bytes.length} bytes, over the ${cap} byte cap.` };
+  }
+
+  const contentType = resolveContentType(options.contentType ?? '', options.filename);
+  const id = allocateMediaId(
+    context,
+    `${options.sourceTool}-${Date.now()}-${fallbackTextMediaCounter++}`
+  );
+  const record: IMediaRecord = {
+    id,
+    filename: options.filename,
+    contentType,
+    bytes,
+    sourceTool: options.sourceTool,
+    sourceDetail: {
+      ...(options.sourceDetail ?? {}),
+      characters: options.text.length
+    },
+    description: options.description,
+    requestedBy: { userId: context.userId, username: context.username }
+  };
+
+  const registryError = tryRegisterMedia(context, record);
+  if (registryError !== null) {
+    return { error: registryError };
+  }
+
+  return { record, reference: `{{ mediaStore.${record.id}.text }}` };
+}
+
+export function formatStoredTextMediaResult(
+  stored: { record: IMediaRecord; reference: string },
+  context: IToolContext,
+  note: string
+): IToolResult {
+  const lines = [
+    `media id: ${stored.record.id}`,
+    `reference: ${stored.reference}`,
+    `filename: ${stored.record.filename}`,
+    `contentType: ${stored.record.contentType}`,
+    `size: ${stored.record.bytes.length} bytes (${note})`
+  ];
+  const nudge = mediaCleanupNudge(context);
+  if (nudge.length > 0) {
+    lines.push(nudge);
+  }
+  return { ok: true, media: [stored.record], content: lines.join('\n') };
+}
+
+export interface ITruncatedTextResultOptions {
+  inlineLimit: number;
+  filename: string;
+  sourceTool: string;
+  description: string;
+  contentType?: string;
+  sourceDetail?: Record<string, unknown>;
+}
+
+// Returns text inline up to `inlineLimit`; larger outputs are stored in full in
+// the channel media store and the model gets a reference plus the leading excerpt.
+export function truncateTextWithMediaStore(
+  context: IToolContext,
+  text: string,
+  options: ITruncatedTextResultOptions
+): IToolResult {
+  if (text.length <= options.inlineLimit) {
+    return { ok: true, content: text };
+  }
+
+  const stored = storeTextMedia(context, {
+    text,
+    filename: options.filename,
+    contentType: options.contentType,
+    sourceTool: options.sourceTool,
+    description: options.description,
+    sourceDetail: options.sourceDetail
+  });
+  if ('error' in stored) {
+    return {
+      ok: false,
+      content: `The full result is ${text.length} characters and could not be stored in the media store: ${stored.error}`
+    };
+  }
+
+  const header = formatStoredTextMediaResult(
+    stored,
+    context,
+    `full output was ${text.length} characters, over the ${options.inlineLimit} character inline limit; below is the first ${options.inlineLimit} characters. Use ${stored.reference} or another mediaStore accessor for the complete result`
+  );
+  return {
+    ok: true,
+    media: header.media,
+    content: `${header.content}\n\n${text.slice(0, options.inlineLimit)}`
+  };
 }

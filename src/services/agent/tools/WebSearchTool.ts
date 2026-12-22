@@ -4,7 +4,7 @@
 // 64). Merged in provider order — no re-ranking (builder call on merge
 // policy kept simple per Decision 62).
 
-import { IAgentTool, ISearchPagination, IToolContext, IToolParameters,IToolResult } from './IAgentTool.js';
+import { IAgentTool, ISearchPagination, IToolContext, IToolParameters, IToolResult, truncateTextWithMediaStore } from './IAgentTool.js';
 import { ISearchProvider, ISearchRequest } from './web-search/ISearchProvider.js';
 import { HackerNewsSearchProvider, StackExchangeSearchProvider, WikipediaSearchProvider } from './web-search/VerticalSearchProviders.js';
 
@@ -51,7 +51,7 @@ export class WebSearchTool implements IAgentTool {
     additionalProperties: false
   };
 
-  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const query = (typeof input['query'] === 'string' ? input['query'] : '').trim();
     if (query.length === 0) {
       return { ok: false, content: 'The query parameter is required.' };
@@ -121,7 +121,13 @@ export class WebSearchTool implements IAgentTool {
       ...annotations
     ];
 
-    return { ok: true, content: lines.join('\n').slice(0, 30000) };
+    return truncateTextWithMediaStore(context, lines.join('\n'), {
+      inlineLimit: 30000,
+      filename: 'web-search.txt',
+      sourceTool: this.name,
+      description: `Web search results for "${query}".`,
+      sourceDetail: { query, providers: successful }
+    });
   }
 }
 

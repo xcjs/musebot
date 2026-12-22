@@ -11,7 +11,7 @@
 //   tools.push(new WebCrawlTool(this.#services.webContentService));
 
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
-import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+import { IAgentTool, IToolContext, IToolParameters, IToolResult, truncateTextWithMediaStore } from './IAgentTool.js';
 import { crawlSite, ICrawlSummary, isPrivateHost, normalizeCrawlUrl, pickSubdomainCandidates, probeHostDefault } from './web-search/crawl.js';
 
 export class WebCrawlTool implements IAgentTool {
@@ -43,7 +43,7 @@ export class WebCrawlTool implements IAgentTool {
     this.#webContentService = webContentService;
   }
 
-  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const rawSeed = (typeof input['seed'] === 'string' ? input['seed'] : '').trim();
     if (rawSeed.length === 0) {
       return { ok: false, content: 'The seed parameter is required.' };
@@ -83,7 +83,13 @@ export class WebCrawlTool implements IAgentTool {
     const hostProbes = await this.#probeHostCandidates(parsed.hostname, summary);
 
     const rendered = WebCrawlTool.#renderSummary(summary, hostProbes);
-    return { ok: true, content: rendered.slice(0, WebCrawlTool.#RESULT_CHARACTER_CAP) };
+    return truncateTextWithMediaStore(context, rendered, {
+      inlineLimit: WebCrawlTool.#RESULT_CHARACTER_CAP,
+      filename: `web-crawl-${parsed.hostname.replace(/[^a-zA-Z0-9.-]/g, '_')}.txt`,
+      sourceTool: this.name,
+      description: `Crawl summary for ${summary.seed}.`,
+      sourceDetail: { seed: summary.seed }
+    });
   }
 
   #normalizeMaxPages(raw: unknown): number | undefined {

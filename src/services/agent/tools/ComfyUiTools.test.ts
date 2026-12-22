@@ -7,7 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
 import { SerializableRenderRequest } from '../../clients/media/comfy-ui/models/SerializableRenderRequest.js';
 import { RandomPromptMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/RandomPromptMutator.js';
-import { ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiListJobsTool, FileMarkReadonlyTool } from './ComfyUiTools.js';
+import {
+  ComfyUiExecuteWorkflowTool,
+  ComfyUiFetchResultsTool,
+  ComfyUiListJobsTool,
+  ComfyUiListModelsTool,
+  ComfyUiListNodesTool,
+  ComfyUiReadWorkflowTool,
+  FileMarkReadonlyTool
+} from './ComfyUiTools.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
 import { resolveSkillsBasePath, SkillDeleteTool } from './SkillTools.js';
 
@@ -507,6 +515,81 @@ describe('ComfyUiFetchResultsTool', () => {
     expect(result.ok).toBe(true);
     expect(context.mediaRegistry.get('prompt-1-0')?.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
     expect(result.content?.endsWith('Rendered media is stored in this channel\'s media store: it reaches the user only when chat_reply includes its media id(s); it persists until media_release removes it.')).toBe(true);
+  });
+});
+
+describe('ComfyUI large text results', () => {
+  it('stores long workflow templates and returns an excerpt plus reference', async () => {
+    const workflowString = JSON.stringify({ text: 'x'.repeat(40000) });
+    const services = {
+      ...createMockServiceContainer(),
+      workflowService: {
+        workflows: [{ name: 'txt2img/long-flow', type: 'txt2img', workflowString }]
+      }
+    };
+    const context = makeContext(services);
+    const result = await new ComfyUiReadWorkflowTool(services as never)
+      .execute({ name: 'txt2img/long-flow' }, context);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('reference: {{ mediaStore.');
+    expect(result.content).toContain('filename: long-flow.json');
+    expect(result.content).toContain('contentType: application/json');
+    expect(result.content).toContain('full output was');
+    expect(context.mediaRegistry.size).toBe(1);
+    expect(result.media?.[0]?.bytes.toString('utf8')).toBe(workflowString);
+  });
+
+  it('stores long model listings and returns an excerpt plus reference', async () => {
+    const services = createMockServiceContainer();
+    (services as unknown as Record<string, unknown>)['comfyUiClient'] = { host: new URL('http://comfy.test') };
+    const context = makeContext(services);
+    const models = Array.from({ length: 40 }, (_, index) => `model-${index}-${'x'.repeat(1000)}`);
+    const objectInfo = {
+      CheckpointLoaderSimple: { input: { required: { ckpt_name: [models, {}] } } }
+    };
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: (): Promise<unknown> => Promise.resolve(objectInfo)
+    } as never);
+
+    const result = await new ComfyUiListModelsTool().execute({}, context);
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('reference: {{ mediaStore.');
+    expect(result.content).toContain('filename: comfyui-models.txt');
+    expect(result.media?.[0]?.bytes.toString('utf8')).toContain(models[39]);
+    jest.restoreAllMocks();
+  });
+
+  it('stores long single-node schemas and all-node name lists', async () => {
+    const services = createMockServiceContainer();
+    (services as unknown as Record<string, unknown>)['comfyUiClient'] = { host: new URL('http://comfy.test') };
+    const context = makeContext(services);
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: (): Promise<unknown> => Promise.resolve({ big: 'x'.repeat(40000) })
+    } as never);
+    const single = await new ComfyUiListNodesTool().execute({ node_class: 'BigNode' }, context);
+    expect(single.ok).toBe(true);
+    expect(single.content).toContain('reference: {{ mediaStore.');
+    expect(single.content).toContain('filename: comfyui-node-BigNode.json');
+    expect(single.media?.[0]?.bytes.toString('utf8')).toContain('x'.repeat(40000));
+
+    const objectInfo: Record<string, unknown> = {};
+    for (let index = 0; index < 4000; index++) {
+      objectInfo[`NodeClass_${index}`] = {};
+    }
+    jest.restoreAllMocks();
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: (): Promise<unknown> => Promise.resolve(objectInfo)
+    } as never);
+    const names = await new ComfyUiListNodesTool().execute({}, makeContext(services));
+    expect(names.ok).toBe(true);
+    expect(names.content).toContain('reference: {{ mediaStore.');
+    expect(names.content).toContain('filename: comfyui-nodes.txt');
+    expect(names.media?.[0]?.bytes.toString('utf8')).toContain('NodeClass_3999');
+    jest.restoreAllMocks();
   });
 });
 

@@ -31,7 +31,7 @@ import { ResourceType } from '../../parallelization/ResourceType.js';
 import { TaskStatus } from '../../tasks/enums/TaskStatus.js';
 import { ITaskQueue } from '../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../tasks/models/BaseTask.js';
-import { allocateMediaId, IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, tryRegisterMedia } from './IAgentTool.js';
+import { allocateMediaId, IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, truncateTextWithMediaStore, tryRegisterMedia } from './IAgentTool.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
 
 // Delivery coaching: appended to ComfyUI tool results that carry media ids so
@@ -153,9 +153,16 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
     // instance skills tree (`skill_list` / `skill_read` over
     // `workflows/<botId>/skills`) — sidecar content never enters agent tool
     // output.
-    const body = workflow.workflowString.slice(0, 30000);
-    void context;
-    return { ok: true, content: body };
+    const baseName = workflow.name.split(/[\\/]/).pop() ?? 'workflow';
+    const filename = baseName.endsWith('.json') ? baseName : `${baseName}.json`;
+    return truncateTextWithMediaStore(context, workflow.workflowString, {
+      inlineLimit: 30000,
+      filename,
+      contentType: 'application/json',
+      sourceTool: this.name,
+      description: `Workflow template ${workflow.name}.`,
+      sourceDetail: { workflow: workflow.name }
+    });
   }
 }
 
@@ -510,7 +517,13 @@ export class ComfyUiListModelsTool implements IAgentTool {
       return { ok: true, content: 'No model enums discovered in /object_info.' };
     }
 
-    return { ok: true, content: lines.join('\n').slice(0, 30000) };
+    return truncateTextWithMediaStore(context, lines.join('\n'), {
+      inlineLimit: 30000,
+      filename: 'comfyui-models.txt',
+      sourceTool: this.name,
+      description: 'ComfyUI model listings from /object_info.',
+      sourceDetail: { modelNodes }
+    });
   }
 }
 
@@ -538,12 +551,27 @@ export class ComfyUiListNodesTool implements IAgentTool {
         return { ok: false, content: `GET /object_info/${nodeClass} returned ${response.status}.` };
       }
 
-      return { ok: true, content: JSON.stringify(await response.json(), null, 1).slice(0, 30000) };
+      const body = JSON.stringify(await response.json(), null, 1);
+      return truncateTextWithMediaStore(context, body, {
+        inlineLimit: 30000,
+        filename: `comfyui-node-${nodeClass.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`,
+        contentType: 'application/json',
+        sourceTool: this.name,
+        description: `ComfyUI node schema for ${nodeClass}.`,
+        sourceDetail: { nodeClass }
+      });
     }
 
     const objectInfo = await fetchObjectInfo(context.services) as Record<string, unknown>;
     const names = Object.keys(objectInfo).sort();
-    return { ok: true, content: `${names.length} node classes:\n${names.join('\n')}`.slice(0, 30000) };
+    const body = `${names.length} node classes:\n${names.join('\n')}`;
+    return truncateTextWithMediaStore(context, body, {
+      inlineLimit: 30000,
+      filename: 'comfyui-nodes.txt',
+      sourceTool: this.name,
+      description: 'ComfyUI node class list.',
+      sourceDetail: { nodeCount: names.length }
+    });
   }
 }
 

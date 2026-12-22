@@ -49,7 +49,10 @@ arrives — renders are still queue-native task segments.
   id; both modes take an optional `accept` HTTP header for content
   negotiation) and `web_search` across the bundled providers (the
   Wikipedia / Stack Exchange / Hacker News verticals; see
-  `web_search_list_providers`). Pagination supported.
+  `web_search_list_providers`). Pagination supported. Text outputs longer than
+  30,000 characters (`web_fetch` text, `web_crawl`, `web_search`) are stored in
+  full in the channel media store and returned as a leading excerpt plus a
+  media id and `{{ mediaStore.<id>.text }}` reference.
 - **Media registry** — a persistent in-memory per-channel media store shared
   across users in that bot+channel for the process lifetime (never written to
   disk; cleared on restart). Everything the agent holds — fetched attachments,
@@ -74,9 +77,16 @@ arrives — renders are still queue-native task segments.
   `{{ scratchpad.<key> }}`; `\\{{` escapes a literal tag and tool-declared raw
   parameters skip the pass. `mustache_check` / `mustache_build` /
   `mustache_apply` validate, build contexts for, and render templates;
+  `mustache_apply` stores its rendered output in the channel media store
+  (optional `filename`, default `mustache-output.txt`) and returns the new
+  media id plus a `{{ mediaStore.<id>.text }}` reference instead of the output
+  text, keeping large renders out of context;
   `json_check` / `json_get` / `json_build` validate, extract from, and build
-  lossless JSON (large integers preserved); `encoding_json` encodes/decodes JSON
-  string literals.
+  lossless JSON (large integers preserved); `json_get` returns small values
+  inline and stores values over 4,000 characters in the channel media store
+  (`json-get.json`) with a reference; `json_build` always stores its compact
+  JSON output (`json-build.json`, optional `filename`) and returns a reference;
+  `encoding_json` encodes/decodes JSON string literals.
 - **Memory** — when long-term memory is enabled and you opted in via `/memory`:
   `memory_search`, `memory_read`, `memory_list`, `memory_create`,
   `memory_update`, `memory_delete`. Everything is author-scoped; there is no
@@ -90,6 +100,9 @@ arrives — renders are still queue-native task segments.
   anything the agent locked with `file_mark_readonly` — one-way, validation-
   gated), `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
   `comfyui_fetch_results` / `comfyui_system_stats` / `comfyui_estimate`.
+  Large workflow templates and model/node listings (over 30,000 characters) are
+  stored in full in the channel media store and returned as an excerpt plus a
+  media id and reference.
   Renders are submitted explicitly through `taskqueue_enqueue` (catalog
   workflow or graph JSON, optional prompt/seed/size/steps/cfgScale overrides,
   variation toggles, and `media_id` binding), returning a job id immediately;
@@ -121,8 +134,10 @@ arrives — renders are still queue-native task segments.
   an optional `0x` prefix), `encoding_url` (percent-encoding with
   `encodeURIComponent` semantics; `+` stays a literal plus), and `encoding_json`
   (JSON string literal escape/unescape). Decoding rejects malformed input and
-  non-UTF-8 bytes. Encoded output is text; use `media_import` to store it as a
-  registry media object.
+  non-UTF-8 bytes. Output is returned inline by default; pass `store: true`
+  (with an optional `filename`, max 200 characters) to store the result in the
+  channel media store and get back a media id and `{{ mediaStore.<id>.text }}`
+  reference instead.
 - **Scratchpad** — ephemeral per-conversation notes (`scratchpad_write`,
   `scratchpad_read`, `scratchpad_clear`) the agent can use for plans and
   intermediate bookkeeping; notes are discarded when the task ends. Limits live

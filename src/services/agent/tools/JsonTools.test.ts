@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { IAgentTool, IMediaRecord, IToolContext } from './IAgentTool.js';
+import { IAgentTool, IMediaRecord, IToolContext, IToolResult } from './IAgentTool.js';
 import { JsonBuildTool, JsonCheckTool, JsonGetTool } from './JsonTools.js';
 
 function makeContext(): IToolContext {
@@ -15,6 +15,10 @@ function makeContext(): IToolContext {
     scratchpad: new Map(),
     comfyUiJobs: []
   };
+}
+
+function storedText(result: IToolResult): string {
+  return result.media?.[0]?.bytes.toString('utf8') ?? '';
 }
 
 describe('JsonCheckTool', () => {
@@ -103,6 +107,20 @@ describe('JsonGetTool', () => {
     expect(rootArray).toEqual({ ok: true, content: '2' });
   });
 
+  it('stores selected values over the inline character limit in the media store', async () => {
+    const longValue = 'a'.repeat(5000);
+    const result = await tool.execute({ json: JSON.stringify({ text: longValue }), path: 'text' }, makeContext());
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('media id: ');
+    expect(result.content).toContain('reference: {{ mediaStore.');
+    expect(result.content).toContain('.text }}');
+    expect(result.content).toContain('over the 4000 character inline limit');
+    expect(result.content).not.toContain(longValue);
+    expect(storedText(result)).toBe(JSON.stringify(longValue));
+    expect(result.media?.[0]?.filename).toBe('json-get.json');
+    expect(result.media?.[0]?.contentType).toBe('application/json');
+  });
+
   it('reports missing keys with available keys and out-of-range indexes with bounds', async () => {
     const missingKey = await tool.execute({ json: document, path: 'a.missing' }, makeContext());
     expect(missingKey.ok).toBe(false);
@@ -147,14 +165,17 @@ describe('JsonBuildTool', () => {
     expect(contract.parameters.additionalProperties).toBe(false);
   });
 
-  it('builds compact JSON from entries', async () => {
+  it('builds compact JSON from entries and stores it in the media store', async () => {
     const result = await tool.execute({
       entries: { name: 'Ada', count: 2, active: true, tags: ['x', 'y'], nested: { ok: null } }
     }, makeContext());
-    expect(result).toEqual({
-      ok: true,
-      content: '{"name":"Ada","count":2,"active":true,"tags":["x","y"],"nested":{"ok":null}}'
-    });
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('reference: {{ mediaStore.');
+    expect(result.content).toContain('filename: json-build.json');
+    expect(result.content).toContain('contentType: application/json');
+    expect(storedText(result)).toBe('{"name":"Ada","count":2,"active":true,"tags":["x","y"],"nested":{"ok":null}}');
+    expect(result.media?.[0]?.sourceTool).toBe('json_build');
+    expect(result.media?.[0]?.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
   });
 
   it('merges entries over base JSON preserving untouched number lexemes', async () => {
@@ -162,19 +183,23 @@ describe('JsonBuildTool', () => {
       base: ' { "keep": 123456789012345678901234567890, "replace": 1, "nested": { "x": 1 } } ',
       entries: { replace: 2, nested: { y: 2 }, added: 'yes' }
     }, makeContext());
-    expect(result).toEqual({
-      ok: true,
-      content: '{"keep":123456789012345678901234567890,"replace":2,"nested":{"y":2},"added":"yes"}'
-    });
+    expect(result.ok).toBe(true);
+    expect(storedText(result)).toBe('{"keep":123456789012345678901234567890,"replace":2,"nested":{"y":2},"added":"yes"}');
   });
 
-  it('normalizes base-only input', async () => {
+  it('normalizes base-only input and accepts an optional stored filename', async () => {
     const result = await tool.execute({ base: ' [ 1, 2 ] ' }, makeContext());
     expect(result.ok).toBe(false);
     expect(result.content).toContain('Base JSON must be an object');
 
-    const objectResult = await tool.execute({ base: ' { "big": 12345678901234567890 } ' }, makeContext());
-    expect(objectResult).toEqual({ ok: true, content: '{"big":12345678901234567890}' });
+    const objectResult = await tool.execute({ base: ' { "big": 12345678901234567890 } ', filename: 'custom.json' }, makeContext());
+    expect(objectResult.ok).toBe(true);
+    expect(objectResult.content).toContain('filename: custom.json');
+    expect(storedText(objectResult)).toBe('{"big":12345678901234567890}');
+
+    const badFilename = await tool.execute({ entries: {}, filename: '   ' }, makeContext());
+    expect(badFilename.ok).toBe(false);
+    expect(badFilename.content).toContain('filename parameter must be a non-empty string');
   });
 
   it('rejects missing inputs, bad parameter shapes, and invalid base syntax', async () => {

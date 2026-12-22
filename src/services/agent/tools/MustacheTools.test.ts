@@ -13,9 +13,16 @@ function makeContext(): IToolContext {
     sourceDetail: {}
   };
   const map = new Map([['1', record]]);
+  let nextId = 2;
   const store = {
     map,
-    touch: (): void => undefined
+    allocateId: (): string => String(nextId++),
+    register: (entry: IMediaRecord): string | null => {
+      map.set(entry.id, entry);
+      return null;
+    },
+    touch: (): void => undefined,
+    cleanupNudge: (): string => 'Cleanup check: 2 entries, 32 bytes held in this channel. Release unused entries with media_release.'
   } as unknown as IAgentMediaStoreHandle;
   return {
     services: null as never,
@@ -29,6 +36,11 @@ function makeContext(): IToolContext {
     scratchpad: new Map([['draft', 'hello scratchpad']]),
     comfyUiJobs: []
   };
+}
+
+function storedText(context: IToolContext, result: { media?: IMediaRecord[] }): string {
+  const record = result.media?.[0];
+  return context.mediaRegistry.get(record.id)?.bytes.toString('utf8') ?? '';
 }
 
 describe('mustache tools', () => {
@@ -88,7 +100,7 @@ describe('mustache tools', () => {
     expect(missingValue.content).toContain('missing a value');
   });
 
-  it('mustache_apply renders context, reports missing/unused, and supports strict and escaping', async () => {
+  it('mustache_apply renders context into the media store and reports notes', async () => {
     const context = makeContext();
     const tool = new MustacheApplyTool();
 
@@ -96,19 +108,44 @@ describe('mustache tools', () => {
       { template: 'Hi {{ name }}! {{#items}}[{{ this }}]{{/items}}', context: { name: '<Echo>', items: ['a', 'b'], extra: true } },
       context
     );
+    const renderedRecord = rendered.media?.[0];
     expect(rendered.ok).toBe(true);
-    expect(rendered.content).toContain('Hi <Echo>! [a][b]');
+    expect(rendered.content).toContain(`media id: ${renderedRecord.id}`);
+    expect(rendered.content).toContain(`reference: {{ mediaStore.${renderedRecord.id}.text }}`);
+    expect(rendered.content).toContain('filename: mustache-output.txt');
+    expect(rendered.content).toContain('contentType: text/plain');
     expect(rendered.content).toContain('unused: extra');
+    expect(rendered.content).toContain('Cleanup check:');
+    expect(rendered.content).not.toContain('Hi <Echo>! [a][b]');
+    expect(renderedRecord.filename).toBe('mustache-output.txt');
+    expect(renderedRecord.contentType).toBe('text/plain');
+    expect(renderedRecord.sourceTool).toBe('mustache_apply');
+    expect(renderedRecord.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+    expect(storedText(context, rendered)).toBe('Hi <Echo>! [a][b]');
 
     const escaped = await tool.execute(
       { template: '{{ name }}', context: { name: '<Echo>' }, escape_html: true },
       context
     );
-    expect(escaped.content).toBe('&lt;Echo&gt;');
+    expect(escaped.ok).toBe(true);
+    expect(escaped.content).not.toContain('&lt;Echo&gt;');
+    expect(storedText(context, escaped)).toBe('&lt;Echo&gt;');
+
+    const jsonOutput = await tool.execute(
+      { template: '{"name":"{{ name }}"}', context: { name: 'Echo' }, filename: 'rendered.json' },
+      context
+    );
+    const jsonRecord = jsonOutput.media?.[0];
+    expect(jsonOutput.ok).toBe(true);
+    expect(jsonOutput.content).toContain('filename: rendered.json');
+    expect(jsonOutput.content).toContain('contentType: application/json');
+    expect(jsonRecord.contentType).toBe('application/json');
+    expect(storedText(context, jsonOutput)).toBe('{"name":"Echo"}');
 
     const missing = await tool.execute({ template: '{{ nope }}', context: {} }, context);
     expect(missing.ok).toBe(true);
     expect(missing.content).toContain('Template notes: missing: nope');
+    expect(storedText(context, missing)).toBe('');
 
     const strict = await tool.execute({ template: '{{ nope }}', context: {}, strict: true }, context);
     expect(strict.ok).toBe(false);
@@ -118,7 +155,7 @@ describe('mustache tools', () => {
       { template: '{{ user.name }}', context: '{"user":{"name":"Echo"}}' },
       context
     );
-    expect(jsonContext.content).toBe('Echo');
+    expect(storedText(context, jsonContext)).toBe('Echo');
 
     const badContext = await tool.execute({ template: '{{ x }}', context: 'not json' }, context);
     expect(badContext.ok).toBe(false);
@@ -134,15 +171,15 @@ describe('mustache tools', () => {
       context
     );
     expect(media.ok).toBe(true);
-    expect(media.content).toBe('stored text / note.txt');
+    expect(storedText(context, media)).toBe('stored text / note.txt');
 
     const scratch = await tool.execute({ template: '{{ scratchpad.draft }}', context: {} }, context);
-    expect(scratch.content).toBe('hello scratchpad');
+    expect(storedText(context, scratch)).toBe('hello scratchpad');
 
     const rawTemplate = await tool.execute(
       { template: 'Value: \\{{ mediaStore.1.text }}', context: {} },
       context
     );
-    expect(rawTemplate.content).toBe('Value: {{ mediaStore.1.text }}');
+    expect(storedText(context, rawTemplate)).toBe('Value: {{ mediaStore.1.text }}');
   });
 });

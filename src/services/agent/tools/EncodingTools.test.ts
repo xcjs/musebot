@@ -171,6 +171,54 @@ describe('EncodingJsonTool', () => {
   });
 });
 
+describe('encoding tools media store output', () => {
+  it('leaves output inline when store is omitted or false', async () => {
+    const result = await new EncodingUrlTool().execute({ mode: 'encode', text: 'a b', store: false }, makeContext());
+    expect(result).toEqual({ ok: true, content: 'a%20b' });
+  });
+  it('stores transformed text and returns a reference when store is true', async () => {
+    const result = await new EncodingBase64Tool().execute(
+      { mode: 'encode', text: 'stored hello', store: true, filename: 'encoded.txt' },
+      makeContext()
+    );
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('media id: ');
+    expect(result.content).toContain('reference: {{ mediaStore.');
+    expect(result.content).toContain('.text }}');
+    expect(result.content).toContain('filename: encoded.txt');
+    expect(result.content).toContain('contentType: text/plain');
+    expect(result.content).not.toContain('c3RvcmVkIGhlbGxv');
+    expect(result.media?.[0]?.bytes.toString('utf8')).toBe('c3RvcmVkIGhlbGxv');
+    expect(result.media?.[0]?.sourceTool).toBe('encoding_base64');
+  });
+
+  it('infers the stored content type and source tool for JSON string literals', async () => {
+    const result = await new EncodingJsonTool().execute(
+      { mode: 'encode', text: 'hello', store: true },
+      makeContext()
+    );
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('filename: encoding_json-encode.json');
+    expect(result.content).toContain('contentType: application/json');
+    expect(result.media?.[0]?.bytes.toString('utf8')).toBe('"hello"');
+  });
+
+  it('validates store and filename parameters', async () => {
+    const tool = new EncodingHexTool();
+    const badStore = await tool.execute({ mode: 'encode', text: 'hi', store: 'yes' }, makeContext());
+    expect(badStore.ok).toBe(false);
+    expect(badStore.content).toContain('store parameter must be a boolean');
+
+    const badFilename = await tool.execute({ mode: 'encode', text: 'hi', store: true, filename: '  ' }, makeContext());
+    expect(badFilename.ok).toBe(false);
+    expect(badFilename.content).toContain('filename parameter must be a non-empty string');
+
+    const longFilename = await tool.execute({ mode: 'encode', text: 'hi', store: true, filename: 'a'.repeat(201) }, makeContext());
+    expect(longFilename.ok).toBe(false);
+    expect(longFilename.content).toContain('filename is too long');
+  });
+});
+
 describe('encoding tool parameter validation', () => {
   const tools = [new EncodingBase64Tool(), new EncodingHexTool(), new EncodingUrlTool(), new EncodingJsonTool()];
 
