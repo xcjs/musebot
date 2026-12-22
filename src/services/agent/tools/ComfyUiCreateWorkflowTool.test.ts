@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
-import { ComfyUiCreateWorkflowTool } from './ComfyUiTools.js';
+import { ComfyUiCreateWorkflowTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool } from './ComfyUiTools.js';
 
 function makeContext(): import('./IAgentTool.js').IToolContext {
   return {
@@ -41,6 +41,11 @@ describe('ComfyUiCreateWorkflowTool', () => {
   afterEach(() => {
     process.chdir(originalCwd);
     rmSync(workspace, { recursive: true, force: true });
+  });
+
+  it('declares raw workflow template parameters so Handlebars placeholders survive the loop pass', () => {
+    expect(new ComfyUiUpdateWorkflowTool(services).rawParameters).toEqual(['content']);
+    expect(new ComfyUiValidateWorkflowTool(services).rawParameters).toEqual(['graph']);
   });
 
   it('scaffolds a $musebotDefaults template and rejects duplicates/unknown types', async () => {

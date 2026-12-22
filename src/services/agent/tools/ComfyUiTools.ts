@@ -36,7 +36,7 @@ import { guessContentType, resolveContentType } from './MediaContentType.js';
 
 // Delivery coaching: appended to ComfyUI tool results that carry media ids so
 // the agent knows held media reaches the user only through chat_reply.
-const MEDIA_DELIVERY_HINT = 'Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.';
+const MEDIA_DELIVERY_HINT = 'Rendered media is stored in this channel\'s media store: it reaches the user only when chat_reply includes its media id(s); it persists until media_release removes it.';
 
 // Read-only marker file namespace: per-file X-companion holds the marker
 // (Decision 44 mechanics): a JSON file next to the artifact whose name is
@@ -90,7 +90,7 @@ async function isReadonly(filePath: string): Promise<boolean> {
 // Lists catalog workflows (locally saved) + bundled presets (Decision 46).
 export class ComfyUiListWorkflowsTool implements IAgentTool {
   readonly name = 'comfyui_list_workflows';
-  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets.';
+  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets. Each returned name (exact text) can be read with comfyui_read_workflow, validated with comfyui_validate_workflow, or submitted with taskqueue_enqueue workflow.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {},
@@ -122,7 +122,7 @@ export class ComfyUiListWorkflowsTool implements IAgentTool {
 // Reads a catalog workflow's JSON (Decision 42).
 export class ComfyUiReadWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_read_workflow';
-  readonly description = 'Read a catalog workflow\'s JSON template by name (as listed by comfyui_list_workflows).';
+  readonly description = 'Read a catalog workflow\'s JSON template by name (as listed by comfyui_list_workflows). The JSON contains $musebotDefaults and Handlebars render-time placeholders such as {{{ prompt }}}, {{{ image }}}, and {{{ seed }}}; keep those placeholders verbatim when authoring or editing a workflow. For an image edit, use an img2img workflow whose image input binds {{{ image }}} and supply the source image via taskqueue_enqueue media_id.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -164,7 +164,7 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
 // completes via comfyui_update_workflow + comfyui_validate_workflow.
 export class ComfyUiCreateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_create_workflow';
-  readonly description = 'Create a new catalog workflow: scaffolds a Musebot workflow template under the given feature type. Complete it with comfyui_update_workflow.';
+  readonly description = 'Create a new catalog workflow: scaffolds a Musebot workflow template under the given feature type. Complete the graph with comfyui_update_workflow (keep Handlebars render-time placeholders like {{{ prompt }}} and {{{ image }}} verbatim), then check it with comfyui_validate_workflow before submitting it through taskqueue_enqueue.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -235,7 +235,8 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
 // Updates a catalog workflow's JSON (Decision 42). Readonly rejected.
 export class ComfyUiUpdateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_update_workflow';
-  readonly description = 'Overwrite a catalog workflow\'s JSON content. Readonly workflows are rejected.';
+  readonly description = 'Overwrite a catalog workflow\'s JSON content. Readonly workflows are rejected. content is raw JSON: Handlebars render-time placeholders such as {{{ prompt }}}, {{{ image }}}, and {{{ seed }}} are preserved verbatim (not mustache-expanded), so build a complete graph with those placeholders, save it, then validate with comfyui_validate_workflow.';
+  readonly rawParameters = ['content'];
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -339,12 +340,13 @@ export class ComfyUiDeleteWorkflowTool implements IAgentTool {
 // in-context graph.
 export class ComfyUiValidateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_validate_workflow';
-  readonly description = 'Validate workflow JSON: syntax always; with deep=true, check node classes and required inputs against the connected ComfyUI host.';
+  readonly description = 'Validate workflow JSON: syntax always; with deep=true, check node classes and required inputs against the connected ComfyUI host. Pass a catalog name or raw graph JSON (graph accepts workflow templates with Handlebars placeholders such as {{{ prompt }}} and {{{ image }}} verbatim).';
+  readonly rawParameters = ['graph'];
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       name: { type: 'string', description: 'Catalog workflow name (either this or graph required).' },
-      graph: { type: 'string', description: 'Workflow JSON text held in context (either this or name required).' },
+      graph: { type: 'string', description: 'Workflow JSON text held in context (either this or name required); Handlebars placeholders like {{{ prompt }}} are preserved.' },
       deep: { type: 'boolean', description: 'Run structural validation against /object_info (default true).' }
     },
     required: [],

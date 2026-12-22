@@ -101,13 +101,14 @@ export class TaskQueueListTool implements IAgentTool {
 
 export class TaskQueueEnqueueTool implements IAgentTool {
   readonly name = 'taskqueue_enqueue';
-  readonly description = 'Enqueue an asynchronous agent job (ComfyUI render or LLM subagent) on the task queue and return its job id immediately. Use {{ mediaStore.<id>.<accessor> }} templates in string inputs (including graph JSON stored in the media store) to reference stored objects. Outputs are parked into this channel\'s media store under new integer ids; when the job settles a job_event is forwarded into the channel context automatically.';
+  readonly description = 'Enqueue an asynchronous agent job (ComfyUI render or LLM subagent) on the task queue and return its job id immediately. For ComfyUI: pass a catalog workflow name (from comfyui_list_workflows) or a workflow/graph JSON (for image edits, bind the source image with media_id and include a "{{{ image }}}" node input or equivalent graph binding; workflow templates use Handlebars {{{ prompt }}}/{{{ image }}}/{{{ seed }}} placeholders that are preserved). Use {{ mediaStore.<id>.<accessor> }} references in string inputs or stored graph/workflow text to pull stored objects; they are expanded once when enqueued, while unknown workflow placeholders pass through. Outputs are parked into this channel\'s media store under new integer ids; when the job settles a job_event with resultStoreIds is forwarded into the channel context automatically.';
+  readonly rawParameters = ['graph', 'workflow'];
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       kind: { type: 'string', enum: ['comfyui_render', 'llm_subagent'], description: 'Job kind.' },
-      workflow: { type: 'string', description: 'ComfyUI: catalog workflow name (or a workflow/graph JSON text).' },
-      graph: { type: 'string', description: 'ComfyUI: full workflow graph JSON text (e.g. {{ mediaStore.<id>.text }}).' },
+      workflow: { type: 'string', description: 'ComfyUI: catalog workflow name (from comfyui_list_workflows) or a workflow/graph JSON text (raw; mediaStore/scratchpad references resolve at enqueue, Handlebars placeholders are preserved).' },
+      graph: { type: 'string', description: 'ComfyUI: full workflow graph JSON text (raw; e.g. {{ mediaStore.<id>.text }} pulls a stored graph). Handlebars placeholders like {{{ prompt }}} and {{{ image }}} are preserved for render time.' },
       prompt: { type: 'string', description: 'ComfyUI render prompt override, or LLM subagent prompt.' },
       seed: { type: 'number', description: 'ComfyUI seed override.' },
       width: { type: 'number', description: 'ComfyUI width override.' },
@@ -308,9 +309,18 @@ export class TaskQueueEnqueueTool implements IAgentTool {
       return graphText;
     }
     const handle = context.mediaStore ?? this.#services.agentMediaStore.getChannelHandle(context.channelId);
-    const lookup = createReservedLookup(handle, context.scratchpad, { errorOnMissing: true });
+    const reserved = createReservedLookup(handle, context.scratchpad, { errorOnMissing: true });
+    // Unknown roots are workflow template placeholders (Handlebars
+    // {{{ prompt }}} etc.): leave them verbatim for renderWorkflow, while
+    // reserved mediaStore/scratchpad references still resolve or error.
+    const lookup = (path: string[]): { found: boolean; value?: unknown; error?: string } => {
+      if (path[0] === 'mediaStore' || path[0] === 'scratchpad') {
+        return reserved(path);
+      }
+      return { found: false };
+    };
     try {
-      return renderDeferredTemplate(graphText, lookup, { strict: true }).output;
+      return renderDeferredTemplate(graphText, lookup, { strict: true, preserveUnknown: true }).output;
     } catch (error) {
       return `Error: Graph template expansion failed: ${(error as Error).message}`;
     }

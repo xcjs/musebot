@@ -816,6 +816,31 @@ describe('TaskQueueEnqueueTool', () => {
       expect(handle.isPinned('2')).toBe(true);
     });
 
+    it('preserves Handlebars workflow placeholders while expanding stored media references', async (): Promise<void> => {
+      const { services, renderWorkflow, renderedWorkflows } = makeServices();
+      const { context, handle } = makeMediaContext(services);
+      addMedia(handle, '1', 'HELLO');
+
+      const graph = '{"nodes":{"load":"{{ mediaStore.1.base64 }}","image":"{{{ image }}}","text":"{{{ prompt }}}"}}';
+      const result = await new TaskQueueEnqueueTool(services).execute(
+        { kind: 'comfyui_render', graph },
+        context
+      );
+
+      expect(result.ok).toBe(true);
+      expect(renderWorkflow).toHaveBeenCalledTimes(1);
+      expect(renderedWorkflows[0]).toEqual({
+        name: 'agent/adhoc-graph',
+        type: SupportedFeature.Txt2Img,
+        workflowString: '{"nodes":{"load":"SEVMTE8=","image":"{{{ image }}}","text":"{{{ prompt }}}"}}'
+      });
+      expect(handle.isPinned('1')).toBe(true);
+    });
+
+    it('keeps enqueue workflow/graph parameters raw for the loop template pass', () => {
+      expect(new TaskQueueEnqueueTool({} as never).rawParameters).toEqual(['graph', 'workflow']);
+    });
+
     it('reports deferred graph template expansion errors', async (): Promise<void> => {
       const { services, queue, renderWorkflow } = makeServices();
       const { context } = makeMediaContext(services);

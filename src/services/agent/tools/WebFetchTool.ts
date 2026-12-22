@@ -11,7 +11,7 @@ import { allocateMediaId, IAgentTool, IMediaRecord, IToolContext, IToolParameter
 
 export class WebFetchTool implements IAgentTool {
   readonly name = 'web_fetch';
-  readonly description = 'Fetch a web resource. Default: a web page\'s readable text (HTML pages only). With binary=true: download a non-HTML/non-JSON file (image, audio, document, ...) into memory and return a media id usable for chat_reply attachments, llm_analyze_media, or ComfyUI media bindings. Optionally set the HTTP Accept header the server sees.';
+  readonly description = 'Fetch a web resource. Default: a web page\'s readable text (HTML pages only). With binary=true: download a non-HTML/non-JSON file (image, audio, document, ...) into the channel media store and return its integer media id usable for taskqueue_enqueue media_id (e.g. editing a web image with an img2img ComfyUI workflow), chat_reply attachments, llm_analyze_media, or template references. Optionally set the HTTP Accept header the server sees.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -159,7 +159,7 @@ export class WebFetchTool implements IAgentTool {
       ok: true,
       media: [record],
       content: `media id: ${mediaId}\nfilename: ${filename}\ncontentType: ${contentType}\nsize: ${bytes.length} bytes `
-        + '(held in memory — reference it with the chat_reply media_ids parameter, llm_analyze_media, or a workflow media binding;'
+        + '(stored in the channel media store — reference it with the chat_reply media_ids parameter, taskqueue_enqueue media_id for image edit renders, llm_analyze_media, or {{ mediaStore.<id>.* }} templates;'
         + ' raw bytes are not part of this conversation).'
         + (nudge.length > 0 ? `\n${nudge}` : '')
     };

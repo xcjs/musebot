@@ -421,7 +421,7 @@ describe('ComfyUiExecuteWorkflowTool', () => {
     const tool = new ComfyUiExecuteWorkflowTool(services as never);
     const result = await tool.execute({ renders: [{ workflow: 'test-flow' }] }, makeContext(services));
 
-    expect(result.content?.endsWith('Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.')).toBe(true);
+    expect(result.content?.endsWith('Rendered media is stored in this channel\'s media store: it reaches the user only when chat_reply includes its media id(s); it persists until media_release removes it.')).toBe(true);
   });
 
   it('records submitted renders in the conversation job list', async (): Promise<void> => {
@@ -506,7 +506,7 @@ describe('ComfyUiFetchResultsTool', () => {
 
     expect(result.ok).toBe(true);
     expect(context.mediaRegistry.get('prompt-1-0')?.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
-    expect(result.content?.endsWith('Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.')).toBe(true);
+    expect(result.content?.endsWith('Rendered media is stored in this channel\'s media store: it reaches the user only when chat_reply includes its media id(s); it persists until media_release removes it.')).toBe(true);
   });
 });
 

@@ -419,7 +419,7 @@ describe('AgentLoopTask', () => {
 
     const reminders = collectReminderBodies();
     expect(reminders).toHaveLength(1);
-    expect(reminders[0]?.instruction).toContain('held in memory but never sent');
+    expect(reminders[0]?.instruction).toContain('still in the channel media store but were never sent');
     expect(requestBodies).toHaveLength(3);
     expect(sentReplies.join('\n')).toContain('media dropped');
   }, 30000);
@@ -471,7 +471,7 @@ describe('AgentLoopTask', () => {
       messages: Array<{ role: string; content: string }>;
     };
     const systemMessage = firstBody.messages.find(message => message.role === 'system');
-    expect(systemMessage?.content).toContain('unsent rendered media expires when your turn ends.');
+    expect(systemMessage?.content).toContain('stored media persists until media_release removes it');
     expect(systemMessage?.content).not.toContain('musebot:turn-break');
   }, 30000);
 

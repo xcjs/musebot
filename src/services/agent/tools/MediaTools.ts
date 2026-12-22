@@ -224,7 +224,8 @@ const MAX_IMPORT_FILENAME_CHARS = 200;
 // workflow bindings.
 export class MediaImportTool implements IAgentTool {
   readonly name = 'media_import';
-  readonly description = 'Store data from the conversation in the session media registry as a new media object and return its media id. Use this to turn base64/hex strings or large text into registry records that chat_reply can attach, llm_analyze_media can analyze, or ComfyUI workflow media bindings can consume. encoding: "text" stores the string as UTF-8 bytes, "base64" decodes standard or URL-safe base64 (whitespace ignored, padding optional) into bytes, and "hex" decodes hex (whitespace and optional 0x prefix ignored) into bytes.';
+  readonly description = 'Store data from the conversation in the channel media store as a new media object and return its media id. Use this to turn base64/hex strings or large text into stored records that chat_reply can attach, llm_analyze_media can analyze, ComfyUI media_id can bind as an image input, or {{ mediaStore.<id>.<accessor> }} templates can pull into later tool inputs. encoding: "text" stores the string as UTF-8 bytes, "base64" decodes standard or URL-safe base64 (whitespace ignored, padding optional) into bytes, and "hex" decodes hex (whitespace and optional 0x prefix ignored) into bytes. data is stored verbatim (not mustache-expanded), which makes this the way to park a ComfyUI workflow/graph JSON that still contains Handlebars placeholders ({{{ prompt }}}, {{{ image }}}, ...) and/or deferred {{ mediaStore.<id>.* }} references; reference the stored graph at enqueue time with taskqueue_enqueue graph="{{ mediaStore.<id>.text }}".';
+  readonly rawParameters = ['data'];
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -311,7 +312,7 @@ export class MediaImportTool implements IAgentTool {
       ok: true,
       media: [record],
       content: `media id: ${mediaId}\nfilename: ${filename}\ncontentType: ${contentType}\nsize: ${bytes.length} bytes `
-        + '(stored in memory — reference it with the chat_reply media_ids attachment parameter, llm_analyze_media, or {{ mediaStore.' + mediaId + '.* }} templates).'
+        + '(stored in the channel media store — reference it with the chat_reply media_ids attachment parameter, taskqueue_enqueue media_id for image edits, llm_analyze_media, or {{ mediaStore.' + mediaId + '.* }} templates).'
         + (nudge.length > 0 ? `\n${nudge}` : '')
     });
   }

@@ -551,7 +551,7 @@ export class ChatReactTool implements IAgentTool {
 
 export class ChatReplyTool implements IAgentTool {
   readonly name = 'chat_reply';
-  readonly description = 'Send a reply in this conversation. Optional media: comma-separated media ids (from chat_read_message or comfyui_fetch_results) to attach. Discord\'s attachment limits apply.';
+  readonly description = 'Send a reply in this conversation and return its message id (use chat_edit_message to revise it later). Optional media_ids: media store ids (from web_fetch binary, media_import, chat_read_message, or job_event resultStoreIds after a render/subagent settles) to attach. Discord\'s attachment limits apply.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {

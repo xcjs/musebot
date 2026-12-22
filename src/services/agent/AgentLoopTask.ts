@@ -193,7 +193,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
             content: JSON.stringify({
               type: 'delivery_reminder',
               undelivered: undeliveredRecords.map(record => ({ id: record.id, requestedBy: record.requestedBy ?? null })),
-              instruction: 'These media records were held in memory but never sent: call chat_reply with their media_ids to deliver them now (optionally with text), or reply with your final answer again to finish without sending - the media expires when the turn ends.'
+              instruction: 'These media records are still in the channel media store but were never sent: call chat_reply with their media_ids to deliver them now (optionally with text), or reply with your final answer again to finish without sending - they remain in the media store until media_release removes them.'
             })
           });
           reminderFired = true;

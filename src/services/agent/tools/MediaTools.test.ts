@@ -111,6 +111,20 @@ describe('media registry tools', () => {
     expect(registry.size).toBe(0);
   });
 
+  it('keeps media_import data raw so workflow templates and deferred references can be stored verbatim', async () => {
+    const context = makeContext();
+    const data = '{"image":"{{{ image }}}","load":"{{ mediaStore.2.base64 }}"}';
+    const result = await new MediaImportTool().execute(
+      { encoding: 'text', data, filename: 'graph.json' },
+      context
+    );
+
+    expect(result.ok).toBe(true);
+    expect(new MediaImportTool().rawParameters).toEqual(['data']);
+    const record = Array.from(context.mediaRegistry.values())[0];
+    expect(record.bytes.toString('utf8')).toBe(data);
+  });
+
   it('media_import stores UTF-8 text and infers content type from the filename', async () => {
     const context = makeContext();
     const result = await new MediaImportTool().execute(

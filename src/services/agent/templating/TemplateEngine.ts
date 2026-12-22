@@ -25,6 +25,7 @@ export type TemplateLookup = (path: string[]) => ITemplateLookupResult;
 export interface ITemplateRenderOptions {
   escapeHtml?: boolean;
   strict?: boolean;
+  preserveUnknown?: boolean;
 }
 
 export interface ITemplateRenderResult {
@@ -49,6 +50,7 @@ interface IVariableNode {
   path: string[];
   pathText: string;
   raw: boolean;
+  source: string;
 }
 
 interface ISectionNode {
@@ -129,6 +131,7 @@ function parseNodes(template: string, startIndex: number, expectedClose: string 
 
     flushText();
 
+    const tagStart = index;
     const triple = template.startsWith('{{{', index);
     const openLen = triple ? 3 : 2;
     const closeToken = triple ? '}}}' : '}}';
@@ -138,6 +141,7 @@ function parseNodes(template: string, startIndex: number, expectedClose: string 
     }
     const inner = template.slice(index + openLen, closeIndex).trim();
     index = closeIndex + closeToken.length;
+    const source = template.slice(tagStart, index);
 
     if (inner.startsWith('!')) {
       continue;
@@ -177,7 +181,8 @@ function parseNodes(template: string, startIndex: number, expectedClose: string 
       kind: 'variable',
       path: variable.path,
       pathText: variable.pathText,
-      raw: triple
+      raw: triple,
+      source
     });
   }
 
@@ -210,6 +215,10 @@ function renderNodes(
         throw new TemplateError(resolved.error);
       }
       if (!resolved.found) {
+        if (options.preserveUnknown) {
+          output += node.source;
+          continue;
+        }
         if (options.strict) {
           throw new TemplateError(`Template variable not found: ${node.pathText}`);
         }
@@ -418,6 +427,7 @@ function renderParsed(
     {
       escapeHtml: options.escapeHtml === true,
       strict: options.strict === true,
+      preserveUnknown: options.preserveUnknown === true,
       ...(deferred ? { nestedDepth: 0 } : {})
     },
     [],

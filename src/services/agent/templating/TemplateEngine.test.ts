@@ -4,6 +4,7 @@ import { IAgentMediaStoreHandle, IMediaRecord } from '../tools/IAgentTool.js';
 import {
   createContextLookup,
   createReservedLookup,
+  ITemplateLookupResult,
   renderDeferredTemplate,
   renderTemplate,
   resolveTemplateArguments,
@@ -138,6 +139,23 @@ describe('TemplateEngine', () => {
     expect(renderDeferredTemplate('{{ inner }}', lookup).output).toBe('done');
     const cyclic = baseLookup({ a: '{{ b }}', b: '{{ a }}' });
     expect(() => renderDeferredTemplate('{{ a }}', cyclic)).toThrow('maximum nesting depth');
+  });
+
+  it('preserves unknown workflow placeholders verbatim while resolving reserved references', () => {
+    const { store } = fakeStore([makeRecord('1', Buffer.from('HELLO'))]);
+    const reserved = createReservedLookup(store, new Map(), { errorOnMissing: true });
+    const lookup = (path: string[]): ITemplateLookupResult => {
+      if (path[0] === 'mediaStore' || path[0] === 'scratchpad') {
+        return reserved(path);
+      }
+      return { found: false };
+    };
+    const graph = '{"text":"{{{ prompt }}}","image":"{{{ image }}}","load":"{{ mediaStore.1.base64 }}"}';
+    const result = renderDeferredTemplate(graph, lookup, { strict: true, preserveUnknown: true });
+    expect(result.output).toBe('{"text":"{{{ prompt }}}","image":"{{{ image }}}","load":"SEVMTE8="}');
+    expect(result.missing).toEqual([]);
+    expect(() => renderDeferredTemplate('{{ mediaStore.9.text }}', lookup, { strict: true, preserveUnknown: true }))
+      .toThrow('Media id 9 is not held in memory');
   });
 
   it('resolves context objects before reserved namespaces', () => {
