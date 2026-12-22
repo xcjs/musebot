@@ -1022,6 +1022,9 @@ describe('AgentLoopTask', () => {
         statusViews.push(view);
         return Promise.resolve();
       },
+      beginTurn: (): void => {
+        streamBatches.push('__begin_turn__');
+      },
       resetAccumulation: (): void => {
         streamBatches.push('__reset__');
       },
@@ -1127,8 +1130,9 @@ describe('AgentLoopTask', () => {
       });
 
       // Turn 2 is the streamed final, delivered inline (single done flush
-      // after the pacing hold); #replyFinal does not run.
-      expect(streamBatches).toEqual(['No skill packs installed.|done']);
+      // after the pacing hold); #replyFinal does not run. beginTurn separates
+      // the second iteration from any earlier streamed content.
+      expect(streamBatches).toEqual(['__begin_turn__', 'No skill packs installed.|done']);
       expect(sentReplies).toEqual([]);
       expect(streamedCleared).toBe(false);
     } finally {
@@ -1168,7 +1172,7 @@ describe('AgentLoopTask', () => {
       // then the done flush with the reset batch. No resetAccumulation ever
       // happens in between (no '__reset__' entries): the real service
       // accumulates turn 1's answer and turn 2 appends onto it.
-      expect(streamBatches).toEqual(['Part A |done', 'Part B|live', '|done']);
+      expect(streamBatches).toEqual(['Part A |done', '__begin_turn__', 'Part B|live', '|done']);
       expect(statusViews).toEqual(['🛠️ *Running skill_list…*']);
       expect(streamedCleared).toBe(false);
 
@@ -1308,6 +1312,6 @@ describe('AgentLoopTask', () => {
       '🛠️ *Running echo_tool…*'
     ]);
     expect(sentReplies.join('\n')).toContain('Iteration cap');
-    expect(streamBatches).toEqual([]);
+    expect(streamBatches).toEqual(['__begin_turn__']);
   }, 30000);
 });

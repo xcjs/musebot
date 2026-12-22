@@ -173,6 +173,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     while (iterations < maxIterations) {
       iterations++;
 
+      if (iterations > 1
+        && this.#services.configurationService.llmStreamsResponse
+        && this.#streamingAvailable) {
+        this.llmStreamingReplyService.beginTurn();
+      }
+
       const turn = await this.#sendTurn(tools, context);
 
       if (turn.toolCalls.length === 0) {

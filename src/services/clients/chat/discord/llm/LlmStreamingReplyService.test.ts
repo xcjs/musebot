@@ -72,6 +72,29 @@ describe('LlmStreamingReplyService', (): void => {
     expect(update.mock.calls[2][2]).toEqual([{ content: 'fresh answer', attachments: [] }]);
   });
 
+  it('beginTurn() separates appended turns with a paragraph break', async (): Promise<void> => {
+    await service.reply(message, 'First sentence.', false);
+    service.beginTurn();
+    service.beginTurn();
+    await service.reply(message, 'Second sentence.', true);
+
+    expect(update.mock.calls[1][2]).toEqual([
+      { content: 'First sentence.\n\nSecond sentence.', attachments: [] }
+    ]);
+  });
+
+  it('beginTurn() is a no-op before any content and for one trailing newline', async (): Promise<void> => {
+    service.beginTurn();
+    await service.reply(message, 'First line.\n', true);
+    service.beginTurn();
+    await service.reply(message, 'Second line.', true);
+
+    expect(update.mock.calls[0][2]).toEqual([{ content: 'First line.\n', attachments: [] }]);
+    expect(update.mock.calls[1][2]).toEqual([
+      { content: 'First line.\n\nSecond line.', attachments: [] }
+    ]);
+  });
+
   it('clearState() drops both the reply targets and the accumulation', async (): Promise<void> => {
     await service.reply(message, 'first', false);
 

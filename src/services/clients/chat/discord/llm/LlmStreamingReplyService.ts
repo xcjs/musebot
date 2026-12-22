@@ -44,6 +44,17 @@ export class LlmStreamingReplyService {
     return this.#replies;
   }
 
+  // Agent-mode streaming appends multiple assistant iterations into the same
+  // accumulated answer. Separate iterations with a paragraph break so text
+  // from consecutive tool-call turns does not run together (e.g. a preamble
+  // sentence followed directly by the final answer).
+  beginTurn(): void {
+    if (this.#accumulatedContent.length === 0 || this.#accumulatedContent.endsWith('\n\n')) {
+      return;
+    }
+    this.#accumulatedContent += this.#accumulatedContent.endsWith('\n') ? '\n' : '\n\n';
+  }
+
   // Reasoning-capable models stream their thinking before the answer. The
   // reasoning view is ephemeral: it is shown in place of the answer message
   // and is fully replaced once answer content starts flowing (reply()
