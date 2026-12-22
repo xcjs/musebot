@@ -5,8 +5,10 @@
 // media_list: every held record with its metadata and the combined budget.
 // media_release: drop held records by id (or all) to free registry budget.
 // media_describe: set a record's filename and/or description.
+// media_import: store text, base64, or hex data as a new registry object.
 
-import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, MAX_MEDIA_TOTAL_BYTES } from './IAgentTool.js';
+import { IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, MAX_MEDIA_TOTAL_BYTES, tryRegisterMedia } from './IAgentTool.js';
+import { resolveContentType } from './MediaContentType.js';
 
 // Lists every held media record with its descriptor metadata.
 export class MediaListTool implements IAgentTool {
@@ -153,4 +155,136 @@ export class MediaReleaseTool implements IAgentTool {
     return Array.from(context.mediaRegistry.values())
       .reduce((sum, record) => sum + record.bytes.length, 0);
   }
+}
+
+const MAX_IMPORT_FILENAME_CHARS = 200;
+
+// Stores text, base64, or hex data from the conversation as a held media
+// object, making it addressable by media id for attachments, analysis, and
+// workflow bindings.
+export class MediaImportTool implements IAgentTool {
+  readonly name = 'media_import';
+  readonly description = 'Store data from the conversation in the session media registry as a new media object and return its media id. Use this to turn base64/hex strings or large text into registry records that chat_reply can attach, llm_analyze_media can analyze, or ComfyUI workflow media bindings can consume. encoding: "text" stores the string as UTF-8 bytes, "base64" decodes standard or URL-safe base64 (whitespace ignored, padding optional) into bytes, and "hex" decodes hex (whitespace and optional 0x prefix ignored) into bytes.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      encoding: {
+        type: 'string',
+        enum: ['text', 'base64', 'hex'],
+        description: '"text" stores UTF-8 text, "base64" decodes base64/base64url, "hex" decodes hex digits.'
+      },
+      data: { type: 'string', description: 'The text or encoded data to store.' },
+      filename: { type: 'string', description: 'Filename for the stored object; also used to infer content_type when omitted.' },
+      content_type: { type: 'string', description: 'Optional MIME type (e.g. "text/plain", "image/png"); inferred from filename when omitted.' },
+      description: { type: 'string', description: 'Optional description of what the stored object contains.' }
+    },
+    required: ['encoding', 'data', 'filename'],
+    additionalProperties: false
+  };
+
+  execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const encoding = input['encoding'];
+    if (encoding !== 'text' && encoding !== 'base64' && encoding !== 'hex') {
+      return Promise.resolve({ ok: false, content: 'The encoding parameter must be "text", "base64", or "hex".' });
+    }
+
+    const data = input['data'];
+    if (typeof data !== 'string' || data.length === 0) {
+      return Promise.resolve({ ok: false, content: 'The data parameter is required.' });
+    }
+
+    const filename = typeof input['filename'] === 'string' ? input['filename'].trim() : '';
+    if (filename.length === 0) {
+      return Promise.resolve({ ok: false, content: 'The filename parameter is required.' });
+    }
+    if (filename.length > MAX_IMPORT_FILENAME_CHARS) {
+      return Promise.resolve({ ok: false, content: `The filename is too long (max ${MAX_IMPORT_FILENAME_CHARS} characters).` });
+    }
+
+    let bytes: Buffer;
+    if (encoding === 'text') {
+      bytes = Buffer.from(data, 'utf8');
+    } else if (encoding === 'base64') {
+      const decoded = this.#decodeBase64(data);
+      if ('error' in decoded) {
+        return Promise.resolve({ ok: false, content: decoded.error });
+      }
+      bytes = decoded.bytes;
+    } else {
+      const decoded = this.#decodeHex(data);
+      if ('error' in decoded) {
+        return Promise.resolve({ ok: false, content: decoded.error });
+      }
+      bytes = decoded.bytes;
+    }
+
+    if (bytes.length > MAX_MEDIA_FILE_BYTES) {
+      return Promise.resolve({
+        ok: false,
+        content: `The stored object is ${bytes.length} bytes, over the ${MAX_MEDIA_FILE_BYTES} byte cap.`
+      });
+    }
+
+    const rawContentType = typeof input['content_type'] === 'string' ? input['content_type'].trim().toLowerCase() : '';
+    const contentType = resolveContentType(rawContentType, filename);
+    const description = typeof input['description'] === 'string' ? input['description'].trim() : '';
+    const mediaId = `import-${Date.now()}-${this.#mediaCounter++}`;
+    const record: IMediaRecord = {
+      id: mediaId,
+      filename,
+      contentType,
+      bytes,
+      sourceTool: this.name,
+      sourceDetail: { encoding },
+      ...(description.length > 0 ? { description } : {}),
+      requestedBy: { userId: context.userId, username: context.username }
+    };
+
+    const registryError = tryRegisterMedia(context, record);
+    if (registryError !== null) {
+      return Promise.resolve({ ok: false, content: registryError });
+    }
+
+    return Promise.resolve({
+      ok: true,
+      media: [record],
+      content: `media id: ${mediaId}\nfilename: ${filename}\ncontentType: ${contentType}\nsize: ${bytes.length} bytes `
+        + '(stored in memory — reference it with the chat_reply media_ids attachment parameter, llm_analyze_media, or a ComfyUI workflow media binding).'
+    });
+  }
+
+  #decodeBase64(text: string): { bytes: Buffer } | { error: string } {
+    const compact = text.replace(/\s+/g, '');
+    if (compact.length === 0) {
+      return { error: 'The base64 data is empty.' };
+    }
+    if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(compact)) {
+      return { error: 'The data is not valid base64.' };
+    }
+
+    const unpadded = compact.replace(/=+$/, '');
+    if (unpadded.length % 4 === 1) {
+      return { error: 'The data is not valid base64.' };
+    }
+
+    const standard = unpadded.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = standard + '='.repeat((4 - (standard.length % 4)) % 4);
+    return { bytes: Buffer.from(padded, 'base64') };
+  }
+
+  #decodeHex(text: string): { bytes: Buffer } | { error: string } {
+    const normalized = text.replace(/\s+/g, '').replace(/^0x/i, '');
+    if (normalized.length === 0) {
+      return { error: 'The hex data is empty.' };
+    }
+    if (!/^[0-9a-fA-F]+$/.test(normalized)) {
+      return { error: 'The data contains non-hex characters.' };
+    }
+    if (normalized.length % 2 !== 0) {
+      return { error: 'The hex data must have an even number of digits.' };
+    }
+    return { bytes: Buffer.from(normalized, 'hex') };
+  }
+
+  #mediaCounter = 0;
 }

@@ -1,11 +1,11 @@
 // Tests for the media registry toolset (media_list / media_describe /
-// media_release) and the shared registration budget guard.
+// media_release / media_import) and the shared registration budget guard.
 
 import { describe, expect, it } from '@jest/globals';
 
 import { tryRegisterMedia } from './IAgentTool.js';
 import { IMediaRecord, IToolContext } from './IAgentTool.js';
-import { MediaDescribeTool, MediaListTool, MediaReleaseTool } from './MediaTools.js';
+import { MediaDescribeTool, MediaImportTool, MediaListTool, MediaReleaseTool } from './MediaTools.js';
 
 const MAX_MEDIA_TOTAL_BYTES = 96 * 1024 * 1024;
 
@@ -109,6 +109,87 @@ describe('media registry tools', () => {
     expect(result.ok).toBe(true);
     expect(result.content).toContain('Released 2 media record(s); 30 bytes freed.');
     expect(registry.size).toBe(0);
+  });
+
+  it('media_import stores UTF-8 text and infers content type from the filename', async () => {
+    const context = makeContext();
+    const result = await new MediaImportTool().execute(
+      { encoding: 'text', data: '# Notes\nhello', filename: 'notes.md' },
+      context
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('contentType: text/markdown');
+    const record = Array.from(context.mediaRegistry.values())[0];
+    expect(record.bytes.toString('utf8')).toBe('# Notes\nhello');
+    expect(record.sourceTool).toBe('media_import');
+    expect(record.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+    expect(record.description).toBeUndefined();
+  });
+
+  it('media_import decodes base64/base64url binaries and hex into held records', async () => {
+    const context = makeContext();
+    const tool = new MediaImportTool();
+    const binary = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
+    const imported = await tool.execute(
+      { encoding: 'base64', data: binary.toString('base64'), filename: 'image.png' },
+      context
+    );
+    expect(imported.ok).toBe(true);
+    expect(imported.content).toContain('contentType: image/png');
+    const record = Array.from(context.mediaRegistry.values())[0];
+    expect(record.bytes).toEqual(binary);
+
+    const urlSafe = binary.toString('base64url');
+    const urlImported = await tool.execute(
+      {
+        encoding: 'base64',
+        data: ` ${urlSafe.slice(0, 4)}\n${urlSafe.slice(4)} `,
+        filename: 'blob.bin',
+        content_type: 'text/plain',
+        description: 'URL-safe copy'
+      },
+      context
+    );
+    expect(urlImported.ok).toBe(true);
+    const second = Array.from(context.mediaRegistry.values())[1];
+    expect(second.bytes).toEqual(binary);
+    expect(second.contentType).toBe('text/plain');
+    expect(second.description).toBe('URL-safe copy');
+
+    const hexImported = await tool.execute(
+      { encoding: 'hex', data: '0x48 69', filename: 'greeting.txt' },
+      context
+    );
+    expect(hexImported.ok).toBe(true);
+    const third = Array.from(context.mediaRegistry.values())[2];
+    expect(third.bytes.toString('utf8')).toBe('Hi');
+    expect(third.contentType).toBe('text/plain');
+  });
+
+  it('media_import rejects invalid parameters and malformed data', async () => {
+    const context = makeContext();
+    const tool = new MediaImportTool();
+
+    expect((await tool.execute({ encoding: 'octal', data: '1', filename: 'a.txt' }, context)).content)
+      .toContain('encoding parameter must be');
+    expect((await tool.execute({ encoding: 'text', filename: 'a.txt' }, context)).content)
+      .toBe('The data parameter is required.');
+    expect((await tool.execute({ encoding: 'text', data: 'x' }, context)).content)
+      .toBe('The filename parameter is required.');
+    expect((await tool.execute({ encoding: 'text', data: 'x', filename: 'a'.repeat(201) }, context)).content)
+      .toContain('filename is too long');
+    expect((await tool.execute({ encoding: 'base64', data: 'not base64!', filename: 'a.bin' }, context)).content)
+      .toBe('The data is not valid base64.');
+    expect((await tool.execute({ encoding: 'base64', data: '   ', filename: 'a.bin' }, context)).content)
+      .toBe('The base64 data is empty.');
+    expect((await tool.execute({ encoding: 'hex', data: 'zz', filename: 'a.bin' }, context)).content)
+      .toBe('The data contains non-hex characters.');
+    expect((await tool.execute({ encoding: 'hex', data: 'abc', filename: 'a.bin' }, context)).content)
+      .toBe('The hex data must have an even number of digits.');
+    expect((await tool.execute({ encoding: 'hex', data: '0x ', filename: 'a.bin' }, context)).content)
+      .toBe('The hex data is empty.');
+    expect(context.mediaRegistry.size).toBe(0);
   });
 });
 

@@ -6,10 +6,11 @@ import { SupportedFeature } from '../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { ChatChannelSearchTool, ChatEditMessageTool, ChatListEmojisTool, ChatLookupUserTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
 import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiExecuteWorkflowTool, ComfyUiFetchResultsTool, ComfyUiInterruptTool, ComfyUiListJobsTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
+import { EncodingBase64Tool, EncodingHexTool, EncodingUrlTool } from './tools/EncodingTools.js';
 import { IAgentTool } from './tools/IAgentTool.js';
 import { LlmAnalyzeMediaTool, LlmListModelsTool, LlmSubagentTool } from './tools/LlmTools.js';
 import { MathCalculateTool, MathRandomChoiceTool, MathRandomNumberTool, MathRollTool, MathShuffleTool } from './tools/MathTools.js';
-import { MediaDescribeTool, MediaListTool, MediaReleaseTool } from './tools/MediaTools.js';
+import { MediaDescribeTool, MediaImportTool, MediaListTool, MediaReleaseTool } from './tools/MediaTools.js';
 import { MemoryCreateTool, MemoryDeleteTool, MemoryListTool, MemoryReadTool, MemorySearchTool, MemoryUpdateTool } from './tools/MemoryTools.js';
 import { ScratchpadClearTool, ScratchpadReadTool, ScratchpadWriteTool } from './tools/ScratchpadTools.js';
 import { SkillCreateTool, SkillDeleteTool, SkillListTool, SkillReadTool, SkillSearchTool, SkillUpdateTool } from './tools/SkillTools.js';
@@ -57,6 +58,7 @@ export class AgentToolRegistry {
     tools.push(new MediaListTool());
     tools.push(new MediaDescribeTool());
     tools.push(new MediaReleaseTool());
+    tools.push(new MediaImportTool());
     tools.push(new LlmListModelsTool(this.#services));
     tools.push(new LlmSubagentTool(this.#services));
 
@@ -69,6 +71,11 @@ export class AgentToolRegistry {
 
     // Time utilities (no service or host dependencies).
     tools.push(new TimeNowTool());
+
+    // Encoding utilities (no service or host dependencies).
+    tools.push(new EncodingBase64Tool());
+    tools.push(new EncodingHexTool());
+    tools.push(new EncodingUrlTool());
 
     // Scratchpad notes (ephemeral, per-task in-memory state).
     tools.push(new ScratchpadWriteTool());

@@ -47,12 +47,13 @@ arrives — renders are still queue-native task segments.
   Wikipedia / Stack Exchange / Hacker News verticals; see
   `web_search_list_providers`). Pagination supported.
 - **Media registry** — everything the agent holds in memory this session
-  (fetched attachments, web downloads, render outputs): `media_list` (ids,
-  filenames, content types, sizes, descriptions, budget),
-  `media_describe` (set a record's filename/description), and
-  `media_release` (drop records to free the registry budget). Registry media
-  is what `chat_reply` attaches, `llm_analyze_media` inspects, and ComfyUI
-  workflow bindings consume.
+  (fetched attachments, web downloads, render outputs, imported text/binary
+  objects): `media_list` (ids, filenames, content types, sizes, descriptions,
+  budget), `media_describe` (set a record's filename/description),
+  `media_import` (store UTF-8 text or decoded base64/hex data as a new object
+  under the same media caps), and `media_release` (drop records to free the
+  registry budget). Registry media is what `chat_reply` attaches,
+  `llm_analyze_media` inspects, and ComfyUI workflow bindings consume.
 - **Media delivery** — rendered media reaches the user only through
   `chat_reply` with media ids. Media-producing tools hint at this in their
   results, and the agent is reminded once per turn about still-unsent media
@@ -86,6 +87,14 @@ arrives — renders are still queue-native task segments.
   copy; `math_roll` rolls dice notation such as `2d6+3` or `d20`.
 - **Time** — `time_now` reports the current UTC timestamp, Unix epoch, and the
   local wall clock for an optional IANA timezone (default UTC).
+- **Encoding** — zero-dependency text transforms, each with
+  `mode: "encode" | "decode"`: `encoding_base64` (standard base64 or unpadded
+  base64url with `url_safe: true`; decoding accepts both and ignores
+  whitespace), `encoding_hex` (lowercase hex; decoding ignores whitespace and
+  an optional `0x` prefix), and `encoding_url` (percent-encoding with
+  `encodeURIComponent` semantics; `+` stays a literal plus). Decoding rejects
+  malformed input and non-UTF-8 bytes. Encoded output is text; use
+  `media_import` to store it as a registry media object.
 - **Scratchpad** — ephemeral per-conversation notes (`scratchpad_write`,
   `scratchpad_read`, `scratchpad_clear`) the agent can use for plans and
   intermediate bookkeeping; notes are discarded when the task ends.

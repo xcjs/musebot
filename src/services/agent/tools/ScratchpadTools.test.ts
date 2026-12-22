@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { IMediaRecord, IToolContext } from './IAgentTool.js';
-import { MAX_SCRATCHPAD_TOTAL_CHARS, ScratchpadClearTool, ScratchpadReadTool, ScratchpadWriteTool } from './ScratchpadTools.js';
+import { MAX_SCRATCHPAD_TOTAL_CHARS, MAX_SCRATCHPAD_VALUE_CHARS, ScratchpadClearTool, ScratchpadReadTool, ScratchpadWriteTool } from './ScratchpadTools.js';
 
 function makeContext(scratchpad: Map<string, string> = new Map<string, string>()): IToolContext {
   return {
@@ -61,7 +61,10 @@ describe('scratchpad tools', () => {
 
     expect((await write.execute({ key: 'bad key!', value: 'x' }, context)).ok).toBe(false);
     expect((await write.execute({ key: 'ok', value: '' }, context)).ok).toBe(false);
-    expect((await write.execute({ key: 'ok', value: 'x'.repeat(4001) }, context)).ok).toBe(false);
+    expect((await write.execute({ key: 'ok', value: 'x'.repeat(MAX_SCRATCHPAD_VALUE_CHARS + 1) }, context)).ok).toBe(false);
+    const maxContext = makeContext();
+    expect((await write.execute({ key: 'ok', value: 'x'.repeat(MAX_SCRATCHPAD_VALUE_CHARS) }, maxContext)).ok).toBe(true);
+    expect(maxContext.scratchpad.get('ok')?.length).toBe(4096);
 
     for (let index = 0; index < 20; index++) {
       expect((await write.execute({ key: `k${index}`, value: 'v' }, context)).ok).toBe(true);

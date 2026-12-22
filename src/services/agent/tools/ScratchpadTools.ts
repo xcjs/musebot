@@ -7,7 +7,7 @@
 import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
 
 export const MAX_SCRATCHPAD_ENTRIES = 20;
-export const MAX_SCRATCHPAD_VALUE_CHARS = 4000;
+export const MAX_SCRATCHPAD_VALUE_CHARS = 4096;
 export const MAX_SCRATCHPAD_TOTAL_CHARS = 8000;
 
 const SCRATCHPAD_KEY_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/;

@@ -7,18 +7,27 @@
 export function guessContentType(filename: string): string {
   const extension = filename.split('.').pop()?.toLowerCase() ?? '';
   const map: Record<string, string> = {
-    png: 'image/png',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    webp: 'image/webp',
-    gif: 'image/gif',
-    mp3: 'audio/mpeg',
-    wav: 'audio/wav',
+    csv: 'text/csv',
     flac: 'audio/flac',
-    ogg: 'audio/ogg',
+    gif: 'image/gif',
+    htm: 'text/html',
+    html: 'text/html',
+    jpeg: 'image/jpeg',
+    jpg: 'image/jpeg',
+    json: 'application/json',
     m4a: 'audio/mp4',
+    markdown: 'text/markdown',
+    md: 'text/markdown',
+    mp3: 'audio/mpeg',
     mp4: 'video/mp4',
-    webm: 'video/webm'
+    ogg: 'audio/ogg',
+    pdf: 'application/pdf',
+    png: 'image/png',
+    txt: 'text/plain',
+    wav: 'audio/wav',
+    webm: 'video/webm',
+    webp: 'image/webp',
+    xml: 'application/xml'
   };
 
   return map[extension] ?? 'application/octet-stream';
