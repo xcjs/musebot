@@ -10,6 +10,7 @@
 // verbatim into streamed replies, and the `---` alternate stripped
 // legitimate horizontal rules.)
 
+import { splitText } from '../../utilities/string-utilities.js';
 import { DiscordCodeBlockSplitFilter } from '../clients/chat/discord/filters/DiscordCodeBlockSplitFilter.js';
 import { DiscordMessageSplitFilter } from '../clients/chat/discord/filters/DiscordMessageSplitFilter.js';
 import { IChatMessage } from '../clients/chat/IChatMessage.js';
@@ -37,4 +38,32 @@ export async function breakIntoFinalReplies(text: string): Promise<string[]> {
   }
 
   return await applyChatFilters(trimmed);
+}
+
+// Chat_reply's continuation marker: prefixed to every non-final chunk.
+const CONTINUATION_MARKER = '*(continued)*\n';
+
+// Chunks a chat_reply body under Discord's 2000-character limit with the
+// same chat-mode filters, tagging continuations so the delivery stays
+// visibly ordered. Code-block straddling the limit are left to the
+// code-block filter's fence repair (its reopened fence already reads as a
+// continuation; a marker inside the reopened fence would render as code),
+// so chunks are pre-budgeted to leave marker + fence-repair headroom.
+export async function breakIntoChatReplyChunks(text: string): Promise<string[]> {
+  const trimmed = text.trim();
+
+  if (trimmed.length === 0) {
+    return [];
+  }
+
+  const budget = 2000 - CONTINUATION_MARKER.length - 4;
+  let messages: IChatMessage[] = splitText(trimmed, budget).map(content => ({ content, attachments: [] }));
+  messages = await new DiscordCodeBlockSplitFilter().process(messages);
+
+  // Mark continuations (fence-reopened chunks are exempt) and clamp any
+  // fence-repair straggler.
+  return messages.map((message, index) => {
+    const content = message.content.slice(0, 2000);
+    return index > 0 && !content.startsWith('```') ? `${CONTINUATION_MARKER}${content}` : content;
+  });
 }

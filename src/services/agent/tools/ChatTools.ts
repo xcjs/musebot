@@ -22,6 +22,7 @@ import {
 } from 'discord.js';
 
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
+import { breakIntoChatReplyChunks } from '../AgentReplyFormatting.js';
 import { toAttachmentBuilders } from './ComfyUiTools.js';
 import { allocateMediaId, getMediaRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, mediaObjectCapBytes, tryRegisterMedia } from './IAgentTool.js';
 
@@ -555,7 +556,7 @@ export class ChatReplyTool implements IAgentTool {
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      text: { type: 'string', description: 'The reply text (markdown supported).' },
+      text: { type: 'string', description: 'The reply text (markdown supported). Discord\'s 2000-character message limit applies: longer text is auto-chunked into consecutive messages, with continuations marked "*(continued)*".' },
       media_ids: {
         type: 'array',
         items: { type: 'string' },
@@ -588,19 +589,38 @@ export class ChatReplyTool implements IAgentTool {
       .filter((record): record is IMediaRecord => record !== undefined);
 
     try {
-      const sent = await channel.send({
-        content: text.length > 0 ? text : undefined,
-        files: toAttachmentBuilders(attachments)
-      });
+      const chunks = await breakIntoChatReplyChunks(text);
+      const finalIndex = chunks.length - 1;
+      const ids: string[] = [];
+
+      // Attachments ride the final chunk (or the attachments-only send when
+      // the body is blank). A failed send leaves delivery untouched so the
+      // error path below keeps the existing semantics.
+      for (let index = 0; index <= finalIndex; index++) {
+        const isFinal = index === finalIndex;
+        const sent = await channel.send({
+          content: chunks[index] ?? undefined,
+          files: isFinal ? toAttachmentBuilders(attachments) : []
+        });
+        if (typeof sent.id === 'string') {
+          ids.push(sent.id);
+        }
+      }
 
       for (const record of attachments) {
         record.delivered = true;
       }
 
       const lines = attachments.map(record => `attached: ${record.id} (${record.filename}, ${record.bytes.length}B)`);
+      if (chunks.length > 1) {
+        return {
+          ok: true,
+          content: `Reply sent as ${chunks.length} messages (message ids: ${ids.join(', ')}).${lines.length > 0 ? `\n${lines.join('\n')}` : ''}`
+        };
+      }
       return {
         ok: true,
-        content: `Reply sent (message id: ${sent.id}).${lines.length > 0 ? `\n${lines.join('\n')}` : ''}`
+        content: `Reply sent (message id: ${ids[0]}).${lines.length > 0 ? `\n${lines.join('\n')}` : ''}`
       };
     } catch (error) {
       return { ok: false, content: `Discord rejected the reply: ${(error as Error).message}` };

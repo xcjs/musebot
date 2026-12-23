@@ -274,3 +274,102 @@ describe('ChatTools media delivery', () => {
     expect(rejected.content).toContain('Only messages the bot sent');
   });
 });
+
+describe('ChatReplyTool chunking', () => {
+  type RecordedSend = { content?: string; files: unknown[] };
+
+  function chunkFixture(): { context: IToolContext; sends: RecordedSend[] } {
+    const services = createMockServiceContainer();
+    const sends: RecordedSend[] = [];
+    let counter = 0;
+    const context: IToolContext = {
+      services: services as never,
+      channelId: 'channel-1',
+      guildId: null,
+      userId: 'user-1',
+      username: 'tester',
+      originMessageId: null,
+      mediaRegistry: new Map(),
+      scratchpad: new Map(),
+      comfyUiJobs: []
+    };
+    function override(services: unknown, key: string, value: unknown): void {
+      (services as Record<string, unknown>)[key] = value;
+    }
+    override(services, 'discordClient', {
+      channels: {
+        fetch: (): Promise<unknown> => Promise.resolve({
+          isTextBased: (): boolean => true,
+          isDMBased: (): boolean => false,
+          send: jest.fn((options: { content?: string; files: unknown[] }): Promise<unknown> => {
+            sends.push({ content: options.content, files: options.files ?? [] });
+            counter++;
+            return Promise.resolve({ id: `sent-${counter}` });
+          })
+        })
+      }
+    });
+    return { context, sends };
+  }
+
+  it('chunks a long reply, marks continuations, and reports every message id', async (): Promise<void> => {
+    const { context, sends } = chunkFixture();
+    const text = Array.from({ length: 800 }, () => 'word').join(' ');
+
+    const result = await new ChatReplyTool().execute({ text }, context);
+
+    expect(result.ok).toBe(true);
+    expect(sends.length).toBeGreaterThan(1);
+    for (const send of sends) {
+      expect(send.content?.length).toBeLessThanOrEqual(2000);
+    }
+    expect(sends[0]?.content?.startsWith('*(continued)*')).toBe(false);
+    for (const continuation of sends.slice(1)) {
+      expect(continuation.content?.startsWith('*(continued)*')).toBe(true);
+    }
+    const ids = sends.map((_, i) => `sent-${i + 1}`).join(', ');
+    expect(result.content).toBe(`Reply sent as ${sends.length} messages (message ids: ${ids}).`);
+  });
+
+  it('defers to fence repair for code blocks that straddle the limit', async (): Promise<void> => {
+    const { context, sends } = chunkFixture();
+    const text = 'summary\n```js\n' + 'x'.repeat(4000) + '\n```';
+
+    const result = await new ChatReplyTool().execute({ text }, context);
+
+    expect(result.ok).toBe(true);
+    expect(sends.length).toBeGreaterThan(1);
+    for (const send of sends) {
+      expect(send.content?.length).toBeLessThanOrEqual(2000);
+    }
+    // The chunk that ends mid-fence is closed; its continuation re-opens
+    // with a fence, which itself signals continuation (a marker inside a
+    // reopened code block would render as code).
+    expect(sends[0]?.content?.endsWith('```')).toBe(true);
+    expect(sends[1]?.content?.startsWith('```')).toBe(true);
+  });
+
+  it('delivers attachments with the final chunk', async (): Promise<void> => {
+    const { context, sends } = chunkFixture();
+    context.mediaRegistry.set('m-1', {
+      id: 'm-1',
+      filename: 'm-1.png',
+      contentType: 'image/png',
+      bytes: Buffer.from('x'),
+      sourceTool: 'web_fetch',
+      sourceDetail: {}
+    });
+    const text = Array.from({ length: 800 }, () => 'word').join(' ');
+
+    const result = await new ChatReplyTool().execute({ text, media_ids: ['m-1'] }, context);
+
+    expect(result.ok).toBe(true);
+    expect(sends.length).toBeGreaterThan(1);
+    for (const send of sends.slice(0, -1)) {
+      expect(send.files).toEqual([]);
+    }
+    expect(sends[sends.length - 1]?.files.length).toBe(1);
+    expect(result.content).toContain('attached: m-1');
+    expect(context.mediaRegistry.get('m-1')?.delivered).toBe(true);
+  });
+});
