@@ -70,6 +70,16 @@ describe('ComfyUiValidateWorkflowTool', () => {
     rmSync(workspace, { recursive: true, force: true });
   });
 
+  it('resolves feature-relative and bare catalog names with the same lookup', async (): Promise<void> => {
+    const tool = new ComfyUiValidateWorkflowTool(services);
+
+    const relative = await tool.execute({ name: 'txt2img/good', deep: false }, makeContext(services));
+    expect(relative.ok).toBe(true);
+
+    const bare = await tool.execute({ name: 'good', deep: false }, makeContext(services));
+    expect(bare.ok).toBe(true);
+  });
+
   it('catches invalid JSON before anything structural', async () => {
     const tool = new ComfyUiValidateWorkflowTool(services);
     const result = await tool.execute({ graph: '{not json' }, makeContext(services));

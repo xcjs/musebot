@@ -176,6 +176,16 @@ The two template syntaxes are deliberately separate:
   references such as `{{ mediaStore.<id>.base64 }}` resolve at enqueue time
   while unknown Handlebars placeholders are preserved for render time.
 
+Workflow names share one contract: the exact names `comfyui_list_workflows`
+prints are the canonical identifiers for `comfyui_read_workflow`,
+`comfyui_validate_workflow`, `comfyui_update_workflow`,
+`comfyui_delete_workflow`, and `taskqueue_enqueue workflow`. A feature-relative
+form (`txt2img/scene.json`, with or without the extension) or a unique bare
+file name also resolves; colliding bare names are reported as ambiguous with
+the candidates. `comfyui_create_workflow` instead takes only a plain file name
+(no directories, no extension) plus a `featureType`, and rejects path-like
+names with an error instead of silently sanitizing them into junk filenames.
+
 A typical web-image edit chain:
 
 1. `web_fetch` the image with `binary: true` (or locate an existing id with

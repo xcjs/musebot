@@ -74,6 +74,51 @@ describe('ComfyUiListWorkflowsTool + ComfyUiReadWorkflowTool', () => {
     expect(missing.ok).toBe(false);
     expect(missing.content).toContain('not found');
   });
+
+  it('read resolves the listed name and also feature-relative and unique bare names', async () => {
+    const services = {
+      ...createMockServiceContainer(),
+      configurationService: { ...createMockServiceContainer().configurationService, botId: '' },
+      workflowService: {
+        workflows: [
+          { name: 'workflows/txt2img/portrait.json', type: 'txt2img', workflowString: '{"prompt":"a portrait"}' }
+        ]
+      }
+    } as never;
+    const tool = new ComfyUiReadWorkflowTool(services);
+
+    const listed = await tool.execute({ name: 'workflows/txt2img/portrait.json' }, makeContext());
+    expect(listed.ok).toBe(true);
+
+    const relative = await tool.execute({ name: 'txt2img/portrait.json' }, makeContext());
+    expect(relative.ok).toBe(true);
+    expect(relative.content).toContain('a portrait');
+
+    const bare = await tool.execute({ name: 'portrait' }, makeContext());
+    expect(bare.ok).toBe(true);
+    expect(bare.content).toContain('a portrait');
+  });
+
+  it('read reports ambiguity for duplicate bare names', async () => {
+    const services = {
+      ...createMockServiceContainer(),
+      configurationService: { ...createMockServiceContainer().configurationService, botId: '' },
+      workflowService: {
+        workflows: [
+          { name: 'workflows/txt2img/dup.json', type: 'txt2img', workflowString: '{"a":1}' },
+          { name: 'workflows/img2img/dup.json', type: 'img2img', workflowString: '{"b":2}' }
+        ]
+      }
+    } as never;
+
+    const result = await new ComfyUiReadWorkflowTool(services)
+      .execute({ name: 'dup' }, makeContext());
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('ambiguous');
+    expect(result.content).toContain('txt2img/dup.json');
+    expect(result.content).toContain('img2img/dup.json');
+  });
 });
 
 function makeContext(): import('../tools/IAgentTool.js').IToolContext {

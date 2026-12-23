@@ -111,6 +111,32 @@ describe('readonly guards (create/update/delete)', () => {
     expect(existsSync(join(dir, 'locked.json'))).toBe(true);
   });
 
+  it('accepts the listed catalog name for update and delete', async () => {
+    const botId = 'bot-1';
+    const services = {
+      ...createMockServiceContainer(),
+      configurationService: { ...createMockServiceContainer().configurationService, botId },
+      workflowService: {
+        workflows: [{ name: `workflows/bot-1/txt2img/editable.json`, type: 'txt2img', workflowString: '{"a":1}' }],
+        loadWorkflows: (): Promise<void> => Promise.resolve(undefined)
+      }
+    } as never;
+
+    const dir = join(workspace, 'workflows', botId, 'txt2img');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'editable.json'), '{"a":1}');
+
+    const update = await new (await import('./ComfyUiTools.js')).ComfyUiUpdateWorkflowTool(services)
+      .execute({ name: `workflows/bot-1/txt2img/editable.json`, content: '{"b":2}' }, makeContext());
+    expect(update.ok).toBe(true);
+    expect(readFileSync(join(dir, 'editable.json'), 'utf8')).toBe('{"b":2}');
+
+    const remove = await new (await import('./ComfyUiTools.js')).ComfyUiDeleteWorkflowTool(services)
+      .execute({ name: `workflows/bot-1/txt2img/editable.json` }, makeContext());
+    expect(remove.ok).toBe(true);
+    expect(existsSync(join(dir, 'editable.json'))).toBe(false);
+  });
+
   it('locks a skill pack and then blocks its deletion', async () => {
     const botId = 'bot-1';
     const services = { ...createMockServiceContainer(),

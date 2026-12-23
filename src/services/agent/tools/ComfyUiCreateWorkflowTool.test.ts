@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -74,5 +74,27 @@ describe('ComfyUiCreateWorkflowTool', () => {
 
     const unknownType = await tool.execute({ name: 'other', featureType: 'not-a-feature' }, makeContext());
     expect(unknownType.ok).toBe(false);
+  });
+
+  it('rejects path-like names instead of silently sanitizing them', async () => {
+    const tool = new ComfyUiCreateWorkflowTool(services);
+
+    const relative = await tool.execute({ name: 'txt2img/evil', featureType: 'txt2img' }, makeContext());
+    expect(relative.ok).toBe(false);
+    expect(relative.content).toContain('plain file name');
+    expect(existsSync(join(workspace, 'workflows', 'txt2img', 'txt2img-evil.json'))).toBe(false);
+
+    const listed = await tool.execute({ name: 'workflows/txt2img/evil.json', featureType: 'txt2img' }, makeContext());
+    expect(listed.ok).toBe(false);
+    expect(listed.content).toContain('plain file name');
+    expect(existsSync(join(workspace, 'workflows', 'txt2img', 'workflows-txt2img-evil-json.json'))).toBe(false);
+  });
+
+  it('tolerates a supplied .json extension and creates the plain file name', async () => {
+    const tool = new ComfyUiCreateWorkflowTool(services);
+
+    const created = await tool.execute({ name: 'my-scene.json', featureType: 'txt2img' }, makeContext());
+    expect(created.ok).toBe(true);
+    expect(existsSync(join(workspace, 'workflows', 'txt2img', 'my-scene.json'))).toBe(true);
   });
 });

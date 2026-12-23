@@ -70,6 +70,82 @@ export function resolveWorkflowPath(botId: string | null, name: string): string 
   return candidate;
 }
 
+// Unified workflow name contract (the namespace the agent tools share):
+// the exact name printed by comfyui_list_workflows always resolves; a
+// feature-relative form (`<featureType>/<name>.json` with or without the
+// extension) resolves when unambiguous; a bare file name resolves when it is
+// unique across feature types. Anything else reports not-found (or the
+// colliding names when ambiguous).
+export type ICatalogWorkflowResolution =
+  | { status: 'resolved'; workflow: IWorkflow; }
+  | { status: 'not-found'; }
+  | { status: 'ambiguous'; candidates: string[]; };
+
+export function resolveCatalogWorkflow(
+  workflows: IWorkflow[] | undefined,
+  requestedName: string
+): ICatalogWorkflowResolution {
+  const requested = requestedName.replaceAll('\\', '/').trim();
+  const all = workflows ?? [];
+  if (requested === '' || all.length === 0) {
+    return { status: 'not-found' };
+  }
+
+  const normalized = (value: string): string => value.replaceAll('\\', '/').trim();
+  const exact = all.filter(workflow => normalized(workflow.name) === requested);
+  if (exact.length === 1 && exact[0] !== undefined) {
+    return { status: 'resolved', workflow: exact[0] };
+  }
+  if (exact.length > 1) {
+    return { status: 'ambiguous', candidates: exact.map(workflow => normalized(workflow.name)) };
+  }
+
+  const requestedStem = requested.replace(/\.json$/i, '');
+  const stems = all.map(workflow => ({
+    workflow,
+    stem: normalized(workflow.name).replace(/\.json$/i, '')
+  }));
+
+  const pick = (matches: Array<{ workflow: IWorkflow; stem: string; }>): ICatalogWorkflowResolution => {
+    if (matches.length === 0) {
+      return { status: 'not-found' };
+    }
+    if (matches.length === 1 && matches[0] !== undefined) {
+      return { status: 'resolved', workflow: matches[0].workflow };
+    }
+    return { status: 'ambiguous', candidates: matches.map(entry => normalized(entry.workflow.name)) };
+  };
+
+  const relative = stems.filter(entry => entry.stem.endsWith(`/${requestedStem}`));
+  if (relative.length > 0) {
+    return pick(relative);
+  }
+
+  const bareStem = requestedStem.slice(requestedStem.lastIndexOf('/') + 1);
+  return pick(stems.filter(entry => entry.stem.slice(entry.stem.lastIndexOf('/') + 1) === bareStem));
+}
+
+// Model-facing ambiguity error shared by every catalog-name consumer.
+export function ambiguousWorkflowError(requested: string, candidates: string[]): string {
+  return `Workflow name '${requested}' is ambiguous (${candidates.join(', ')}). Use the exact name from comfyui_list_workflows.`;
+}
+
+// Maps a catalog entry name (which may embed the './workflows[/botId]' base
+// the loader bakes in) to a path relative to the resolution base.
+export function catalogEntryPath(botId: string | null, entryName: string): string | null {
+  let relative = entryName.replaceAll('\\', '/').trim();
+  if (relative.startsWith('./')) {
+    relative = relative.slice(2);
+  }
+  if (relative.startsWith('workflows/')) {
+    relative = relative.slice('workflows/'.length);
+  }
+  if (botId !== null && relative.startsWith(`${botId}/`)) {
+    relative = relative.slice(botId.length + 1);
+  }
+  return resolveWorkflowPath(botId, relative);
+}
+
 async function isReadonly(filePath: string): Promise<boolean> {
   // Bundled examples are readonly by convention.
   const normalized = filePath.replaceAll('\\', '/');
@@ -90,7 +166,7 @@ async function isReadonly(filePath: string): Promise<boolean> {
 // Lists catalog workflows (locally saved) + bundled presets (Decision 46).
 export class ComfyUiListWorkflowsTool implements IAgentTool {
   readonly name = 'comfyui_list_workflows';
-  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets. Each returned name (exact text) can be read with comfyui_read_workflow, validated with comfyui_validate_workflow, or submitted with taskqueue_enqueue workflow.';
+  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets. Each returned name (exact text) is the canonical identifier accepted by comfyui_read_workflow, comfyui_validate_workflow, comfyui_update_workflow, comfyui_delete_workflow, and taskqueue_enqueue workflow (feature-relative or unique bare names also resolve).';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {},
@@ -126,7 +202,7 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'Workflow name from comfyui_list_workflows.' }
+      name: { type: 'string', description: 'Workflow name from comfyui_list_workflows (exact listed name preferred; a feature-relative or unique bare name also resolves).' }
     },
     required: ['name'],
     additionalProperties: false
@@ -142,7 +218,11 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
     await Promise.resolve();
 
     const name = safeString(input['name']);
-    const workflow = this.#services.workflowService.workflows.find(w => w.name === name);
+    const catalog = resolveCatalogWorkflow(this.#services.workflowService.workflows, name);
+    if (catalog.status === 'ambiguous') {
+      return { ok: false, content: ambiguousWorkflowError(name, catalog.candidates) };
+    }
+    const workflow = catalog.status === 'resolved' ? catalog.workflow : undefined;
 
     if (workflow === undefined) {
       return { ok: false, content: `Workflow '${name}' was not found in the catalog.` };
@@ -175,7 +255,7 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'File name without extension (e.g. "my-portrait-lora").' },
+      name: { type: 'string', description: 'New file name: letters, digits, hyphens, underscores only - no directories, no extension (featureType adds the directory, .json is appended). Editing an existing workflow requires comfyui_update_workflow instead.' },
       featureType: {
         type: 'string',
         enum: Object.values(SupportedFeature),
@@ -199,7 +279,14 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
 
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const botId = this.#services.configurationService.botId || null;
-    const name = safeString(input['name']).replace(/[^A-Za-z0-9_-]/g, '-');
+    const rawName = safeString(input['name']).trim();
+    const name = rawName.replace(/\.json$/i, '');
+    if (!(/^[A-Za-z0-9_-]+$/.test(name))) {
+      return {
+        ok: false,
+        content: `Invalid name '${rawName}'. Use a plain file name (letters, digits, hyphens, underscores) with no directories or slashes: featureType selects the directory and .json is added automatically. To edit an existing workflow, pass its exact name from comfyui_list_workflows to comfyui_update_workflow.`
+      };
+    }
     const featureType = safeString(input['featureType']);
 
     if (!Object.values(SupportedFeature).includes(featureType as SupportedFeature)) {
@@ -247,7 +334,7 @@ export class ComfyUiUpdateWorkflowTool implements IAgentTool {
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'Workflow name (as listed by comfyui_list_workflows).' },
+      name: { type: 'string', description: 'Workflow name from comfyui_list_workflows (exact listed name preferred; a feature-relative or unique bare name also resolves).' },
       content: { type: 'string', description: 'The full new workflow JSON (graph + optional $musebotDefaults).' }
     },
     required: ['name', 'content'],
@@ -270,7 +357,16 @@ export class ComfyUiUpdateWorkflowTool implements IAgentTool {
       return { ok: false, content: `Content is not valid JSON: ${(error as Error).message}` };
     }
 
-    const filePath = resolveWorkflowPath(botId, safeString(input['name']));
+    const name = safeString(input['name']);
+    const catalog = resolveCatalogWorkflow(this.#services.workflowService.workflows, name);
+    if (catalog.status === 'ambiguous') {
+      return { ok: false, content: ambiguousWorkflowError(name, catalog.candidates) };
+    }
+    // Catalog hit: the listed name wins. Otherwise keep the path-form
+    // resolution for files not surfaced by the catalog load.
+    const filePath = catalog.status === 'resolved'
+      ? catalogEntryPath(botId, catalog.workflow.name)
+      : resolveWorkflowPath(botId, name);
     if (filePath === null) {
       return { ok: false, content: 'Invalid workflow name (path escape or absolute path rejected).' };
     }
@@ -303,7 +399,7 @@ export class ComfyUiDeleteWorkflowTool implements IAgentTool {
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'Workflow name (as listed by comfyui_list_workflows).' }
+      name: { type: 'string', description: 'Workflow name from comfyui_list_workflows (exact listed name preferred; a feature-relative or unique bare name also resolves).' }
     },
     required: ['name'],
     additionalProperties: false
@@ -317,7 +413,14 @@ export class ComfyUiDeleteWorkflowTool implements IAgentTool {
 
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const botId = this.#services.configurationService.botId || null;
-    const filePath = resolveWorkflowPath(botId, safeString(input['name']));
+    const name = safeString(input['name']);
+    const catalog = resolveCatalogWorkflow(this.#services.workflowService.workflows, name);
+    if (catalog.status === 'ambiguous') {
+      return { ok: false, content: ambiguousWorkflowError(name, catalog.candidates) };
+    }
+    const filePath = catalog.status === 'resolved'
+      ? catalogEntryPath(botId, catalog.workflow.name)
+      : resolveWorkflowPath(botId, name);
 
     if (filePath === null) {
       return { ok: false, content: 'Invalid workflow name (path escape or absolute path rejected).' };
@@ -352,7 +455,7 @@ export class ComfyUiValidateWorkflowTool implements IAgentTool {
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'Catalog workflow name (either this or graph required).' },
+      name: { type: 'string', description: 'Catalog workflow name from comfyui_list_workflows (exact listed name preferred; a feature-relative or unique bare name also resolves), or pass graph instead.' },
       graph: { type: 'string', description: 'Workflow JSON text held in context (either this or name required); Handlebars placeholders like {{{ prompt }}} are preserved.' },
       deep: { type: 'boolean', description: 'Run structural validation against /object_info (default true).' }
     },
@@ -369,12 +472,17 @@ export class ComfyUiValidateWorkflowTool implements IAgentTool {
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     await Promise.resolve();
 
-    const source = input['name'] !== undefined
-      ? ((): string | null => {
-        const workflow = this.#services.workflowService.workflows.find(
-          w => w.name === safeString(input['name']));
-        return workflow?.workflowString ?? null;
-      })()
+    let catalog: ICatalogWorkflowResolution | null = null;
+    if (input['name'] !== undefined) {
+      catalog = resolveCatalogWorkflow(
+        this.#services.workflowService.workflows,
+        safeString(input['name']));
+      if (catalog.status === 'ambiguous') {
+        return { ok: false, content: ambiguousWorkflowError(safeString(input['name']), catalog.candidates) };
+      }
+    }
+    const source = catalog !== null
+      ? (catalog.status === 'resolved' ? catalog.workflow.workflowString : null)
       : (input['graph'] !== undefined ? safeString(input['graph']) : null);
 
     if (source === null) {

@@ -11,6 +11,7 @@ import { ITaskQueueJob, TaskQueueJobStatus } from '../../tasks/ITaskQueue.js';
 import { ITaskJobOwner } from '../../tasks/models/BaseTask.js';
 import { AgentComfyUiJobTask, AgentLlmJobTask } from '../tasks/AgentJobTasks.js';
 import { createReservedLookup, renderDeferredTemplate } from '../templating/TemplateEngine.js';
+import { ambiguousWorkflowError, resolveCatalogWorkflow } from './ComfyUiTools.js';
 import { collectMediaStoreReferences, getMediaRecord, IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
 import { LlmListModelsTool } from './LlmTools.js';
 
@@ -107,7 +108,7 @@ export class TaskQueueEnqueueTool implements IAgentTool {
     type: 'object',
     properties: {
       kind: { type: 'string', enum: ['comfyui_render', 'llm_subagent'], description: 'Job kind.' },
-      workflow: { type: 'string', description: 'ComfyUI: catalog workflow name (from comfyui_list_workflows) or a workflow/graph JSON text (raw; mediaStore/scratchpad references resolve at enqueue, Handlebars placeholders are preserved).' },
+      workflow: { type: 'string', description: 'ComfyUI: catalog workflow name (exact name from comfyui_list_workflows preferred; a feature-relative or unique bare name also resolves) or workflow/graph JSON text (raw; mediaStore/scratchpad references resolve at enqueue; Handlebars placeholders are preserved).' },
       graph: { type: 'string', description: 'ComfyUI: full workflow graph JSON text (raw; e.g. {{ mediaStore.<id>.text }} pulls a stored graph). Handlebars placeholders like {{{ prompt }}} and {{{ image }}} are preserved for render time.' },
       prompt: { type: 'string', description: 'ComfyUI render prompt override, or LLM subagent prompt.' },
       seed: { type: 'number', description: 'ComfyUI seed override.' },
@@ -181,7 +182,11 @@ export class TaskQueueEnqueueTool implements IAgentTool {
 
     let workflow: IWorkflow | null = null;
     if (workflowName !== null) {
-      workflow = this.#services.workflowService.workflows.find(candidate => candidate.name === workflowName) ?? null;
+      const catalog = resolveCatalogWorkflow(this.#services.workflowService.workflows, workflowName);
+      if (catalog.status === 'ambiguous') {
+        return { ok: false, content: ambiguousWorkflowError(workflowName, catalog.candidates) };
+      }
+      workflow = catalog.status === 'resolved' ? catalog.workflow : null;
       if (workflow === null) {
         return { ok: false, content: `Workflow '${workflowName}' was not found in the catalog.` };
       }
@@ -191,8 +196,10 @@ export class TaskQueueEnqueueTool implements IAgentTool {
       ? this.#services.workflowService.getWorkflowDefaults(workflow)
       : new SerializableRenderRequest();
 
-    if (workflowName !== null) {
-      renderRequest.workflow = workflowName;
+    if (workflow !== null) {
+      // Canonical name (the comfyui_list_workflows form), even when the call
+      // used a feature-relative or bare alias.
+      renderRequest.workflow = workflow.name;
     }
     if (typeof input['prompt'] === 'string') {
       renderRequest.prompt = input['prompt'];
