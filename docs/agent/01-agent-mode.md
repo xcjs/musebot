@@ -190,6 +190,10 @@ names with an error instead of silently sanitizing them into junk filenames.
 Create, update, and delete all reload the catalog, so a created scaffold
 resolves by its own name immediately; a name that resolves to nothing
 validates with a not-found error rather than a missing-argument error.
+`comfyui_validate_workflow` also flags dangling nodes — entries whose output
+is consumed by no other node and that are not save/preview output classes —
+on every call, so orphaned wiring like an unused ReferenceLatent surfaces
+before a render silently drops that conditioning.
 
 A typical web-image edit chain:
 

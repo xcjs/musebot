@@ -123,17 +123,40 @@ describe('ComfyUiValidateWorkflowTool', () => {
     expect(result.ok).toBe(false);
     expect(result.content).toContain("'steps'");
   });
+
+  it('flags a node whose output feeds no other node as dangling', async () => {
+    const tool = new ComfyUiValidateWorkflowTool(services);
+    const result = await tool.execute({ graph: JSON.stringify(DANGLING_GRAPH), deep: false }, makeContext(services));
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain("'9' (VAEDecode) is dangling");
+  });
+
+  it('exempts save/output node classes from the dangling check', async () => {
+    const tool = new ComfyUiValidateWorkflowTool(services);
+    const result = await tool.execute({ graph: JSON.stringify(GOOD_GRAPH), deep: false }, makeContext(services));
+
+    expect(result.ok).toBe(true);
+    expect(result.content).not.toContain('dangling');
+  });
 });
 
 const BROKEN_GRAPH = {
   '1': { class_type: 'KSampler', inputs: { seed: 1, model: ['2', 0], steps: 20 } },
-  '2': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'x.safetensors' } }
+  '2': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'x.safetensors' } },
+  '3': { class_type: 'SaveImage', inputs: { images: ['1', 0] } }
 };
 
 const GOOD_GRAPH = {
   '1': { class_type: 'KSampler', inputs: { seed: 1, model: ['2', 0] } },
-  '2': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'x.safetensors' } }
+  '2': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'x.safetensors' } },
+  '3': { class_type: 'SaveImage', inputs: { images: ['1', 0] } }
 };
 
-// GOOD_GRAPH omits the required widget input `steps` — the deep check must
-// flag it. The 'model' link input is present, so only the widget counts.
+// The KSampler feeds VAEDecode, but nothing consumes VAEDecode's output and
+// VAEDecode is not an output class — validate must flag node '9' as dangling.
+const DANGLING_GRAPH = {
+  '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'x.safetensors' } },
+  '2': { class_type: 'KSampler', inputs: { seed: 1, steps: 4, model: ['1', 0] } },
+  '9': { class_type: 'VAEDecode', inputs: { samples: ['2', 0], vae: ['1', 2] } }
+};

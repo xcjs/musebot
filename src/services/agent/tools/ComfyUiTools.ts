@@ -448,13 +448,67 @@ export class ComfyUiDeleteWorkflowTool implements IAgentTool {
   }
 }
 
-// Validates a workflow (Decision 30): syntax parse always; `deep` runs the
-// structural dry-run against /object_info (node classes exist, required
-// inputs present, enum values valid). Runs through catalog templates or an
-// in-context graph.
+// Output/terminal classes never count as dangling: their outputs leave the
+// graph (render targets). List grep-verified against the repo's workflow
+// graphs plus ComfyUI's standard save/preview nodes.
+const OUTPUT_NODE_CLASSES = new Set([
+  'SaveImage',
+  'PreviewImage',
+  'SaveImageWebsocket',
+  'SaveAnimatedWEBP',
+  'SaveAnimatedPNG',
+  'SaveAudio',
+  'PreviewAudio',
+  'SaveAudioMP3',
+  'SaveVideo',
+  'PreviewVideo',
+  'VHS_VideoCombine'
+]);
+
+// Collects node ids referenced by a link-shaped value ("6" from ["6", 0]),
+// recursing through nested arrays; string placeholders are ignored.
+export function collectReferencedIds(value: unknown, referenced: Set<string>): void {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  if (typeof value[0] === 'string' && typeof value[1] === 'number') {
+    referenced.add(value[0]);
+    return;
+  }
+  for (const element of value) {
+    collectReferencedIds(element, referenced);
+  }
+}
+
+// A node is dangling when no other node consumes any of its outputs and it
+// is not itself an output node (Decision 120).
+export function findDanglingNodes(
+  nodeEntries: ReadonlyArray<readonly [string, { class_type?: string; inputs?: Record<string, unknown> }]>
+): Array<{ id: string; classType: string }> {
+  const referenced = new Set<string>();
+  for (const [, node] of nodeEntries) {
+    for (const value of Object.values(node.inputs ?? {})) {
+      collectReferencedIds(value, referenced);
+    }
+  }
+
+  const dangling: Array<{ id: string; classType: string }> = [];
+  for (const [id, node] of nodeEntries) {
+    const classType = node.class_type ?? '';
+    if (!referenced.has(id) && !OUTPUT_NODE_CLASSES.has(classType)) {
+      dangling.push({ id, classType });
+    }
+  }
+  return dangling;
+}
+
+// Validates a workflow (Decision 30): syntax parse plus a static dangling-node
+// check always; `deep` runs the structural dry-run against /object_info (node
+// classes exist, required inputs present, enum values valid). Runs through
+// catalog templates or an in-context graph.
 export class ComfyUiValidateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_validate_workflow';
-  readonly description = 'Validate workflow JSON: syntax always; with deep=true, check node classes and required inputs against the connected ComfyUI host. Pass a catalog name or raw graph JSON (graph accepts workflow templates with Handlebars placeholders such as {{{ prompt }}} and {{{ image }}} verbatim).';
+  readonly description = 'Validate workflow JSON: syntax and dangling-node checks always; with deep=true, check node classes and required inputs against the connected ComfyUI host. Pass a catalog name or raw graph JSON (graph accepts workflow templates with Handlebars placeholders such as {{{ prompt }}} and {{{ image }}} verbatim).';
   readonly rawParameters = ['graph'];
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -509,6 +563,10 @@ export class ComfyUiValidateWorkflowTool implements IAgentTool {
 
     if (nodeEntries.length === 0) {
       problems.push('No ComfyUI nodes found (expected entries with class_type).');
+    }
+
+    for (const dangling of findDanglingNodes(nodeEntries)) {
+      problems.push(`Node '${dangling.id}' (${dangling.classType}) is dangling: its output is consumed by no other node. Wire it or remove it.`);
     }
 
     const deep = input['deep'] === undefined ? true : Boolean(input['deep']);
