@@ -228,7 +228,9 @@ export class AgentLoopTask extends LlmBaseTask<void> {
           if ('error' in resolvedArgs) {
             result = { ok: false, content: resolvedArgs.error };
           } else {
-            const referencedMediaIds = collectMediaStoreReferences(toolCall.arguments);
+            const referencedMediaIds = toolCall.arguments['parse_references'] === false
+              ? []
+              : collectMediaStoreReferences(toolCall.arguments);
             const callContext = referencedMediaIds.length > 0
               ? { ...toolContext, referencedMediaIds }
               : toolContext;

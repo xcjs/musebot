@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { LlmStreamToolCall } from '../../clients/llm/models/LlmStreamToolCall.js';
-import { IAgentTool } from '../tools/IAgentTool.js';
+import { IAgentTool, IToolParameters } from '../tools/IAgentTool.js';
 import { buildToolReplayMessages, buildToolWireDefinitions, createStreamedToolCallAssembler, safeParseArguments } from './ToolWireAdapter.js';
 
 function makeTool(name: string): IAgentTool {
@@ -20,7 +20,40 @@ describe('ToolWireAdapter', () => {
     expect(definitions).toHaveLength(2);
     expect(definitions[0]).toEqual({
       type: 'function',
-      function: { name: 'web_fetch', description: 'web_fetch description', parameters: { type: 'object', properties: {}, required: [] } }
+      function: {
+        name: 'web_fetch',
+        description: 'web_fetch description',
+        parameters: {
+          type: 'object',
+          properties: {
+            parse_references: {
+              type: 'boolean',
+              description: 'Set false to use the arguments verbatim: Mustache-style {{ mediaStore... }} / {{ scratchpad... }} tags are not resolved.'
+            }
+          },
+          required: []
+        }
+      }
+    });
+  });
+
+  it('preserves a tool-declared parse_references property', () => {
+    const tool: IAgentTool = {
+      ...makeTool('mustache_apply'),
+      parameters: {
+        type: 'object',
+        properties: {
+          parse_references: { type: 'boolean', description: 'custom' }
+        },
+        required: []
+      }
+    };
+
+    const definitions = buildToolWireDefinitions([tool]);
+
+    expect((definitions[0]?.function.parameters as IToolParameters).properties['parse_references']).toEqual({
+      type: 'boolean',
+      description: 'custom'
     });
   });
 

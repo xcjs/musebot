@@ -460,6 +460,28 @@ describe('AgentLoopTask', () => {
     ]);
   }, 30000);
 
+  it('keeps tool arguments verbatim when the call sets parse_references false', async (): Promise<void> => {
+    scriptedResponses = [
+      seedTurn(),
+      { choices: [{ message: { content: '', tool_calls: [{ id: 'call_1', function: { name: 'scratchpad_write', arguments: '{"parse_references":false,"key":"note","value":"keep {{ mediaStore.9.text }} literal"}' } }] } }] },
+      { choices: [{ message: { content: '', tool_calls: [{ id: 'call_2', function: { name: 'scratchpad_read', arguments: '{"key":"note"}' } }] } }] },
+      { choices: [{ message: { content: 'stored verbatim' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    const tailBody = JSON.parse(requestBodies[requestBodies.length - 1] ?? '{}') as { messages: Array<{ role: string; content: string }> };
+    const resultMessage = tailBody.messages
+      .filter(message => message.role === 'user')
+      .find(message => message.content.includes('"tool_result"') && message.content.includes('"scratchpad_read"'));
+    const parsed = JSON.parse(resultMessage?.content ?? '{}') as { ok: boolean; result: string };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.result).toContain('keep {{ mediaStore.9.text }} literal');
+  }, 30000);
+
   it('teaches the media delivery contract in the system prompt', async (): Promise<void> => {
     scriptedResponses = [{ choices: [{ message: { content: 'all done' } }] }];
 

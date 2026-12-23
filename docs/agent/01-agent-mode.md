@@ -161,6 +161,13 @@ The two template syntaxes are deliberately separate:
   `comfyui_validate_workflow.graph`, `taskqueue_enqueue.graph` /
   `taskqueue_enqueue.workflow`, `mustache_*` template/context inputs, raw JSON
   parameters on `json_*`, and `encoding_json.text` — skip that automatic pass.
+
+  Every tool also exposes a per-call escape: set `"parse_references": false`
+  in the call's arguments to skip the automatic pass entirely — arguments are
+  used verbatim and no unknown-reference errors fire. The engine strips the
+  flag itself, so tools never see it. Use it when text must keep literal
+  `{{ ... }}` braces (the `\{{` per-tag escape still works when only a stray
+  tag needs literalizing).
 - **ComfyUI Handlebars placeholders** — `{{{ prompt }}}`, `{{{ image }}}`,
   `{{{ seed }}}`, `{{{ width }}}`, `{{{ height }}}`, `{{{ steps }}}`,
   `{{{ cfgScale }}}`, etc. — are filled by ComfyUI workflow rendering, not by

@@ -23,15 +23,30 @@ export interface IToolCallRecord {
   id: string;
 }
 
+// Reserved per-call escape flag (Decision 108 amendment): injected into every
+// advertised tool schema so the model can opt out of the reference pass.
+// The engine strips the key before tool.execute sees the arguments.
+const PARSE_REFERENCES_PROPERTY: IToolParameterProperty = {
+  type: 'boolean',
+  description: 'Set false to use the arguments verbatim: Mustache-style {{ mediaStore... }} / {{ scratchpad... }} tags are not resolved.'
+};
+
 export function buildToolWireDefinitions(tools: IAgentTool[]): ILlmToolDefinition[] {
-  return tools.map(tool => ({
-    type: 'function' as const,
-    function: {
-      name: tool.name,
-      description: tool.description,
-      parameters: tool.parameters
-    }
-  }));
+  return tools.map(tool => {
+    const parameters = tool.parameters;
+    const properties = parameters.properties['parse_references'] === undefined
+      ? { ...parameters.properties, parse_references: PARSE_REFERENCES_PROPERTY }
+      : parameters.properties;
+
+    return {
+      type: 'function' as const,
+      function: {
+        name: tool.name,
+        description: tool.description,
+        parameters: { ...parameters, properties }
+      }
+    };
+  });
 }
 
 export function buildToolReplayMessages(toolCalls: IToolCallRecord[]): LlmMessage[] {

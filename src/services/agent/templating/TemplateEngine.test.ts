@@ -107,6 +107,51 @@ describe('TemplateEngine', () => {
     expect(failed.ok).toBe(false);
   });
 
+  it('passes arguments verbatim and strips the reserved flag when parse_references is false', () => {
+    const lookup = baseLookup({ label: 'hi' });
+    const result = resolveTemplateArguments(
+      {
+        parse_references: false,
+        text: 'keep {{ label }} and {{ mediaStore.9.text }} literal',
+        nested: { deep: '{{ label }}' },
+        list: ['{{ label }}']
+      },
+      lookup
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        text: 'keep {{ label }} and {{ mediaStore.9.text }} literal',
+        nested: { deep: '{{ label }}' },
+        list: ['{{ label }}']
+      }
+    });
+  });
+
+  it('strips the reserved flag when present and truthy', () => {
+    const lookup = baseLookup({ label: 'hi' });
+    const withFlag = resolveTemplateArguments({ parse_references: true, text: 'Say {{ label }}' }, lookup);
+    const withoutFlag = resolveTemplateArguments({ text: 'Say {{ label }}' }, lookup);
+    expect(withFlag).toEqual({ ok: true, value: { text: 'Say hi' } });
+    expect(withoutFlag).toEqual({ ok: true, value: { text: 'Say hi' } });
+  });
+
+  it('treats a non-boolean flag value as resolution and still strips it', () => {
+    const lookup = baseLookup({ label: 'hi' });
+    expect(resolveTemplateArguments({ parse_references: 'false', text: 'Say {{ label }}' }, lookup))
+      .toEqual({ ok: true, value: { text: 'Say hi' } });
+  });
+
+  it('skips resolution for raw parameters even when the flag is false', () => {
+    const lookup = baseLookup({ label: 'hi' });
+    const result = resolveTemplateArguments(
+      { parse_references: false, raw: '{{ label }}', text: '{{ label }}' },
+      lookup,
+      ['raw']
+    );
+    expect(result).toEqual({ ok: true, value: { raw: '{{ label }}', text: '{{ label }}' } });
+  });
+
   it('resolves mediaStore accessors and scratchpad keys with model-facing errors', () => {
     const jsonBytes = Buffer.from('{"a":1}');
     const { store, touched } = fakeStore([

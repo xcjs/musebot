@@ -482,9 +482,15 @@ export function resolveTemplateArguments(
 ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
   try {
     const raw = new Set(rawParameters);
+    const skipPass = input['parse_references'] === false;
     const resolved: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input)) {
-      if (raw.has(key)) {
+      if (key === 'parse_references') {
+        // Reserved per-call escape flag (Decision 108 amendment): consumed by
+        // the engine, never forwarded to the tool.
+        continue;
+      }
+      if (skipPass || raw.has(key)) {
         resolved[key] = value;
         continue;
       }
