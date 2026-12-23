@@ -273,6 +273,41 @@ describe('ChatTools media delivery', () => {
     expect(rejected.ok).toBe(false);
     expect(rejected.content).toContain('Only messages the bot sent');
   });
+
+  it('chat_edit_message splits oversized text across the edited message and new messages', async (): Promise<void> => {
+    const { services, context } = makeFixture();
+    const edit = jest.fn((_options: { content: string }): Promise<void> => Promise.resolve());
+    let sendCounter = 0;
+    const send = jest.fn((_options: { content: string }): Promise<unknown> => Promise.resolve({ id: `sent-${++sendCounter}` }));
+    override(services, 'discordClient', {
+      user: { id: 'bot-1' },
+      channels: {
+        fetch: (): Promise<unknown> => Promise.resolve({
+          isTextBased: (): boolean => true,
+          isDMBased: (): boolean => false,
+          messages: {
+            fetch: (): Promise<unknown> => Promise.resolve({
+              author: { id: 'bot-1' },
+              edit
+            })
+          },
+          send
+        })
+      }
+    });
+
+    const result = await new ChatEditMessageTool().execute({ message_id: 'm-1', text: 'a'.repeat(2500) }, context);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('Edited message m-1');
+    expect(result.content).toContain('sent-1');
+    expect(edit).toHaveBeenCalledTimes(1);
+    const editArg = edit.mock.calls[0]?.[0] as { content: string };
+    expect(editArg.content.length).toBeLessThanOrEqual(2000);
+    expect(send).toHaveBeenCalledTimes(1);
+    const sendArg = send.mock.calls[0]?.[0] as { content: string };
+    expect(sendArg.content.length).toBeLessThanOrEqual(2000);
+  });
 });
 
 describe('ChatReplyTool chunking', () => {

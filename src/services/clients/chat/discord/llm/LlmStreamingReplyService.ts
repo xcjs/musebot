@@ -5,12 +5,15 @@ import { ILogger } from '../../../../ILogger.js';
 import { IChatMessage } from '../../IChatMessage.js';
 import { IChatMessageFactory } from '../../IChatMessageFactory.js';
 import { IOutputChatMessageFilter } from '../../IOutputChatMessageFilter.js';
+import { DiscordConstants } from '../enums/DiscordConstants.js';
+import { DiscordMessageSplitFilter } from '../filters/DiscordMessageSplitFilter.js';
 
 export class LlmStreamingReplyService {
   readonly #services: IBotServiceContainer;
   readonly #logger: ILogger;
   readonly #filters: IOutputChatMessageFilter[];
   readonly #factory: IChatMessageFactory<Message>;
+  readonly #splitFilter = new DiscordMessageSplitFilter();
 
   #replies: Message[] = [];
   #accumulatedContent = '';
@@ -62,10 +65,11 @@ export class LlmStreamingReplyService {
   // Nothing accumulates here and no output filters run — the view is
   // display-only.
   async showReasoning(message: Message, view: string): Promise<void> {
-    const chatMessages: IChatMessage[] = [{
-      content: view,
-      attachments: []
-    }];
+    // Long views split across the message chain (each part ≤ Discord's limit)
+    // instead of relying on the factory's safety clamp, which would silently
+    // drop text. Only the split filter runs — table/code-block rendering
+    // would corrupt a display view.
+    const chatMessages = await this.#splitFilter.process([{ content: view, attachments: [] }]);
 
     this.#replies = await this.#factory.updateMessages(message, this.#replies, chatMessages);
   }
@@ -78,8 +82,10 @@ export class LlmStreamingReplyService {
   // shown here persists. With no replies yet, the view is replied directly,
   // like showReasoning. Nothing accumulates and no output filters run.
   async showStatus(message: Message, view: string): Promise<void> {
+    // Status views are transient tail indicators; they never split into new
+    // messages, so oversized views are clamped rather than split.
     const chatMessages: IChatMessage[] = [{
-      content: view,
+      content: view.slice(0, DiscordConstants.ContentMaxLength),
       attachments: []
     }];
 

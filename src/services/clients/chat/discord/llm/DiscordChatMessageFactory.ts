@@ -37,6 +37,20 @@ export class DiscordChatMessageFactory implements IChatMessageFactory<Message> {
       updated.push(await this.#replyOrEdit(target, messages[i], chatMessage, i === chatMessages.length - 1));
     }
 
+    // The chat message list can shrink (a reasoning view splits into fewer
+    // messages than a previous render, or a retry streams fresh and shorter
+    // content). Surplus reply targets would otherwise keep stale text on
+    // screen forever, so remove them. A failed delete must not abort the
+    // reply flow — log it and continue.
+    for (let i = chatMessages.length; i < messages.length; i++) {
+      const stale = messages[i];
+      try {
+        await stale?.delete();
+      } catch (error) {
+        this.#logger.warn(`Failed to delete stale reply ${stale?.id}: ${(error as Error).message}`);
+      }
+    }
+
     return updated;
   }
 

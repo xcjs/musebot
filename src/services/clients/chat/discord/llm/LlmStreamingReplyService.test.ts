@@ -57,6 +57,31 @@ describe('LlmStreamingReplyService', (): void => {
     expect(update.mock.calls[1][2]).toEqual([{ content: 'hello world', attachments: [] }]);
   });
 
+  it('splits oversized reasoning views across the message chain', async (): Promise<void> => {
+    const view = 'line\n'.repeat(600);
+
+    await service.showReasoning(message, view);
+
+    const chatMessages = update.mock.calls[0][2] as Array<{ content: string; attachments: unknown[] }>;
+    expect(chatMessages.length).toBeGreaterThan(1);
+    for (const chatMessage of chatMessages) {
+      expect(chatMessage.content.length).toBeLessThanOrEqual(2000);
+      expect(chatMessage.content.length).toBeGreaterThan(0);
+    }
+    const joined = chatMessages.map(chatMessage => chatMessage.content).join(' ');
+    expect(joined.match(/line/g)?.length).toBe(600);
+  });
+
+  it('bounds status views to a single tail message', async (): Promise<void> => {
+    const status = 'x'.repeat(2500);
+
+    await service.showStatus(message, status);
+
+    const chatMessages = update.mock.calls[0][2] as Array<{ content: string; attachments: unknown[] }>;
+    expect(chatMessages.length).toBe(1);
+    expect(chatMessages[0]?.content.length).toBeLessThanOrEqual(2000);
+  });
+
   it('resetAccumulation() drops accumulated content but keeps the reply targets', async (): Promise<void> => {
     await service.reply(message, 'first partial', false);
 

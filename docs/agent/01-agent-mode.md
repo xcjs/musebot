@@ -80,7 +80,13 @@ arrives — renders are still queue-native task segments.
   reports every message id, so chunking is detectable from the tool result.
   Markdown tables are rendered into aligned text blocks (with the same table
   filter streamed replies use) before chunking, since Discord cannot render
-  raw markdown tables.
+  raw markdown tables. `chat_edit_message` splits oversized edits the same
+  way: the first part edits the message and the remaining parts are sent as
+  new messages in the same channel, with the continuation ids in the result.
+  Streamed reasoning views split across the reply chain when they are too
+  long for one message, status views are clamped to one message, and stale
+  reply-chain messages are deleted when the chain shrinks; the factory
+  length-clamp log remains as a safety net.
 - **Templating and JSON** — all tool string inputs pass through a single-pass
   Mustache-style template pass supporting `{{ mediaStore.<id> }}` /
   `{{ mediaStore.<id>.<accessor> }}` (`.text`, `.json`, `.base64`,

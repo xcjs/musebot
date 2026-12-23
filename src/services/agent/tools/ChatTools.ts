@@ -635,7 +635,7 @@ export class ChatEditMessageTool implements IAgentTool {
     type: 'object',
     properties: {
       message_id: { type: 'string', description: 'The id of a message the bot sent.' },
-      text: { type: 'string', description: 'The replacement text (markdown supported, max 2000 characters).' }
+      text: { type: 'string', description: 'The replacement text (markdown supported). Discord\'s 2000-character message limit applies: longer text edits the message with the first part and sends the remaining parts as new messages in the same channel; the result reports which message ids the continuations went to.' }
     },
     required: ['message_id', 'text'],
     additionalProperties: false
@@ -668,8 +668,34 @@ export class ChatEditMessageTool implements IAgentTool {
         return { ok: false, content: 'Only messages the bot sent can be edited.' };
       }
 
-      await message.edit({ content: text.slice(0, 2000) });
-      return { ok: true, content: `Edited message ${messageId}.` };
+      const chunks = await breakIntoChatReplyChunks(text);
+      if (chunks.length === 1) {
+        await message.edit({ content: chunks[0] ?? '' });
+        return { ok: true, content: `Edited message ${messageId}.` };
+      }
+
+      // Oversized edits split: the first part edits the target message and
+      // the rest go out as new sends in the same channel. Channels that
+      // cannot accept sends fail before the edit applies.
+      if (channel.isTextBased() && !channel.isDMBased() && 'send' in channel) {
+        await message.edit({ content: chunks[0] ?? '' });
+
+        const continuationIds: string[] = [];
+        try {
+          for (const chunk of chunks.slice(1)) {
+            const sent = await channel.send({ content: chunk });
+            if (typeof (sent as { id: unknown }).id === 'string') {
+              continuationIds.push((sent as { id: string }).id);
+            }
+          }
+        } catch (error) {
+          // The edit itself applied — report the partial state honestly.
+          return { ok: false, content: `Edited message ${messageId}, but the continuation send failed: ${(error as Error).message}` };
+        }
+        return { ok: true, content: `Edited message ${messageId} (first of ${chunks.length} parts); continuations sent as message ids: ${continuationIds.join(', ')}.` };
+      }
+
+      return { ok: false, content: 'This channel type does not accept sends, so oversized edits cannot split; shorten the text.' };
     } catch (error) {
       return { ok: false, content: `Edit failed: ${(error as Error).message}` };
     }
