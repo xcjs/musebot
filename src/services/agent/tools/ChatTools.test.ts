@@ -312,7 +312,7 @@ describe('ChatReplyTool chunking', () => {
     return { context, sends };
   }
 
-  it('chunks a long reply, marks continuations, and reports every message id', async (): Promise<void> => {
+  it('chunks a long reply without inserting marker text and reports every message id', async (): Promise<void> => {
     const { context, sends } = chunkFixture();
     const text = Array.from({ length: 800 }, () => 'word').join(' ');
 
@@ -323,9 +323,10 @@ describe('ChatReplyTool chunking', () => {
     for (const send of sends) {
       expect(send.content?.length).toBeLessThanOrEqual(2000);
     }
-    expect(sends[0]?.content?.startsWith('*(continued)*')).toBe(false);
-    for (const continuation of sends.slice(1)) {
-      expect(continuation.content?.startsWith('*(continued)*')).toBe(true);
+    // No invented text in the channel: chunking is detectable from the
+    // result's message count and ids, not from markers in the message body.
+    for (const send of sends) {
+      expect(send.content?.includes('*(continued)*')).toBe(false);
     }
     const ids = sends.map((_, i) => `sent-${i + 1}`).join(', ');
     expect(result.content).toBe(`Reply sent as ${sends.length} messages (message ids: ${ids}).`);

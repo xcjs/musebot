@@ -74,9 +74,10 @@ arrives — renders are still queue-native task segments.
   `chat_reply` with media ids. Media-producing tools hint at this in their
   results, and the agent is reminded once per turn about still-unsent media
   before it finishes. Replies respect Discord's 2000-character limit:
-  longer text is auto-chunked into consecutive messages — continuations are
-  marked `*(continued)*` (code-block continuations rely on the reopened
-  fence instead) — and attachments ride the final chunk.
+  longer text is auto-chunked into consecutive messages (code-block
+  continuations rely on the reopened fence) and attachments ride the final
+  chunk. No marker text is inserted into the messages — the reply result
+  reports every message id, so chunking is detectable from the tool result.
 - **Templating and JSON** — all tool string inputs pass through a single-pass
   Mustache-style template pass supporting `{{ mediaStore.<id> }}` /
   `{{ mediaStore.<id>.<accessor> }}` (`.text`, `.json`, `.base64`,
