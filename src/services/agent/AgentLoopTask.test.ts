@@ -616,19 +616,24 @@ describe('AgentLoopTask', () => {
     }
   }, 30000);
 
-  it('does not retry a turn that failed with 400 (non-429 client error)', async (): Promise<void> => {
+  it('does not retry a 400 turn but notifies the agent internally and continues', async (): Promise<void> => {
     scriptedResponses = [
       { __httpStatus: 400 },
-      { choices: [{ message: { content: 'never reached' } }] }
+      { choices: [{ message: { content: 'recovered after client error' } }] }
     ];
 
     const services = makeServices({ llmAgentTurnRetries: 2, llmAgentTurnTimeoutSeconds: 0 });
 
     const task = new AgentLoopTask(services, makeMessage());
-    await expect(task.process()).rejects.toThrow('LLM host returned 400');
+    await task.process();
 
-    expect(requestBodies.length).toBe(1);
-    expect(sentReplies).toEqual([]);
+    // One failed attempt (non-retryable) plus the recovery turn — no retry.
+    expect(requestBodies.length).toBe(2);
+    const retryBody = JSON.parse(requestBodies[1]) as { messages: Array<{ role: string; content: string }> };
+    const notification = retryBody.messages.find(message => message.role === 'user' && message.content.includes('"turn_error"'));
+    expect(notification).toBeDefined();
+    expect(notification?.content).toContain('LLM host returned 400');
+    expect(sentReplies).toEqual(['recovered after client error']);
   }, 30000);
 
   type AgentContextEnvelope = {
@@ -1286,30 +1291,78 @@ describe('AgentLoopTask', () => {
     expect(sentReplies).toEqual([]);
   }, 30000);
 
-  it('treats a mid-stream failure after visible content as terminal (no retry, no fallback)', async (): Promise<void> => {
+  it('converts a mid-stream failure after visible content into an internal notification and continues', async (): Promise<void> => {
     const streamBatches: string[] = [];
     const statusViews: string[] = [];
-    const streamChatTurn = jest.fn((): unknown => makeStreamedExchangeFromGenerator(
-      (async function* (): AsyncGenerator<LlmStreamChunk> {
-        yield contentChunk('visible part');
-        // A pacing gap so the visible part actually flushed before the crash.
-        await new Promise((resolve) => setTimeout(resolve, 1050));
-        yield contentChunk(' and more content');
-        throw new Error('stream collapsed');
-      })()
-    ));
+    const streamChatTurn = jest.fn()
+      .mockImplementationOnce((): unknown => makeStreamedExchangeFromGenerator(
+        (async function* (): AsyncGenerator<LlmStreamChunk> {
+          yield contentChunk('visible part');
+          // A pacing gap so the visible part actually flushed before the crash.
+          await new Promise((resolve) => setTimeout(resolve, 1050));
+          yield contentChunk(' and more content');
+          throw new Error('stream collapsed');
+        })()
+      ))
+      .mockImplementation((): unknown => makeStreamedExchange([
+        { chunk: contentChunk('recovered after internal notification') },
+        { chunk: doneChunk() }
+      ]));
 
     const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews,
       { llmAgentTurnRetries: 2 });
 
     const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
 
-    await expect(task.process()).rejects.toThrow('stream collapsed');
+    expect(streamChatTurn).toHaveBeenCalledTimes(2);
 
-    expect(streamChatTurn).toHaveBeenCalledTimes(1);
-    expect(requestBodies.length).toBe(0);
+    // The failure reached the agent as an internal envelope, never the channel.
+    const secondCall = streamChatTurn.mock.calls[1]?.[0] as LlmMessage[];
+    const notification = secondCall.find(message => message.content.includes('"turn_error"'));
+    expect(notification).toBeDefined();
+    expect(notification?.content).toContain('stream collapsed');
+
+    // The streamed partial stayed on screen; the recovered final rendered
+    // inline; nothing was posted through the reply transport.
+    expect(streamBatches).toEqual([
+      'visible part and more content|live',
+      '__begin_turn__',
+      'recovered after internal notification|done'
+    ]);
     expect(sentReplies).toEqual([]);
-    expect(streamBatches).toEqual(['visible part and more content|live']);
+  }, 30000);
+
+  it('notifies the agent internally when a non-streamed turn fails with nothing rendered', async (): Promise<void> => {
+    scriptedResponses = [
+      { __httpStatus: 500 },
+      { choices: [{ message: { content: 'recovered after internal notification' } }] }
+    ];
+
+    // Retries 0: the single 500 exhausts the turn budget immediately.
+    const services = makeServices({ llmAgentTurnRetries: 0 });
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(requestBodies.length).toBe(2);
+    const retryBody = JSON.parse(requestBodies[1]) as { messages: Array<{ role: string; content: string }> };
+    const notification = retryBody.messages.find(message => message.role === 'user' && message.content.includes('turn_error'));
+    expect(notification).toBeDefined();
+    expect(notification?.content).toContain('synthetic 500');
+
+    // The channel saw only the eventual final answer.
+    expect(sentReplies).toEqual(['recovered after internal notification']);
+  }, 30000);
+
+  it('charges a failed turn against the iteration cap', async (): Promise<void> => {
+    scriptedResponses = [{ __httpStatus: 500 }];
+
+    const services = makeServices({ llmAgentMaxIterations: 1, llmAgentTurnRetries: 0 });
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(requestBodies.length).toBe(1);
+    expect(sentReplies.join('\n')).toContain('Iteration cap');
   }, 30000);
 
   it('posts the iteration cap notice through the reply transport under streaming', async (): Promise<void> => {

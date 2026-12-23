@@ -179,7 +179,29 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         this.llmStreamingReplyService.beginTurn();
       }
 
-      const turn = await this.#sendTurn(tools, context);
+      let turn: { content: string; toolCalls: IToolCallRecord[]; deliveredInline: boolean };
+      try {
+        turn = await this.#sendTurn(tools, context);
+      } catch (error) {
+        // A turn failure leaves the taskFailed path only for unrecoverable
+        // conditions; the LLM host errors retried by #sendTurn are surfaced
+        // to the model instead of the channel (Decision 121): the failed
+        // turn consumed its iteration, the loop continues within the cap.
+        const detail = error instanceof Error && error.message.length > 0
+          ? error.message
+          : '[unknown turn failure]';
+        this.logger.warn(`Agent turn failed: ${detail}`);
+        context.push({
+          role: LlmRole.User,
+          content: JSON.stringify({
+            type: 'turn_error',
+            ok: false,
+            error: detail.length > 400 ? `${detail.slice(0, 400)}…` : detail,
+            note: 'Your previous turn failed before it completed. Nothing was posted to the channel. Continue: re-issue the next tool call or produce your final answer.'
+          })
+        });
+        continue;
+      }
 
       if (turn.toolCalls.length === 0) {
         const undeliveredRecords = Array

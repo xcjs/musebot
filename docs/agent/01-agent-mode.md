@@ -18,7 +18,11 @@ disables; legacy `bots[].llm.agentTurnTimeoutSeconds` fallback) and failed turns
 retry `bots[].agent.turnRetries` times (default 2; legacy
 `bots[].llm.agentTurnRetries` fallback) on timeout,
 HTTP 5xx, or HTTP 429 with a short backoff — other client errors (4xx) fail
-the turn immediately. This keeps a cold model window (llama.cpp
+the turn immediately. When the retry budget is exhausted (or a 4xx aborts the
+turn), the loop notifies the agent internally with a `turn_error` envelope —
+nothing is posted to the channel — and the next turn continues within the
+iteration cap, so the agent can re-issue the call or answer around the
+failure. This keeps a cold model window (llama.cpp
 `--sleep-idle-seconds`, Ollama `keep_alive`) from hanging a queued task
 indefinitely.
 
