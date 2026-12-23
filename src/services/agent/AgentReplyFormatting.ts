@@ -13,6 +13,7 @@
 import { splitText } from '../../utilities/string-utilities.js';
 import { DiscordConstants } from '../clients/chat/discord/enums/DiscordConstants.js';
 import { CODE_FENCE, DiscordCodeBlockSplitFilter } from '../clients/chat/discord/filters/DiscordCodeBlockSplitFilter.js';
+import { DiscordMarkdownTableFilter } from '../clients/chat/discord/filters/DiscordMarkdownTableFilter.js';
 import { DiscordMessageSplitFilter } from '../clients/chat/discord/filters/DiscordMessageSplitFilter.js';
 import { IChatMessage } from '../clients/chat/IChatMessage.js';
 
@@ -60,7 +61,14 @@ export async function breakIntoChatReplyChunks(text: string): Promise<string[]> 
 // leave an unbalanced fence. The budget derives from this growth.
 const FENCE_REPAIR_GROWTH = '\n'.length + CODE_FENCE.length;
 const budget = DiscordConstants.ContentMaxLength - FENCE_REPAIR_GROWTH;
-let messages: IChatMessage[] = splitText(trimmed, budget).map(content => ({ content, attachments: [] }));
+
+// Markdown tables render like streamed replies do (Discord cannot render raw
+// markdown tables). The filter runs before chunking so the split budget sees
+// the final content; it leaves existing code fences untouched.
+const tableFilter = new DiscordMarkdownTableFilter();
+const rendered = (await tableFilter.process([{ content: trimmed, attachments: [] }]))[0]?.content ?? trimmed;
+
+let messages: IChatMessage[] = splitText(rendered, budget).map(content => ({ content, attachments: [] }));
 messages = await new DiscordCodeBlockSplitFilter().process(messages);
 
 // Clamp any fence-repair straggler (closeCodeBlock can grow a chunk).

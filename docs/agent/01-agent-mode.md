@@ -76,8 +76,11 @@ arrives — renders are still queue-native task segments.
   before it finishes. Replies respect Discord's 2000-character limit:
   longer text is auto-chunked into consecutive messages (code-block
   continuations rely on the reopened fence) and attachments ride the final
-  chunk. No marker text is inserted into the messages — the reply result
+  chunk. Chunks are the reply text exactly as given; the reply result
   reports every message id, so chunking is detectable from the tool result.
+  Markdown tables are rendered into aligned text blocks (with the same table
+  filter streamed replies use) before chunking, since Discord cannot render
+  raw markdown tables.
 - **Templating and JSON** — all tool string inputs pass through a single-pass
   Mustache-style template pass supporting `{{ mediaStore.<id> }}` /
   `{{ mediaStore.<id>.<accessor> }}` (`.text`, `.json`, `.base64`,

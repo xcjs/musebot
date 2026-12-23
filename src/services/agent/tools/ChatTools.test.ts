@@ -373,4 +373,18 @@ describe('ChatReplyTool chunking', () => {
     expect(result.content).toContain('attached: m-1');
     expect(context.mediaRegistry.get('m-1')?.delivered).toBe(true);
   });
+
+  it('renders markdown tables through the shared table filter before chunking', async (): Promise<void> => {
+    const { context, sends } = chunkFixture();
+    const text = 'Options:\n\n| Tool | Accepts |\n| --- | --- |\n| read_workflow | full path |\n| update_workflow | relative name |\n\nSee the docs for details.';
+
+    const result = await new ChatReplyTool().execute({ text }, context);
+
+    expect(result.ok).toBe(true);
+    const joined = sends.map(send => send.content ?? '').join('\n');
+    // The table filter renders the markdown table as an aligned text block
+    // inside a fence, matching what streamed replies produce.
+    expect(joined).toContain('```text');
+    expect(joined).not.toContain('| --- | --- |');
+  });
 });

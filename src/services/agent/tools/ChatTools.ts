@@ -556,7 +556,7 @@ export class ChatReplyTool implements IAgentTool {
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      text: { type: 'string', description: 'The reply text (markdown supported). Discord\'s 2000-character message limit applies: longer text is auto-chunked into consecutive messages (no marker text is inserted; the result reports every message id).' },
+      text: { type: 'string', description: 'The reply text (markdown supported). Discord\'s 2000-character message limit applies: longer text is auto-chunked into consecutive messages, and the result reports every message id. Markdown tables are rendered into aligned text blocks the same way streamed replies render them.' },
       media_ids: {
         type: 'array',
         items: { type: 'string' },
