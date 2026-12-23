@@ -90,7 +90,9 @@ arrives — renders are still queue-native task segments.
 - **Memory** — when long-term memory is enabled and you opted in via `/memory`:
   `memory_search`, `memory_read`, `memory_list`, `memory_create`,
   `memory_update`, `memory_delete`. Everything is author-scoped; there is no
-  agent-side consent toggle.
+  agent-side consent toggle. Note text passes through the templating pass, so
+  notes containing literal `{{` braces need the escapes (per-tag `\{{` or
+  `parse_references: false` on the call — see Templating below).
 - **Skills** — markdown instruction packs under `workflows/<botId>/skills/`.
   The agent can list, read, search, create, update, and delete packs; bundled
   and locked packs are protected. No skill content enters the prompt unless
@@ -185,6 +187,9 @@ file name also resolves; colliding bare names are reported as ambiguous with
 the candidates. `comfyui_create_workflow` instead takes only a plain file name
 (no directories, no extension) plus a `featureType`, and rejects path-like
 names with an error instead of silently sanitizing them into junk filenames.
+Create, update, and delete all reload the catalog, so a created scaffold
+resolves by its own name immediately; a name that resolves to nothing
+validates with a not-found error rather than a missing-argument error.
 
 A typical web-image edit chain:
 

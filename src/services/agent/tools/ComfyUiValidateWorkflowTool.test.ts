@@ -80,6 +80,16 @@ describe('ComfyUiValidateWorkflowTool', () => {
     expect(bare.ok).toBe(true);
   });
 
+  it('reports a missing catalog name as not-found instead of a missing-argument error', async (): Promise<void> => {
+    const tool = new ComfyUiValidateWorkflowTool(services);
+
+    const result = await tool.execute({ name: 'txt2txt/missing-wf', deep: false }, makeContext(services));
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('was not found in the catalog');
+    expect(result.content).not.toContain('Provide either a catalog workflow name or a graph');
+  });
+
   it('catches invalid JSON before anything structural', async () => {
     const tool = new ComfyUiValidateWorkflowTool(services);
     const result = await tool.execute({ graph: '{not json' }, makeContext(services));

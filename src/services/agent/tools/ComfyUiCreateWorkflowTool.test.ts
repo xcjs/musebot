@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
 import { ComfyUiCreateWorkflowTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool } from './ComfyUiTools.js';
@@ -96,5 +96,23 @@ describe('ComfyUiCreateWorkflowTool', () => {
     const created = await tool.execute({ name: 'my-scene.json', featureType: 'txt2img' }, makeContext());
     expect(created.ok).toBe(true);
     expect(existsSync(join(workspace, 'workflows', 'txt2img', 'my-scene.json'))).toBe(true);
+  });
+
+  it('reloads the catalog after writing so the scaffold resolves immediately', async (): Promise<void> => {
+    const loadWorkflows = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    const base = createMockServiceContainer();
+    const withSpy = {
+      ...base,
+      configurationService: { ...base.configurationService, botId: '' },
+      workflowService: { loadWorkflows }
+    } as never;
+    const tool = new ComfyUiCreateWorkflowTool(withSpy);
+
+    const created = await tool.execute({ name: 'probe-reload', featureType: 'txt2img' }, makeContext());
+
+    expect(created.ok).toBe(true);
+    expect(loadWorkflows).toHaveBeenCalled();
+    expect(created.content).toContain('txt2img/probe-reload.json');
+    expect(created.content).toContain('catalog reloaded');
   });
 });

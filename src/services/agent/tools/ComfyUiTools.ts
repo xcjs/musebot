@@ -321,8 +321,12 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(filePath, JSON.stringify(scaffold, null, 2), 'utf8');
 
+    // Reload the catalog so the scaffold resolves by its own name immediately
+    // (mirrors comfyui_update_workflow / comfyui_delete_workflow).
+    await (this.#services.workflowService as WorkflowService).loadWorkflows();
+
     void context;
-    return { ok: true, content: `Created workflow scaffold ${featureType}/${name}.json. Edit the graph with comfyui_update_workflow.` };
+    return { ok: true, content: `Created workflow scaffold ${featureType}/${name}.json and catalog reloaded.` };
   }
 }
 
@@ -479,6 +483,9 @@ export class ComfyUiValidateWorkflowTool implements IAgentTool {
         safeString(input['name']));
       if (catalog.status === 'ambiguous') {
         return { ok: false, content: ambiguousWorkflowError(safeString(input['name']), catalog.candidates) };
+      }
+      if (catalog.status === 'not-found') {
+        return { ok: false, content: `Workflow '${safeString(input['name'])}' was not found in the catalog.` };
       }
     }
     const source = catalog !== null
