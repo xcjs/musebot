@@ -55,6 +55,7 @@ function parseContextParameter(raw: unknown): { value: Record<string, unknown> }
 
 export class MustacheCheckTool implements IAgentTool {
   readonly name = 'mustache_check';
+  readonly parallelSafe = true;
   readonly description = 'Validate a Mustache-style template string and report its variable paths and any syntax errors without rendering it. Supports {{ path }}, {{{ path }}}, dotted own-property paths, sections (#name/^name//name), comments, and the \\{{ literal escape.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -92,6 +93,7 @@ export class MustacheCheckTool implements IAgentTool {
 
 export class MustacheBuildTool implements IAgentTool {
   readonly name = 'mustache_build';
+  readonly parallelSafe = true;
   readonly description = 'Build and validate a Mustache render context object from key/value entries and/or a base object. Returns compact JSON text ready for mustache_apply. Rejects empty keys, dotted keys, and blocked prototype keys.';
   readonly parameters: IToolParameters = {
     type: 'object',

@@ -10,6 +10,7 @@ import { HackerNewsSearchProvider, StackExchangeSearchProvider, WikipediaSearchP
 
 export class WebSearchTool implements IAgentTool {
   readonly name = 'web_search';
+  readonly parallelSafe = true;
 
   // Bundled providers are keyless AND alive: Tavily and Firecrawl moved to
   // key-gated access, Marginalia's public API shut down (404), FreeSerp
@@ -134,6 +135,7 @@ export class WebSearchTool implements IAgentTool {
 // Lists available providers (names + availability, no secrets) (Decision 62).
 export class WebSearchListProvidersTool implements IAgentTool {
   readonly name = 'web_search_list_providers';
+  readonly parallelSafe = true;
   readonly description = 'List available web_search providers (names and availability).';
   readonly #webSearchTool: WebSearchTool;
 

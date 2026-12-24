@@ -174,6 +174,8 @@ export class BotServiceContainer implements IBotServiceContainer {
     return this.#agentMediaStore;
   }
 
+  readonly #agentEventDispatchTimers = new Map<string, NodeJS.Timeout>();
+
   // Transients -------------------------------------------------------------/
 
   get contentTypeService(): IContentTypeService {
@@ -411,10 +413,12 @@ export class BotServiceContainer implements IBotServiceContainer {
       const handle = this.#agentMediaStore.getChannelHandle(owner.channelId);
       handle.unpinByJob(job.id);
       const overflow = job.error !== undefined && job.error.startsWith('store_overflow');
-      const event = this.#agentMediaStore.appendJobEvent(owner.channelId, {
+      this.#agentMediaStore.appendJobEvent(owner.channelId, {
         jobId: job.id,
         kind: job.kind,
+        label: job.label,
         status: job.status,
+        originMessageId: owner.originMessageId ?? null,
         resultStoreIds: job.resultStoreIds,
         ...(job.error !== undefined ? { error: job.error } : {}),
         ...(overflow ? { cleanupHint: handle.cleanupNudge() } : {}),
@@ -430,10 +434,33 @@ export class BotServiceContainer implements IBotServiceContainer {
         return;
       }
 
-      void this.#dispatchAgentEventTurn(event.jobId, owner.channelId, owner.originMessageId ?? null).catch((error: unknown) => {
-        this.getLogger('BotServiceContainer').warn(`Could not dispatch follow-up agent turn for job ${job.id}:`, error);
-      });
+      this.#scheduleAgentEventDispatch(owner.channelId);
     });
+  }
+
+  #scheduleAgentEventDispatch(channelId: string): void {
+    const existing = this.#agentEventDispatchTimers.get(channelId);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+    }
+
+    const timer = setTimeout(() => {
+      this.#agentEventDispatchTimers.delete(channelId);
+      void this.#dispatchPendingAgentEvents(channelId).catch((error: unknown) => {
+        this.getLogger('BotServiceContainer').warn(`Could not dispatch follow-up agent turn for channel ${channelId}:`, error);
+      });
+    }, 50);
+    timer.unref?.();
+    this.#agentEventDispatchTimers.set(channelId, timer);
+  }
+
+  async #dispatchPendingAgentEvents(channelId: string): Promise<void> {
+    const pending = this.#agentMediaStore.peekJobEvents(channelId);
+    const latest = pending[pending.length - 1];
+    if (latest === undefined) {
+      return;
+    }
+    await this.#dispatchAgentEventTurn(latest.jobId, channelId, latest.originMessageId ?? null);
   }
 
   async #dispatchAgentEventTurn(jobId: string, channelId: string, originMessageId: string | null): Promise<void> {

@@ -1,6 +1,7 @@
-// Agent scratchpad tools: ephemeral per-conversation notes the model can use
+// Agent scratchpad tools: channel-scoped in-memory notes the model can use
 // to keep track of plans, intermediate results, and multi-step bookkeeping.
-// The pad lives in the task context and is discarded when the task ends.
+// The pad lives in AgentMediaStore for the process lifetime so async job
+// follow-up turns see notes from the originating turn.
 // `scratchpad_*` is the family prefix — add future note utilities alongside
 // these.
 
@@ -8,7 +9,7 @@ import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgent
 
 export const MAX_SCRATCHPAD_ENTRIES = 20;
 export const MAX_SCRATCHPAD_VALUE_CHARS = 4096;
-export const MAX_SCRATCHPAD_TOTAL_CHARS = 8000;
+export const MAX_SCRATCHPAD_TOTAL_CHARS = 8192;
 
 const SCRATCHPAD_KEY_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/;
 
@@ -54,7 +55,7 @@ function scratchpadTotalChars(pad: Map<string, string>): number {
 
 export class ScratchpadWriteTool implements IAgentTool {
   readonly name = 'scratchpad_write';
-  readonly description = 'Write or replace a note in this conversation\'s scratchpad (ephemeral notes cleared when the task ends).';
+  readonly description = 'Write or replace a note in this channel\'s scratchpad (in-memory notes shared across turns and async job follow-ups until the process restarts).';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -110,7 +111,8 @@ export class ScratchpadWriteTool implements IAgentTool {
 
 export class ScratchpadReadTool implements IAgentTool {
   readonly name = 'scratchpad_read';
-  readonly description = 'Read a note from this conversation\'s scratchpad by key, or list all notes when key is omitted.';
+  readonly parallelSafe = true;
+  readonly description = 'Read a note from this channel\'s scratchpad by key, or list all notes when key is omitted.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -146,6 +148,7 @@ export class ScratchpadReadTool implements IAgentTool {
 
 export class ScratchpadClearTool implements IAgentTool {
   readonly name = 'scratchpad_clear';
+  readonly destructive = true;
   readonly description = 'Clear one scratchpad note by key, or clear the entire scratchpad when key is omitted.';
   readonly parameters: IToolParameters = {
     type: 'object',

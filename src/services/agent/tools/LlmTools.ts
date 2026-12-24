@@ -14,6 +14,7 @@ import { resolveContentType } from './MediaContentType.js';
 
 export class LlmListModelsTool implements IAgentTool {
   readonly name = 'llm_list_models';
+  readonly parallelSafe = true;
   readonly description = 'List the models available on the configured LLM hosts (host catalogs, not the configured pool).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -157,6 +158,7 @@ async function validateModelOverride(services: IBotServiceContainer, model: stri
 // them together.
 export class LlmAnalyzeMediaTool implements IAgentTool {
   readonly name = 'llm_analyze_media';
+  readonly parallelSafe = true;
   readonly description = 'Analyze held media records (images, wav/mp3 audio, video) together in one multimodal request. The model must accept each input modality.';
   readonly parameters: IToolParameters = {
     type: 'object',

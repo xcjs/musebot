@@ -8,12 +8,15 @@ import { createMockServiceContainer } from '../../../test-utils/mockBotServiceCo
 import { SerializableRenderRequest } from '../../clients/media/comfy-ui/models/SerializableRenderRequest.js';
 import { RandomPromptMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/RandomPromptMutator.js';
 import {
+  ComfyUiCreateWorkflowTool,
+  ComfyUiDeleteWorkflowTool,
   ComfyUiExecuteWorkflowTool,
   ComfyUiFetchResultsTool,
   ComfyUiListJobsTool,
   ComfyUiListModelsTool,
   ComfyUiListNodesTool,
   ComfyUiReadWorkflowTool,
+  ComfyUiUpdateWorkflowTool,
   FileMarkReadonlyTool
 } from './ComfyUiTools.js';
 import { guessContentType, resolveContentType } from './MediaContentType.js';
@@ -111,7 +114,7 @@ describe('readonly guards (create/update/delete)', () => {
     expect(existsSync(join(dir, 'locked.json'))).toBe(true);
   });
 
-  it('accepts the listed catalog name for update and delete', async () => {
+  it('accepts the listed catalog name for update and delete after agent creation', async () => {
     const botId = 'bot-1';
     const services = {
       ...createMockServiceContainer(),
@@ -123,18 +126,91 @@ describe('readonly guards (create/update/delete)', () => {
     } as never;
 
     const dir = join(workspace, 'workflows', botId, 'txt2img');
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'editable.json'), '{"a":1}');
+    const created = await new ComfyUiCreateWorkflowTool(services)
+      .execute({ name: 'editable', featureType: 'txt2img' }, makeContext());
+    expect(created.ok).toBe(true);
+    expect(existsSync(join(dir, 'editable.json'))).toBe(true);
 
-    const update = await new (await import('./ComfyUiTools.js')).ComfyUiUpdateWorkflowTool(services)
+    const update = await new ComfyUiUpdateWorkflowTool(services)
       .execute({ name: `workflows/bot-1/txt2img/editable.json`, content: '{"b":2}' }, makeContext());
     expect(update.ok).toBe(true);
     expect(readFileSync(join(dir, 'editable.json'), 'utf8')).toBe('{"b":2}');
 
-    const remove = await new (await import('./ComfyUiTools.js')).ComfyUiDeleteWorkflowTool(services)
+    const remove = await new ComfyUiDeleteWorkflowTool(services)
       .execute({ name: `workflows/bot-1/txt2img/editable.json` }, makeContext());
     expect(remove.ok).toBe(true);
     expect(existsSync(join(dir, 'editable.json'))).toBe(false);
+  });
+
+  it('rejects updating or deleting a startup workflow that the agent did not create', async () => {
+    const botId = 'bot-1';
+    const services = {
+      ...createMockServiceContainer(),
+      configurationService: { ...createMockServiceContainer().configurationService, botId },
+      workflowService: {
+        workflows: [{ name: `workflows/bot-1/txt2img/startup.json`, type: 'txt2img', workflowString: '{"a":1}' }],
+        loadWorkflows: (): Promise<void> => Promise.resolve(undefined)
+      }
+    } as never;
+
+    const dir = join(workspace, 'workflows', botId, 'txt2img');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'startup.json'), '{"a":1}');
+
+    const update = await new ComfyUiUpdateWorkflowTool(services)
+      .execute({ name: 'workflows/bot-1/txt2img/startup.json', content: '{"b":2}' }, makeContext());
+    expect(update.ok).toBe(false);
+    expect(update.content).toContain('existed before this Musebot run');
+    expect(readFileSync(join(dir, 'startup.json'), 'utf8')).toBe('{"a":1}');
+
+    const remove = await new ComfyUiDeleteWorkflowTool(services)
+      .execute({ name: 'workflows/bot-1/txt2img/startup.json' }, makeContext());
+    expect(remove.ok).toBe(false);
+    expect(remove.content).toContain('existed before this Musebot run');
+    expect(existsSync(join(dir, 'startup.json'))).toBe(true);
+  });
+
+  it('resets the creation allowlist across a simulated restart and after deletion', async () => {
+    const botId = 'bot-1';
+    const makeServices = (): never => ({
+      ...createMockServiceContainer(),
+      configurationService: { ...createMockServiceContainer().configurationService, botId },
+      workflowService: { loadWorkflows: (): Promise<void> => Promise.resolve(undefined) }
+    } as never);
+
+    const firstRun = makeServices();
+    const created = await new ComfyUiCreateWorkflowTool(firstRun)
+      .execute({ name: 'run-created', featureType: 'txt2img' }, makeContext());
+    expect(created.ok).toBe(true);
+
+    // Same run: update allowed.
+    const sameRunUpdate = await new ComfyUiUpdateWorkflowTool(firstRun)
+      .execute({ name: 'txt2img/run-created.json', content: '{"v":2}' }, makeContext());
+    expect(sameRunUpdate.ok).toBe(true);
+
+    // Simulated restart: new WorkflowService instance treats the file as startup readonly.
+    const restartedRun = makeServices();
+    const restartUpdate = await new ComfyUiUpdateWorkflowTool(restartedRun)
+      .execute({ name: 'txt2img/run-created.json', content: '{"v":3}' }, makeContext());
+    expect(restartUpdate.ok).toBe(false);
+    expect(restartUpdate.content).toContain('existed before this Musebot run');
+
+    const restartDelete = await new ComfyUiDeleteWorkflowTool(restartedRun)
+      .execute({ name: 'txt2img/run-created.json' }, makeContext());
+    expect(restartDelete.ok).toBe(false);
+
+    // Back in first run: delete allowed and clears the permit; an externally
+    // recreated file at the same path is readonly again.
+    const sameRunDelete = await new ComfyUiDeleteWorkflowTool(firstRun)
+      .execute({ name: 'txt2img/run-created.json' }, makeContext());
+    expect(sameRunDelete.ok).toBe(true);
+
+    const filePath = join(workspace, 'workflows', botId, 'txt2img', 'run-created.json');
+    writeFileSync(filePath, '{"external":true}');
+    const recreatedUpdate = await new ComfyUiUpdateWorkflowTool(firstRun)
+      .execute({ name: 'txt2img/run-created.json', content: '{"v":4}' }, makeContext());
+    expect(recreatedUpdate.ok).toBe(false);
+    expect(recreatedUpdate.content).toContain('existed before this Musebot run');
   });
 
   it('locks a skill pack and then blocks its deletion', async () => {

@@ -25,6 +25,23 @@ failure. This keeps a cold model window (llama.cpp
 `--sleep-idle-seconds`, Ollama `keep_alive`) from hanging a queued task
 indefinitely.
 
+Additional per-bot hardening settings under `bots[].agent.*`:
+`recentChannelMessages` (default 10; 0 disables) injects a bounded
+`recent_channel` context envelope of recent messages before each normal turn;
+`maxContextChars` (default 80000) triggers deterministic compaction of the
+oldest `tool_result` envelopes when the serialized context exceeds the budget;
+`destructiveToolRoleIds` (default `[]` = unrestricted) restricts tools marked
+destructive to callers holding one of those guild roles; and `excludedTools`
+(default `[]`) removes named tools from the registry. Scratchpad notes are
+channel-scoped in-memory state shared across turns and async job follow-ups
+(process lifetime; restart clears them). Multiple near-simultaneous job
+settlements are coalesced into one follow-up event turn per channel. Follow-up
+event turns include a `job_request` envelope with the original user request.
+Side-effect-free read tools marked parallel-safe run concurrently when called
+consecutively in one assistant turn, with results appended in original order.
+Workflow listings include capability metadata (title/about, Handlebars
+placeholders, and sidecar skill summary).
+
 With `bots[].llm.streamsResponse` enabled, agent turns render live through the
 same streaming path chat mode uses: the answer appends across tool iterations
 into one self-editing reply (a fresh reply starts once Discord's message limit
@@ -116,9 +133,12 @@ arrives — renders are still queue-native task segments.
   and locked packs are protected. No skill content enters the prompt unless
   the agent reads it by tool (progressive disclosure).
 - **ComfyUI** — when hosts + workflows are configured: list/read/create/
-  update/delete/validate workflows (readonly protects the bundled examples and
-  anything the agent locked with `file_mark_readonly` — one-way, validation-
-  gated), `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
+  update/delete/validate workflows. Workflows that exist at startup and bundled
+  examples are readonly; the agent can only update or delete workflows it
+  created with `comfyui_create_workflow` during the active run (that creation
+  permit is in-memory and resets on restart or deletion). Readonly protection
+  also covers anything the agent locked with `file_mark_readonly` — one-way,
+  validation-gated. `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
   `comfyui_fetch_results` / `comfyui_system_stats` / `comfyui_estimate`.
   Large workflow templates and model/node listings (over 30,000 characters) are
   stored in full in the channel media store and returned as an excerpt plus a
@@ -162,7 +182,7 @@ arrives — renders are still queue-native task segments.
   `scratchpad_read`, `scratchpad_clear`) the agent can use for plans and
   intermediate bookkeeping; notes are discarded when the task ends. Limits live
   under `bots[].agent.scratchpad.*` (`maxValueChars` default 4096 characters,
-  `maxEntries` default 20 notes, `maxTotalChars` default 8000 characters).
+  `maxEntries` default 20 notes, `maxTotalChars` default 8192 characters).
 
 ## Chaining tools and editing web images
 

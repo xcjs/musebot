@@ -976,17 +976,170 @@ describe('AgentLoopTask', () => {
     expect(requestBodies).toHaveLength(1);
 
     const envelopes = requestEnvelopes(0);
-    expect(envelopes.map(envelope => envelope.type)).toEqual(['job_event', 'job_event_note']);
+    expect(envelopes.map(envelope => envelope.type)).toEqual(['job_request', 'job_event', 'job_event_note']);
     expect(envelopes[0]).toMatchObject({
+      type: 'job_request',
+      from: 'tester',
+      userId: 'user-1',
+      text: '<@bot> expand my prompt'
+    });
+    expect(envelopes[1]).toMatchObject({
       type: 'job_event',
       jobId: 'job-1',
       kind: 'txt2img',
       status: 'completed',
       resultStoreIds: ['1']
     });
-    expect(envelopes[1]?.instruction).toContain('Use {{ mediaStore.<id>.* }} templates');
+    expect(envelopes[2]?.instruction).toContain('Use {{ mediaStore.<id>.* }} templates');
     expect(envelopes.some(envelope => envelope.type === 'user_message')).toBe(false);
     expect(sentReplies).toEqual(['event turn complete']);
+  }, 30000);
+
+  it('rejects destructive tools when the caller lacks a configured role', async (): Promise<void> => {
+    const services = makeServices({ agentDestructiveToolRoleIds: ['mod-role'] }, {
+      discordClient: {
+        channels: { fetch: (): Promise<unknown> => Promise.resolve(null) },
+        guilds: {
+          fetch: (): Promise<unknown> => Promise.resolve({
+            members: {
+              fetch: (): Promise<unknown> => Promise.resolve({ roles: { cache: new Map() } })
+            }
+          })
+        }
+      }
+    });
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [{ id: 'call_0', function: { name: 'scratchpad_clear', arguments: '{}' } }]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'done' } }] }
+    ];
+    const message = { ...makeMessage(), guildId: 'guild-1' } as unknown as DiscordMessage;
+
+    await new AgentLoopTask(services, message).process();
+
+    const payload = JSON.parse(requestBodies[1] ?? '{}') as { messages: LlmMessage[] };
+    const results = payload.messages
+      .filter(entry => entry.role === LlmRole.User)
+      .map(entry => {
+        try {
+          return JSON.parse(entry.content) as { type?: string; ok?: boolean; result?: string };
+        } catch {
+          return null;
+        }
+      })
+      .filter((entry): entry is { type?: string; ok?: boolean; result?: string } => entry !== null && entry.type === 'tool_result');
+    expect(results[0]?.ok).toBe(false);
+    expect(results[0]?.result).toContain('requires one of the configured moderator roles');
+  }, 30000);
+
+  it('allows destructive tools when the caller holds a configured role', async (): Promise<void> => {
+    const services = makeServices({ agentDestructiveToolRoleIds: ['mod-role'] }, {
+      discordClient: {
+        channels: { fetch: (): Promise<unknown> => Promise.resolve(null) },
+        guilds: {
+          fetch: (): Promise<unknown> => Promise.resolve({
+            members: {
+              fetch: (): Promise<unknown> => Promise.resolve({
+                roles: { cache: new Map([['mod-role', { id: 'mod-role' }]]) }
+              })
+            }
+          })
+        }
+      }
+    });
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [{ id: 'call_0', function: { name: 'scratchpad_clear', arguments: '{}' } }]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'done' } }] }
+    ];
+    const message = { ...makeMessage(), guildId: 'guild-1' } as unknown as DiscordMessage;
+
+    await new AgentLoopTask(services, message).process();
+
+    const payload = JSON.parse(requestBodies[1] ?? '{}') as { messages: LlmMessage[] };
+    const results = payload.messages
+      .filter(entry => entry.role === LlmRole.User)
+      .map(entry => {
+        try {
+          return JSON.parse(entry.content) as { type?: string; ok?: boolean; result?: string };
+        } catch {
+          return null;
+        }
+      })
+      .filter((entry): entry is { type?: string; ok?: boolean; result?: string } => entry !== null && entry.type === 'tool_result');
+    expect(results[0]?.ok).toBe(true);
+    expect(results[0]?.result).toContain('Cleared scratchpad');
+  }, 30000);
+
+  it('injects recent channel messages before the current user message', async (): Promise<void> => {
+    const message = makeMessage() as unknown as { channel: Record<string, unknown> };
+    message.channel['messages'] = {
+      fetch: (): Promise<Map<string, unknown>> => Promise.resolve(new Map<string, unknown>([
+        ['msg-0', { id: 'msg-0', author: { id: 'user-2', username: 'alice' }, content: 'earlier message', createdTimestamp: 1000 }],
+        ['msg-1', { id: 'msg-1', author: { id: 'user-1', username: 'tester' }, content: '<@bot> expand my prompt', createdTimestamp: 2000 }]
+      ]))
+    };
+    scriptedResponses = [{ choices: [{ message: { content: 'done' } }] }];
+
+    await new AgentLoopTask(makeServices(), message as unknown as DiscordMessage).process();
+
+    const payload = JSON.parse(requestBodies[0] ?? '{}') as { messages: LlmMessage[] };
+    const envelopes = payload.messages
+      .filter(entry => entry.role === LlmRole.User)
+      .map(entry => JSON.parse(entry.content) as { type?: string; messages?: Array<{ author?: string; userId?: string; text?: string }> });
+    const recent = envelopes.find(entry => entry.type === 'recent_channel');
+    expect(recent?.messages).toEqual([
+      expect.objectContaining({ author: 'alice', userId: 'user-2', text: 'earlier message' })
+    ]);
+  }, 30000);
+
+  it('executes consecutive parallel-safe calls and preserves tool result order', async (): Promise<void> => {
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [
+              { id: 'call_0', function: { name: 'math_calculate', arguments: '{"expression":"1+1"}' } },
+              { id: 'call_1', function: { name: 'time_now', arguments: '{}' } }
+            ]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'done' } }] }
+    ];
+
+    await new AgentLoopTask(makeServices(), makeMessage()).process();
+
+    const payload = JSON.parse(requestBodies[1] ?? '{}') as { messages: LlmMessage[] };
+    const results = payload.messages
+      .filter(entry => entry.role === LlmRole.User)
+      .map(entry => {
+        try {
+          return JSON.parse(entry.content) as { type?: string; tool?: string; ok?: boolean; result?: string };
+        } catch {
+          return null;
+        }
+      })
+      .filter((entry): entry is { type?: string; tool?: string; ok?: boolean; result?: string } => entry !== null && entry.type === 'tool_result');
+    expect(results).toHaveLength(2);
+    expect(results[0]?.tool).toBe('math_calculate');
+    expect(results[0]?.ok).toBe(true);
+    expect(results[0]?.result).toContain('= 2');
+    expect(results[1]?.tool).toBe('time_now');
+    expect(results[1]?.ok).toBe(true);
   }, 30000);
 
   // ---- Streaming (Decision 83, bots[].llm.streamsResponse) ----------------

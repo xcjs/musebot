@@ -336,7 +336,7 @@
       //     "idleTtlMinutes": 1440
       //   },
       //
-      //   // Per-task scratchpad limits.
+      //   // Per-channel scratchpad limits (in-memory for the process lifetime).
       //   "scratchpad": {
       //     // Maximum characters in a single scratchpad note.
       //     // Unit:     characters
@@ -348,8 +348,8 @@
       //     "maxEntries": 20,
       //     // Maximum total characters across all scratchpad notes.
       //     // Unit:     characters
-      //     // Default:  8000 characters
-      //     "maxTotalChars": 8000
+      //     // Default:  8192 characters
+      //     "maxTotalChars": 8192
       //   },
       //
       //   // Task-queue job history retained per channel.
@@ -357,7 +357,27 @@
       //   // Default:  100 jobs
       //   "jobs": {
       //     "maxHistoryPerChannel": 100
-      //   }
+      //   },
+      //
+      //   // Number of recent channel messages injected as context before each
+      //   // normal agent turn (0 disables).
+      //   // Unit:     messages
+      //   // Default:  10 messages
+      //   "recentChannelMessages": 10,
+      //
+      //   // Serialized context character budget before deterministic compaction.
+      //   // Unit:     characters
+      //   // Default:  80000 characters
+      //   "maxContextChars": 80000,
+      //
+      //   // Guild role IDs allowed to call destructive tools. Empty means no
+      //   // role restriction.
+      //   // Default:  []
+      //   "destructiveToolRoleIds": [],
+      //
+      //   // Tool names omitted from the agent registry.
+      //   // Default:  []
+      //   "excludedTools": []
       // },
 
       // Multi-modal settings for cross-capable features.

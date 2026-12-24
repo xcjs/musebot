@@ -79,5 +79,13 @@ export interface IBotConfig {
     jobs?: {
       maxHistoryPerChannel?: number;
     };
+    /** Number of prior channel messages injected into each agent turn (default 10; 0 disables). */
+    recentChannelMessages?: number;
+    /** Serialized context character budget before deterministic compaction (default 80000 characters). */
+    maxContextChars?: number;
+    /** Guild role ids allowed to call destructive tools; empty means no role restriction. */
+    destructiveToolRoleIds?: string[];
+    /** Tool names omitted from the agent tool registry. */
+    excludedTools?: string[];
   };
 }

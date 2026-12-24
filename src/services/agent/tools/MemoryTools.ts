@@ -17,6 +17,7 @@ async function requireConsent(services: IBotServiceContainer, userId: string): P
 
 export class MemorySearchTool implements IAgentTool {
   readonly name = 'memory_search';
+  readonly parallelSafe = true;
   readonly description = 'Search the asker\'s long-term memories by similarity (ranked). Requires the asker\'s LTM consent.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -67,6 +68,7 @@ export class MemorySearchTool implements IAgentTool {
 
 export class MemoryReadTool implements IAgentTool {
   readonly name = 'memory_read';
+  readonly parallelSafe = true;
   readonly description = 'Fetch stored memory entries by id (author-scoped).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -114,6 +116,7 @@ export class MemoryReadTool implements IAgentTool {
 
 export class MemoryListTool implements IAgentTool {
   readonly name = 'memory_list';
+  readonly parallelSafe = true;
   readonly description = 'List the asker\'s stored memory entries, most recent first (author-scoped, no query needed).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -158,6 +161,7 @@ export class MemoryListTool implements IAgentTool {
 
 export class MemoryCreateTool implements IAgentTool {
   readonly name = 'memory_create';
+  readonly destructive = true;
   readonly description = 'Store a new entry in the asker\'s memory space (returns its id).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -193,6 +197,7 @@ export class MemoryCreateTool implements IAgentTool {
 
 export class MemoryUpdateTool implements IAgentTool {
   readonly name = 'memory_update';
+  readonly destructive = true;
   readonly description = 'Edit an entry\'s text. Own entries only.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -238,6 +243,7 @@ export class MemoryUpdateTool implements IAgentTool {
 
 export class MemoryDeleteTool implements IAgentTool {
   readonly name = 'memory_delete';
+  readonly destructive = true;
   readonly description = 'Remove an entry. Own entries only.';
   readonly parameters: IToolParameters = {
     type: 'object',

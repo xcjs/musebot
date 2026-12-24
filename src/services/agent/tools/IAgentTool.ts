@@ -105,6 +105,12 @@ export interface IAgentTool {
   // Parameter names that receive raw text from the automatic template pass
   // (Decision 108/110/111) instead of having store/scratchpad references expanded.
   readonly rawParameters?: readonly string[];
+  // Side-effect-free read tools may execute concurrently with adjacent
+  // parallel-safe calls in the same assistant turn (Decision 130).
+  readonly parallelSafe?: boolean;
+  // Mutating/destructive tools are role-gated when
+  // bots[].agent.destructiveToolRoleIds is configured (Decision 130).
+  readonly destructive?: boolean;
 
   // Executes the tool. `context` carries per-call channel/user/provenance data.
   execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult>;
@@ -137,7 +143,8 @@ export interface IToolContext {
   // Persistent per-channel store handle (Decision 107); optional so pure
   // tool tests can construct a bare mediaRegistry map without a store.
   mediaStore?: IAgentMediaStoreHandle;
-  // Per-turn scratchpad notes (cleared when the conversation task ends).
+  // Channel-scoped scratchpad notes persisted in AgentMediaStore across turns
+  // and async job follow-ups for the lifetime of this process.
   scratchpad: Map<string, string>;
   // ComfyUI render jobs submitted during this conversation session.
   comfyUiJobs: IAgentJobRecord[];

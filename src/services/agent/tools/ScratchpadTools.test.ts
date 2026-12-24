@@ -72,7 +72,10 @@ describe('scratchpad tools', () => {
     expect((await write.execute({ key: 'k20', value: 'v' }, context)).content).toContain('already holds 20 notes');
     expect((await write.execute({ key: 'k0', value: 'replacement' }, context)).ok).toBe(true);
 
-    const bigContext = makeContext(new Map([['big', 'x'.repeat(4000)], ['big2', 'y'.repeat(4000)]]));
+    const bigContext = makeContext(new Map([
+      ['big', 'x'.repeat(MAX_SCRATCHPAD_VALUE_CHARS)],
+      ['big2', 'y'.repeat(MAX_SCRATCHPAD_VALUE_CHARS)]
+    ]));
     const tooBig = await write.execute({ key: 'extra', value: 'z' }, bigContext);
     expect(tooBig.ok).toBe(false);
     expect(tooBig.content).toContain(String(MAX_SCRATCHPAD_TOTAL_CHARS));

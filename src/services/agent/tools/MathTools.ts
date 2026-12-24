@@ -16,6 +16,7 @@ import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgent
 // Draws a random number within a range provided by the model.
 export class MathRandomNumberTool implements IAgentTool {
   readonly name = 'math_random_number';
+  readonly parallelSafe = true;
   readonly description = 'Draw a random number between min and max. Returns an integer within the inclusive bounds by default; pass integer: false for a fractional value (bounds then cover [min, max)). Bounds may be given in either order.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -264,6 +265,7 @@ const MAX_CALCULATE_LENGTH = 500;
 // Evaluates an arithmetic expression safely (no eval).
 export class MathCalculateTool implements IAgentTool {
   readonly name = 'math_calculate';
+  readonly parallelSafe = true;
   readonly description = 'Evaluate an arithmetic expression safely. Supports + - * / % ^, parentheses, decimals, constants pi and e, and functions sqrt, abs, round, floor, ceil, sin, cos, tan, log (base 10), ln, exp.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -335,6 +337,7 @@ function shuffledCopy(items: string[]): string[] {
 // Picks one or more items from a model-supplied list without replacement.
 export class MathRandomChoiceTool implements IAgentTool {
   readonly name = 'math_random_choice';
+  readonly parallelSafe = true;
   readonly description = 'Pick one or more random items from a list (without replacement). Accepts strings or numbers.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -379,6 +382,7 @@ export class MathRandomChoiceTool implements IAgentTool {
 // Returns a shuffled copy of a model-supplied list.
 export class MathShuffleTool implements IAgentTool {
   readonly name = 'math_shuffle';
+  readonly parallelSafe = true;
   readonly description = 'Return a randomly shuffled copy of a list (strings or numbers).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -492,6 +496,7 @@ function parseDiceExpression(raw: string): { terms: DiceTerm[]; normalized: stri
 // Rolls dice notation: [N]dM terms and +/- flat modifiers.
 export class MathRollTool implements IAgentTool {
   readonly name = 'math_roll';
+  readonly parallelSafe = true;
   readonly description = 'Roll dice using standard notation such as d20, 2d6+3, or 1d8-1+2d4. Supports up to 100 total dice per roll with 1-1000 sides.';
   readonly parameters: IToolParameters = {
     type: 'object',

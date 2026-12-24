@@ -91,6 +91,7 @@ function formatMessage(message: DiscordMessage): string {
 
 export class ChatChannelSearchTool implements IAgentTool {
   readonly name = 'chat_channel_search';
+  readonly parallelSafe = true;
   readonly description = 'Search this channel\'s history for your own messages (author-scoped) by keyword.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -130,6 +131,7 @@ export class ChatChannelSearchTool implements IAgentTool {
 
 export class ChatReadRecentTool implements IAgentTool {
   readonly name = 'chat_read_recent';
+  readonly parallelSafe = true;
   readonly description = 'Fetch the channel\'s most recent N messages (all participants).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -156,6 +158,7 @@ export class ChatReadRecentTool implements IAgentTool {
 
 export class ChatReadSinceTool implements IAgentTool {
   readonly name = 'chat_read_since';
+  readonly parallelSafe = true;
   readonly description = 'Fetch the channel\'s messages newer than a relative duration (last 5 minutes, 1 hour, 1 day, etc.).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -308,6 +311,7 @@ export class ChatReadMessageTool implements IAgentTool {
 
 export class ChatReadChannelTool implements IAgentTool {
   readonly name = 'chat_read_channel';
+  readonly parallelSafe = true;
   readonly description = 'Read a channel\'s metadata (name, type, topic, parent, position, slowmode). Defaults to this channel.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -345,6 +349,7 @@ export class ChatReadChannelTool implements IAgentTool {
 
 export class ChatReadServerTool implements IAgentTool {
   readonly name = 'chat_read_server';
+  readonly parallelSafe = true;
   readonly description = 'Read the hosting server\'s metadata (name, id, description, member count, roles, channel tree).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -379,6 +384,7 @@ export class ChatReadServerTool implements IAgentTool {
 
 export class ChatLookupUserTool implements IAgentTool {
   readonly name = 'chat_lookup_user';
+  readonly parallelSafe = true;
   readonly description = 'Look up a Discord user or server member by user_id (display name, username, roles, account creation, join date), or search server members by query. Provide one of user_id or query.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -475,6 +481,7 @@ export class ChatLookupUserTool implements IAgentTool {
 
 export class ChatListEmojisTool implements IAgentTool {
   readonly name = 'chat_list_emojis';
+  readonly parallelSafe = true;
   readonly description = 'List this server\'s custom emojis (name, id, animated flag, mention syntax) for use with chat_react.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -600,7 +607,8 @@ export class ChatReplyTool implements IAgentTool {
         const isFinal = index === finalIndex;
         const sent = await channel.send({
           content: chunks[index] ?? undefined,
-          files: isFinal ? toAttachmentBuilders(attachments) : []
+          files: isFinal ? toAttachmentBuilders(attachments) : [],
+          allowedMentions: { parse: [] }
         });
         if (typeof sent.id === 'string') {
           ids.push(sent.id);
@@ -630,6 +638,7 @@ export class ChatReplyTool implements IAgentTool {
 
 export class ChatEditMessageTool implements IAgentTool {
   readonly name = 'chat_edit_message';
+  readonly destructive = true;
   readonly description = 'Edit the text of a message the bot sent in this channel. Only messages authored by the bot itself can be edited.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -670,7 +679,7 @@ export class ChatEditMessageTool implements IAgentTool {
 
       const chunks = await breakIntoChatReplyChunks(text);
       if (chunks.length === 1) {
-        await message.edit({ content: chunks[0] ?? '' });
+        await message.edit({ content: chunks[0] ?? '', allowedMentions: { parse: [] } });
         return { ok: true, content: `Edited message ${messageId}.` };
       }
 
@@ -678,12 +687,12 @@ export class ChatEditMessageTool implements IAgentTool {
       // the rest go out as new sends in the same channel. Channels that
       // cannot accept sends fail before the edit applies.
       if (channel.isTextBased() && !channel.isDMBased() && 'send' in channel) {
-        await message.edit({ content: chunks[0] ?? '' });
+        await message.edit({ content: chunks[0] ?? '', allowedMentions: { parse: [] } });
 
         const continuationIds: string[] = [];
         try {
           for (const chunk of chunks.slice(1)) {
-            const sent = await channel.send({ content: chunk });
+            const sent = await channel.send({ content: chunk, allowedMentions: { parse: [] } });
             if (typeof (sent as { id: unknown }).id === 'string') {
               continuationIds.push((sent as { id: string }).id);
             }

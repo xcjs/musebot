@@ -256,8 +256,12 @@ All configuration is via `config.jsonc` (or `config.json`), JSON5-parsed by
 | `bots[].agent.turnTimeoutSeconds`          | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120 seconds; 0 disables) |
 | `bots[].agent.turnRetries`                 | Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2 retries; other 4xx never retried) |
 | `bots[].agent.mediaStore.*`                | Per-channel media store limits (`maxObjectMegabytes` default 24 MB, `maxChannelMegabytes` default 96 MB, `maxEntriesPerChannel` default 100 entries, `maxTotalMegabytes` default 384 MB, `idleTtlMinutes` default 1440 minutes) |
-| `bots[].agent.scratchpad.*`                | Per-task scratchpad limits (`maxValueChars` default 4096 characters, `maxEntries` default 20 notes, `maxTotalChars` default 8000 characters) |
+| `bots[].agent.scratchpad.*`                | Per-channel scratchpad limits (`maxValueChars` default 4096 characters, `maxEntries` default 20 notes, `maxTotalChars` default 8192 characters) |
 | `bots[].agent.jobs.maxHistoryPerChannel`   | Settled agent job history retained per channel (default 100 jobs) |
+| `bots[].agent.recentChannelMessages`        | Recent channel messages injected before each normal agent turn (default 10 messages; 0 disables) |
+| `bots[].agent.maxContextChars`              | Serialized context character budget before deterministic compaction (default 80000 characters) |
+| `bots[].agent.destructiveToolRoleIds`       | Guild role IDs allowed to call destructive tools (default `[]` = unrestricted) |
+| `bots[].agent.excludedTools`                 | Tool names omitted from the agent registry (default `[]`) |
 | `bots[].llm.topK`                          | Number of similar memories retrieved per prompt (default 5 memories) |
 | `bots[].llm.contextWindow`                 | Max context window in tokens (optional override; when unset, read from the host's catalog — Ollama `/api/show` or an OpenAI-compatible `/models` — falling back to 4096 tokens) |
 | `bots[].llm.contextCompressionThreshold`   | Fraction of the context window that triggers compression (0-1) |

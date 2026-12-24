@@ -104,6 +104,7 @@ function findSkill(entries: ISkillIndexEntry[], name: string): ISkillIndexEntry 
 
 export class SkillListTool implements IAgentTool {
   readonly name = 'skill_list';
+  readonly parallelSafe = true;
   readonly description = 'List available skill packs with their front matter (name, description, metadata). Full bodies are only read via skill_read.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -137,6 +138,7 @@ export class SkillListTool implements IAgentTool {
 
 export class SkillReadTool implements IAgentTool {
   readonly name = 'skill_read';
+  readonly parallelSafe = true;
   readonly description = 'Read a skill pack\'s full markdown body (SKILL.md).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -169,6 +171,7 @@ export class SkillReadTool implements IAgentTool {
 
 export class SkillSearchTool implements IAgentTool {
   readonly name = 'skill_search';
+  readonly parallelSafe = true;
   readonly description = 'Search skill packs (names, front matter, bodies) for a text match; returns matching packs and excerpts.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -219,6 +222,7 @@ export class SkillSearchTool implements IAgentTool {
 
 export class SkillCreateTool implements IAgentTool {
   readonly name = 'skill_create';
+  readonly destructive = true;
   readonly description = 'Create a new skill pack (SKILL.md name + markdown body) under the skills tree.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -271,6 +275,7 @@ export class SkillCreateTool implements IAgentTool {
 
 export class SkillUpdateTool implements IAgentTool {
   readonly name = 'skill_update';
+  readonly destructive = true;
   readonly description = 'Edit an existing pack in place (body and/or front matter). Readonly packs are rejected.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -309,6 +314,7 @@ export class SkillUpdateTool implements IAgentTool {
 
 export class SkillDeleteTool implements IAgentTool {
   readonly name = 'skill_delete';
+  readonly destructive = true;
   readonly description = 'Delete a skill pack directory. Readonly packs (bundled or locked) are rejected.';
   readonly parameters: IToolParameters = {
     type: 'object',

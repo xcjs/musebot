@@ -31,6 +31,7 @@ function safeString(value: unknown): string {
 
 export class TaskQueueListTool implements IAgentTool {
   readonly name = 'taskqueue_list';
+  readonly parallelSafe = true;
   readonly description = 'List queued, running, and settled agent jobs for this channel (job id, kind, status, attempts, result store ids, error). Results are parked in the channel media store and referenced with {{ mediaStore.<id>.* }}.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -351,6 +352,7 @@ export class TaskQueueEnqueueTool implements IAgentTool {
 
 export class TaskQueueRemoveTool implements IAgentTool {
   readonly name = 'taskqueue_remove';
+  readonly destructive = true;
   readonly description = 'Remove an owned job from the task queue, or cancel it if it is queued or running. Settled jobs are deleted from the job history; queued jobs cancel immediately; running jobs receive cooperative cancellation (and an owned ComfyUI render is interrupted).';
   readonly parameters: IToolParameters = {
     type: 'object',

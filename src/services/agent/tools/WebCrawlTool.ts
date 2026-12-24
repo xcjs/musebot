@@ -16,6 +16,7 @@ import { crawlSite, ICrawlSummary, isPrivateHost, normalizeCrawlUrl, pickSubdoma
 
 export class WebCrawlTool implements IAgentTool {
   readonly name = 'web_crawl';
+  readonly parallelSafe = true;
   readonly description = 'Crawl a site: fetch a seed page plus same-host pages it links to (breadth-first, '
     + 'about 5 pages per call), honoring robots.txt and Crawl-delay, and return per-page title + text excerpt. '
     + 'Also reports the still-queued URLs (continue by re-seeding from them) and probes a handful of '

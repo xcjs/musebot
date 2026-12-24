@@ -13,6 +13,7 @@ import { resolveContentType } from './MediaContentType.js';
 // Lists every held media record with its descriptor metadata.
 export class MediaListTool implements IAgentTool {
   readonly name = 'media_list';
+  readonly parallelSafe = true;
   readonly description = 'List media held in memory for this session (ids, filenames, content types, sizes, descriptions). Media ids are referenced by chat_reply attachments, llm_analyze_media, ComfyUI workflow media bindings, and released with media_release.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -120,6 +121,7 @@ export class MediaDescribeTool implements IAgentTool {
 // Drops held records (specific ids or all) to free registry budget.
 export class MediaReleaseTool implements IAgentTool {
   readonly name = 'media_release';
+  readonly destructive = true;
   readonly description = 'Release held media from memory to free the registry budget. Pass comma-separated media ids, or "all" to release everything. Referenced ids must come from media_list or earlier results.';
   readonly parameters: IToolParameters = {
     type: 'object',

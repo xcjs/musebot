@@ -53,6 +53,7 @@ function formatWallClock(instant: Date, timezone: string): string {
 
 export class TimeNowTool implements IAgentTool {
   readonly name = 'time_now';
+  readonly parallelSafe = true;
   readonly description = 'Get the current date and time: UTC ISO timestamp, Unix epoch, and local wall clock for an optional IANA timezone (default UTC).';
   readonly parameters: IToolParameters = {
     type: 'object',

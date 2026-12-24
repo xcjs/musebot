@@ -493,16 +493,32 @@ describe('ConfigurationService agent configuration', () => {
     expect(service.agentMediaStoreIdleTtlMinutes).toBe(1440);
     expect(service.agentScratchpadMaxValueChars).toBe(4096);
     expect(service.agentScratchpadMaxEntries).toBe(20);
-    expect(service.agentScratchpadMaxTotalChars).toBe(8000);
+    expect(service.agentScratchpadMaxTotalChars).toBe(8192);
     expect(service.agentJobMaxHistoryPerChannel).toBe(100);
+    expect(service.agentRecentChannelMessages).toBe(10);
+    expect(service.agentContextCharBudget).toBe(80000);
+    expect(service.agentDestructiveToolRoleIds).toEqual([]);
+    expect(service.agentExcludedTools).toEqual([]);
   });
 
   it('should read bots[].agent fields', (): void => {
-    const service = makeAgentService({ maxIterations: 3, turnTimeoutSeconds: 15, turnRetries: 0 });
+    const service = makeAgentService({
+      maxIterations: 3,
+      turnTimeoutSeconds: 15,
+      turnRetries: 0,
+      recentChannelMessages: 4,
+      maxContextChars: 12000,
+      destructiveToolRoleIds: ['role-1', 'role-2'],
+      excludedTools: ['web_crawl', 'math_roll']
+    });
 
     expect(service.llmAgentMaxIterations).toBe(3);
     expect(service.llmAgentTurnTimeoutSeconds).toBe(15);
     expect(service.llmAgentTurnRetries).toBe(0);
+    expect(service.agentRecentChannelMessages).toBe(4);
+    expect(service.agentContextCharBudget).toBe(12000);
+    expect(service.agentDestructiveToolRoleIds).toEqual(['role-1', 'role-2']);
+    expect(service.agentExcludedTools).toEqual(['web_crawl', 'math_roll']);
   });
 
   it('should read mediaStore, scratchpad, and jobs settings', (): void => {
@@ -563,11 +579,18 @@ describe('ConfigurationService agent configuration', () => {
     { label: 'non-integer agent.scratchpad.maxValueChars', agent: { scratchpad: { maxValueChars: 50.5 } }, path: 'agent.scratchpad.maxValueChars' },
     { label: 'negative agent.scratchpad.maxEntries', agent: { scratchpad: { maxEntries: -1 } }, path: 'agent.scratchpad.maxEntries' },
     { label: 'non-integer agent.scratchpad.maxTotalChars', agent: { scratchpad: { maxTotalChars: 100.5 } }, path: 'agent.scratchpad.maxTotalChars' },
-    { label: 'negative agent.jobs.maxHistoryPerChannel', agent: { jobs: { maxHistoryPerChannel: -1 } }, path: 'agent.jobs.maxHistoryPerChannel' }
+    { label: 'negative agent.jobs.maxHistoryPerChannel', agent: { jobs: { maxHistoryPerChannel: -1 } }, path: 'agent.jobs.maxHistoryPerChannel' },
+    { label: 'negative agent.recentChannelMessages', agent: { recentChannelMessages: -1 }, path: 'agent.recentChannelMessages' },
+    { label: 'non-integer agent.maxContextChars', agent: { maxContextChars: 100.5 }, path: 'agent.maxContextChars' },
+    { label: 'non-array agent.destructiveToolRoleIds', agent: { destructiveToolRoleIds: 'role-1' }, path: 'agent.destructiveToolRoleIds' },
+    { label: 'non-string agent.excludedTools item', agent: { excludedTools: ['web_fetch', 3] }, path: 'agent.excludedTools' }
   ];
 
   it.each(invalidAgentSettings)('should reject $label', ({ agent, path }): void => {
-    expect(() => makeAgentService(agent)).toThrow(`Invalid ${path}: expected a non-negative integer.`);
+    const expected = path === 'agent.destructiveToolRoleIds' || path === 'agent.excludedTools'
+      ? `Invalid ${path}: expected an array of strings.`
+      : `Invalid ${path}: expected a non-negative integer.`;
+    expect(() => makeAgentService(agent)).toThrow(expected);
   });
 });
 

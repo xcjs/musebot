@@ -41,8 +41,48 @@ const MEDIA_DELIVERY_HINT = 'Rendered media is stored in this channel\'s media s
 // Read-only marker file namespace: per-file X-companion holds the marker
 // (Decision 44 mechanics): a JSON file next to the artifact whose name is
 // '.<filename>.readonly' with empty content. Bundled examples directories
-// are readonly by convention (Decisions 38, 43).
+// are readonly by convention (Decisions 38, 43). Workflows present at startup
+// are also readonly (Decision 128): only workflows created by
+// comfyui_create_workflow during the active run may be updated or deleted.
 const BASE_PATH = './workflows';
+
+// Per-WorkflowService set of workflow files created by the agent during this
+// active run. Keying by the service object ties the allowlist to one bot's
+// running instance; a restart constructs a new service and clears it.
+const agentCreatedWorkflows = new WeakMap<object, Set<string>>();
+
+function canonicalWorkflowPath(filePath: string): string {
+  return path.resolve(filePath);
+}
+
+function agentCreatedSet(services: IBotServiceContainer): Set<string> | null {
+  const workflowService = services.workflowService as unknown;
+  if (typeof workflowService !== 'object' || workflowService === null) {
+    return null;
+  }
+  let created = agentCreatedWorkflows.get(workflowService);
+  if (created === undefined) {
+    created = new Set<string>();
+    agentCreatedWorkflows.set(workflowService, created);
+  }
+  return created;
+}
+
+function markAgentCreatedWorkflow(services: IBotServiceContainer, filePath: string): void {
+  agentCreatedSet(services)?.add(canonicalWorkflowPath(filePath));
+}
+
+function forgetAgentCreatedWorkflow(services: IBotServiceContainer, filePath: string): void {
+  agentCreatedSet(services)?.delete(canonicalWorkflowPath(filePath));
+}
+
+function isAgentCreatedWorkflow(services: IBotServiceContainer, filePath: string): boolean {
+  return agentCreatedSet(services)?.has(canonicalWorkflowPath(filePath)) ?? false;
+}
+
+function startupWorkflowReadonlyError(action: 'updated' | 'deleted'): string {
+  return `Workflow is readonly because it existed before this Musebot run and cannot be ${action}. Only workflows created with comfyui_create_workflow during this run can be ${action}; create a new workflow instead.`;
+}
 
 function getWorkflowBasePath(botId: string | null): string {
   return botId ? `${BASE_PATH}/${botId}` : BASE_PATH;
@@ -163,10 +203,100 @@ async function isReadonly(filePath: string): Promise<boolean> {
   }
 }
 
+// Extracts capability metadata for the workflow listing (Decision 133): the
+// Handlebars placeholders the template consumes, its $musebotDefaults title
+// and help text, and a short sidecar skill summary.
+export function describeWorkflowCapabilities(workflow: IWorkflow): string {
+  const lines: string[] = [];
+
+  const defaultsMatch = workflow.workflowString.match(/\$musebotDefaults\s*:\s*(\{[\s\S]*?\})\s*,\s*_/);
+  let defaults: Record<string, unknown> | null = null;
+  try {
+    const parsed = JSON.parse(workflow.workflowString) as { $musebotDefaults?: unknown };
+    if (typeof parsed.$musebotDefaults === 'object' && parsed.$musebotDefaults !== null) {
+      defaults = parsed.$musebotDefaults as Record<string, unknown>;
+    }
+  } catch {
+    defaults = null;
+  }
+  if (defaults === null && defaultsMatch?.[1] !== undefined) {
+    try {
+      defaults = JSON.parse(defaultsMatch[1]) as Record<string, unknown>;
+    } catch {
+      defaults = null;
+    }
+  }
+
+  const title = typeof defaults?.['title'] === 'string' ? defaults['title'].trim() : '';
+  const helpText = typeof defaults?.['helpText'] === 'string' ? defaults['helpText'].trim() : '';
+  if (title.length > 0) {
+    lines.push(`title: ${title}`);
+  }
+  if (helpText.length > 0) {
+    lines.push(`about: ${helpText.length > 160 ? `${helpText.slice(0, 157)}...` : helpText}`);
+  }
+
+  const placeholders = new Set<string>();
+  const placeholderPattern = /\{\{\{?\s*([A-Za-z0-9_][A-Za-z0-9_.-]*)/g;
+  for (const match of workflow.workflowString.matchAll(placeholderPattern)) {
+    const name = match[1];
+    if (name !== undefined && name.length > 0 && !name.startsWith('!') && name !== 'this') {
+      placeholders.add(name);
+    }
+  }
+  if (placeholders.size > 0) {
+    lines.push(`placeholders: ${Array.from(placeholders).join(', ')}`);
+  }
+
+  const skillSummary = summarizeWorkflowSkill(workflow.skillString);
+  if (skillSummary !== null) {
+    lines.push(`skill: ${skillSummary}`);
+  }
+
+  return lines.join('; ');
+}
+
+function summarizeWorkflowSkill(skillString: string | undefined): string | null {
+  if (skillString === undefined) {
+    return null;
+  }
+  const rawLines = skillString.split(/\r?\n/);
+  let description = '';
+  let inFrontMatter = rawLines[0]?.trim() === '---';
+  const bodyLines: string[] = [];
+  for (let index = 0; index < rawLines.length; index++) {
+    const line = rawLines[index] ?? '';
+    if (inFrontMatter) {
+      if (index > 0 && line.trim() === '---') {
+        inFrontMatter = false;
+        continue;
+      }
+      const match = line.match(/^\s*description\s*:\s*(.+)\s*$/);
+      if (match?.[1] !== undefined) {
+        description = match[1].replace(/^['"]|['"]$/g, '').trim();
+      }
+      continue;
+    }
+    const trimmed = line.trim();
+    if (trimmed.length > 0 && !trimmed.startsWith('#')) {
+      bodyLines.push(trimmed);
+    }
+    if (bodyLines.length >= 2) {
+      break;
+    }
+  }
+  const summary = (description.length > 0 ? description : bodyLines.join(' ')).replace(/\s+/g, ' ').trim();
+  if (summary.length === 0) {
+    return null;
+  }
+  return summary.length > 140 ? `${summary.slice(0, 137)}...` : summary;
+}
+
 // Lists catalog workflows (locally saved) + bundled presets (Decision 46).
 export class ComfyUiListWorkflowsTool implements IAgentTool {
   readonly name = 'comfyui_list_workflows';
-  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets. Each returned name (exact text) is the canonical identifier accepted by comfyui_read_workflow, comfyui_validate_workflow, comfyui_update_workflow, comfyui_delete_workflow, and taskqueue_enqueue workflow (feature-relative or unique bare names also resolve).';
+  readonly parallelSafe = true;
+  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets, annotated where available with title/about, Handlebars placeholders the workflow expects, and a sidecar skill summary. Each returned name (exact text) is the canonical identifier accepted by comfyui_read_workflow, comfyui_validate_workflow, comfyui_update_workflow, comfyui_delete_workflow, and taskqueue_enqueue workflow (feature-relative or unique bare names also resolve).';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {},
@@ -184,8 +314,10 @@ export class ComfyUiListWorkflowsTool implements IAgentTool {
     await Promise.resolve();
 
     const workflows = this.#services.workflowService.workflows;
-    const lines = workflows.map((workflow: IWorkflow) =>
-      `- ${workflow.name} (${workflow.type})`);
+    const lines = workflows.map((workflow: IWorkflow) => {
+      const metadata = describeWorkflowCapabilities(workflow);
+      return `- ${workflow.name} (${workflow.type})${metadata.length > 0 ? ` — ${metadata}` : ''}`;
+    });
 
     if (lines.length === 0) {
       return { ok: true, content: 'No workflows are loaded. Check the workflows/ tree.' };
@@ -198,6 +330,7 @@ export class ComfyUiListWorkflowsTool implements IAgentTool {
 // Reads a catalog workflow's JSON (Decision 42).
 export class ComfyUiReadWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_read_workflow';
+  readonly parallelSafe = true;
   readonly description = 'Read a catalog workflow\'s JSON template by name (as listed by comfyui_list_workflows). The JSON contains $musebotDefaults and Handlebars render-time placeholders such as {{{ prompt }}}, {{{ image }}}, and {{{ seed }}}; keep those placeholders verbatim when authoring or editing a workflow. For an image edit, use an img2img workflow whose image input binds {{{ image }}} and supply the source image via taskqueue_enqueue media_id.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -251,7 +384,8 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
 // completes via comfyui_update_workflow + comfyui_validate_workflow.
 export class ComfyUiCreateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_create_workflow';
-  readonly description = 'Create a new catalog workflow: scaffolds a Musebot workflow template under the given feature type. Complete the graph with comfyui_update_workflow (keep Handlebars render-time placeholders like {{{ prompt }}} and {{{ image }}} verbatim), then check it with comfyui_validate_workflow before submitting it through taskqueue_enqueue.';
+  readonly destructive = true;
+  readonly description = 'Create a new catalog workflow: scaffolds a Musebot workflow template under the given feature type. Workflows created here during this run may be edited with comfyui_update_workflow and deleted with comfyui_delete_workflow; workflows that existed before startup and bundled examples are readonly. Complete the graph with comfyui_update_workflow (keep Handlebars render-time placeholders like {{{ prompt }}} and {{{ image }}} verbatim), then check it with comfyui_validate_workflow before submitting it through taskqueue_enqueue.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -320,6 +454,7 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
 
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(filePath, JSON.stringify(scaffold, null, 2), 'utf8');
+    markAgentCreatedWorkflow(this.#services, filePath);
 
     // Reload the catalog so the scaffold resolves by its own name immediately
     // (mirrors comfyui_update_workflow / comfyui_delete_workflow).
@@ -333,7 +468,8 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
 // Updates a catalog workflow's JSON (Decision 42). Readonly rejected.
 export class ComfyUiUpdateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_update_workflow';
-  readonly description = 'Overwrite a catalog workflow\'s JSON content. Readonly workflows are rejected. content is raw JSON: Handlebars render-time placeholders such as {{{ prompt }}}, {{{ image }}}, and {{{ seed }}} are preserved verbatim (not mustache-expanded), so build a complete graph with those placeholders, save it, then validate with comfyui_validate_workflow.';
+  readonly destructive = true;
+  readonly description = 'Overwrite a catalog workflow\'s JSON content. Readonly workflows are rejected: workflows that existed before this run and bundled examples cannot be updated, only workflows created with comfyui_create_workflow during this run. content is raw JSON: Handlebars render-time placeholders such as {{{ prompt }}}, {{{ image }}}, and {{{ seed }}} are preserved verbatim (not mustache-expanded), so build a complete graph with those placeholders, save it, then validate with comfyui_validate_workflow.';
   readonly rawParameters = ['content'];
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -384,6 +520,9 @@ export class ComfyUiUpdateWorkflowTool implements IAgentTool {
     if (await isReadonly(filePath)) {
       return { ok: false, content: 'Workflow is readonly and cannot be updated.' };
     }
+    if (!isAgentCreatedWorkflow(this.#services, filePath)) {
+      return { ok: false, content: startupWorkflowReadonlyError('updated') };
+    }
 
     await fs.writeFile(filePath, content, 'utf8');
 
@@ -399,7 +538,8 @@ export class ComfyUiUpdateWorkflowTool implements IAgentTool {
 // Deletes a catalog workflow; readonly protected (Decisions 42-43).
 export class ComfyUiDeleteWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_delete_workflow';
-  readonly description = 'Delete a catalog workflow. Readonly workflows (bundled examples and locked files) are rejected.';
+  readonly destructive = true;
+  readonly description = 'Delete a catalog workflow. Readonly workflows are rejected: workflows that existed before this run, bundled examples, and locked files cannot be deleted; only workflows created with comfyui_create_workflow during this run can be deleted.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -439,8 +579,12 @@ export class ComfyUiDeleteWorkflowTool implements IAgentTool {
     if (await isReadonly(filePath)) {
       return { ok: false, content: 'Workflow is readonly and cannot be deleted.' };
     }
+    if (!isAgentCreatedWorkflow(this.#services, filePath)) {
+      return { ok: false, content: startupWorkflowReadonlyError('deleted') };
+    }
 
     await fs.rm(filePath);
+    forgetAgentCreatedWorkflow(this.#services, filePath);
     await (this.#services.workflowService as WorkflowService).loadWorkflows();
 
     void context;
@@ -508,6 +652,7 @@ export function findDanglingNodes(
 // catalog templates or an in-context graph.
 export class ComfyUiValidateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_validate_workflow';
+  readonly parallelSafe = true;
   readonly description = 'Validate workflow JSON: syntax and dangling-node checks always; with deep=true, check node classes and required inputs against the connected ComfyUI host. Pass a catalog name or raw graph JSON (graph accepts workflow templates with Handlebars placeholders such as {{{ prompt }}} and {{{ image }}} verbatim).';
   readonly rawParameters = ['graph'];
   readonly parameters: IToolParameters = {
@@ -642,6 +787,7 @@ async function fetchObjectInfo(services: IBotServiceContainer): Promise<unknown>
 // toggle is honored as a no-op marker for the agent's benefit).
 export class ComfyUiListModelsTool implements IAgentTool {
   readonly name = 'comfyui_list_models';
+  readonly parallelSafe = true;
   readonly description = 'List model files available on the ComfyUI host (checkpoints, LoRAs, VAEs...) with an optional refresh toggle.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -703,6 +849,7 @@ export class ComfyUiListModelsTool implements IAgentTool {
 // Lists node schemas (Decision 25): one node or all (names only when broad).
 export class ComfyUiListNodesTool implements IAgentTool {
   readonly name = 'comfyui_list_nodes';
+  readonly parallelSafe = true;
   readonly description = 'Query ComfyUI node schemas. Pass node_class for one node\'s full schema; omit it to list all node class names.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -751,6 +898,7 @@ export class ComfyUiListNodesTool implements IAgentTool {
 // System stats (Decision 52).
 export class ComfyUiSystemStatsTool implements IAgentTool {
   readonly name = 'comfyui_system_stats';
+  readonly parallelSafe = true;
   readonly description = 'Read ComfyUI host context: GPU/VRAM, queue depth, and version — pre-submission capacity signal.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -773,6 +921,7 @@ export class ComfyUiSystemStatsTool implements IAgentTool {
 // Queue status (Decision 33): read both ComfyUI queue endpoints directly.
 export class ComfyUiQueueStatusTool implements IAgentTool {
   readonly name = 'comfyui_queue_status';
+  readonly parallelSafe = true;
   readonly description = 'View ComfyUI queue state: running and pending jobs (prompt ids plus queued timestamps).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -1004,6 +1153,7 @@ export class ComfyUiInterruptTool implements IAgentTool {
 // Estimate (Decision 53): heuristic per-workflow duration + queue position.
 export class ComfyUiEstimateTool implements IAgentTool {
   readonly name = 'comfyui_estimate';
+  readonly parallelSafe = true;
   readonly description = 'Estimate a workflow job\'s duration (heuristic range: recent measured runs of this workflow plus queue depth). Not a guarantee.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -1502,6 +1652,7 @@ export class ComfyUiExecuteWorkflowTool implements IAgentTool {
 // the catalog name; skills need no gate).
 export class FileMarkReadonlyTool implements IAgentTool {
   readonly name = 'file_mark_readonly';
+  readonly destructive = true;
   readonly description = 'Lock an agent-authored file readonly (one-way; no undo). Workflows must have completed at least one successful run; skills have no validation gate.';
   readonly parameters: IToolParameters = {
     type: 'object',

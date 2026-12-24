@@ -8,9 +8,11 @@
 
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
 import { allocateMediaId, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, mediaObjectCapBytes, truncateTextWithMediaStore, tryRegisterMedia } from './IAgentTool.js';
+import { isPrivateHost } from './web-search/crawl.js';
 
 export class WebFetchTool implements IAgentTool {
   readonly name = 'web_fetch';
+  readonly parallelSafe = true;
   readonly description = 'Fetch a web resource. Default: a web page\'s readable text (HTML pages only). With binary=true: download a non-HTML/non-JSON file (image, audio, document, ...) into the channel media store and return its integer media id usable for taskqueue_enqueue media_id (e.g. editing a web image with an img2img ComfyUI workflow), chat_reply attachments, llm_analyze_media, or template references. Optionally set the HTTP Accept header the server sees.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -44,6 +46,10 @@ export class WebFetchTool implements IAgentTool {
 
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return { ok: false, content: 'Only http(s) URLs are fetchable.' };
+    }
+
+    if (await isPrivateHost(parsed.hostname)) {
+      return { ok: false, content: 'The URL resolves to a local or private address; only public sites are fetchable.' };
     }
 
     const accept = this.#normalizeAccept(input['accept']);

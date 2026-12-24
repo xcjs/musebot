@@ -269,12 +269,30 @@ export class ConfigurationService implements IConfigurationService {
 
   get agentScratchpadMaxTotalChars(): number {
     return this.#botConfig.agent?.scratchpad?.maxTotalChars
-      ?? 8000;
+      ?? 8192;
   }
 
   get agentJobMaxHistoryPerChannel(): number {
     return this.#botConfig.agent?.jobs?.maxHistoryPerChannel
       ?? 100;
+  }
+
+  get agentRecentChannelMessages(): number {
+    return this.#botConfig.agent?.recentChannelMessages
+      ?? 10;
+  }
+
+  get agentContextCharBudget(): number {
+    return this.#botConfig.agent?.maxContextChars
+      ?? 80000;
+  }
+
+  get agentDestructiveToolRoleIds(): string[] {
+    return this.#botConfig.agent?.destructiveToolRoleIds ?? [];
+  }
+
+  get agentExcludedTools(): string[] {
+    return this.#botConfig.agent?.excludedTools ?? [];
   }
 
   get applicationName(): string {
@@ -318,7 +336,9 @@ export class ConfigurationService implements IConfigurationService {
       ['agent.scratchpad.maxValueChars', agent.scratchpad?.maxValueChars],
       ['agent.scratchpad.maxEntries', agent.scratchpad?.maxEntries],
       ['agent.scratchpad.maxTotalChars', agent.scratchpad?.maxTotalChars],
-      ['agent.jobs.maxHistoryPerChannel', agent.jobs?.maxHistoryPerChannel]
+      ['agent.jobs.maxHistoryPerChannel', agent.jobs?.maxHistoryPerChannel],
+      ['agent.recentChannelMessages', agent.recentChannelMessages],
+      ['agent.maxContextChars', agent.maxContextChars]
     ];
 
     for (const [path, value] of checks) {
@@ -327,6 +347,18 @@ export class ConfigurationService implements IConfigurationService {
       }
       if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
         throw new Error(`Invalid ${path}: expected a non-negative integer.`);
+      }
+    }
+
+    for (const [path, value] of [
+      ['agent.destructiveToolRoleIds', agent.destructiveToolRoleIds],
+      ['agent.excludedTools', agent.excludedTools]
+    ] as Array<[string, unknown]>) {
+      if (value === undefined) {
+        continue;
+      }
+      if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) {
+        throw new Error(`Invalid ${path}: expected an array of strings.`);
       }
     }
   }

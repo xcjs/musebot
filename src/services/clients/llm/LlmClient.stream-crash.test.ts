@@ -81,8 +81,12 @@ function createMockConfigurationService(port: number): IConfigurationService {
     agentMediaStoreIdleTtlMinutes: 1440,
     agentScratchpadMaxValueChars: 4096,
     agentScratchpadMaxEntries: 20,
-    agentScratchpadMaxTotalChars: 8000,
+    agentScratchpadMaxTotalChars: 8192,
     agentJobMaxHistoryPerChannel: 100,
+    agentRecentChannelMessages: 10,
+    agentContextCharBudget: 80000,
+    agentDestructiveToolRoleIds: [],
+    agentExcludedTools: [],
     applicationName: 'Musebot',
     isProduction: false,
   };

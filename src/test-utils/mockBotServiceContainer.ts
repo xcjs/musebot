@@ -122,8 +122,12 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
       agentMediaStoreIdleTtlMinutes: 1440,
       agentScratchpadMaxValueChars: 4096,
       agentScratchpadMaxEntries: 20,
-      agentScratchpadMaxTotalChars: 8000,
+      agentScratchpadMaxTotalChars: 8192,
       agentJobMaxHistoryPerChannel: 100,
+      agentRecentChannelMessages: 10,
+      agentContextCharBudget: 80000,
+      agentDestructiveToolRoleIds: [],
+      agentExcludedTools: [],
       applicationName: 'Musebot',
       isProduction: false
     },
@@ -191,8 +195,12 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     agentMediaStoreIdleTtlMinutes: 1440,
     agentScratchpadMaxValueChars: 4096,
     agentScratchpadMaxEntries: 20,
-    agentScratchpadMaxTotalChars: 8000,
+    agentScratchpadMaxTotalChars: 8192,
     agentJobMaxHistoryPerChannel: 100,
+    agentRecentChannelMessages: 10,
+    agentContextCharBudget: 80000,
+    agentDestructiveToolRoleIds: [],
+    agentExcludedTools: [],
     applicationName: 'Musebot',
     isProduction: false
   };

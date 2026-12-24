@@ -44,8 +44,10 @@ import { LlmMessage } from '../clients/llm/models/LlmMessage.js';
 import { LlmBaseTask } from '../clients/llm/tasks/LlmBaseTask.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { TaskStatus } from '../tasks/enums/TaskStatus.js';
+import { compactLoopContext } from './AgentContextCompaction.js';
 import { breakIntoFinalReplies } from './AgentReplyFormatting.js';
 import { AgentSystemPromptBuilder } from './AgentSystemPromptBuilder.js';
+import { partitionToolBatches } from './AgentToolBatch.js';
 import { AgentToolRegistry } from './AgentToolRegistry.js';
 import { createReservedLookup, resolveTemplateArguments } from './templating/TemplateEngine.js';
 import { collectMediaStoreReferences, IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolResult } from './tools/IAgentTool.js';
@@ -81,7 +83,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #attachmentService: DiscordAttachmentService;
   readonly #mediaStoreHandle: ReturnType<IBotServiceContainer['agentMediaStore']['getChannelHandle']>;
   readonly #mediaRegistry: Map<string, IMediaRecord>;
-  readonly #scratchpad: Map<string, string> = new Map();
+  readonly #scratchpad: Map<string, string>;
   readonly #comfyUiJobs: IAgentJobRecord[] = [];
   readonly #eventTurn: boolean;
 
@@ -100,6 +102,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     this.#attachmentService = new DiscordAttachmentService();
     this.#mediaStoreHandle = services.agentMediaStore.getChannelHandle(message.channelId);
     this.#mediaRegistry = this.#mediaStoreHandle.map;
+    this.#scratchpad = services.agentMediaStore.getChannelScratchpad(message.channelId);
   }
 
   override async process(): Promise<void> {
@@ -112,6 +115,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
     const registry = new AgentToolRegistry(this.#services);
     const tools = registry.buildTools();
+    const wireTools = buildToolWireDefinitions(tools);
 
     const toolContext: IToolContext = {
       services: this.#services,
@@ -140,6 +144,23 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     const context: LlmMessage[] = [
       { role: LlmRole.System, content: systemPrompt }
     ];
+    if (!this.#eventTurn) {
+      const recentMessages = await this.#fetchRecentChannelMessages();
+      if (recentMessages.length > 0) {
+        context.push({ role: LlmRole.User, content: JSON.stringify({ type: 'recent_channel', messages: recentMessages }) });
+      }
+    }
+    if (this.#eventTurn && userText.trim().length > 0) {
+      context.push({
+        role: LlmRole.User,
+        content: JSON.stringify({
+          type: 'job_request',
+          from: this.#message.author.username,
+          userId: this.#message.author.id,
+          text: userText
+        })
+      });
+    }
     for (const event of pendingEvents) {
       context.push({ role: LlmRole.User, content: JSON.stringify({ type: 'job_event', ...event }) });
     }
@@ -179,9 +200,15 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         this.llmStreamingReplyService.beginTurn();
       }
 
+      const compaction = compactLoopContext(context, this.#services.configurationService.agentContextCharBudget);
+      if (compaction.compactedCount > 0) {
+        context.splice(0, context.length, ...compaction.messages);
+        this.logger.debug(`Compacted ${compaction.compactedCount} tool result(s), saving ${compaction.savedChars} chars.`);
+      }
+
       let turn: { content: string; toolCalls: IToolCallRecord[]; deliveredInline: boolean };
       try {
-        turn = await this.#sendTurn(tools, context);
+        turn = await this.#sendTurn(wireTools, context);
       } catch (error) {
         // A turn failure leaves the taskFailed path only for unrecoverable
         // conditions; the LLM host errors retried by #sendTurn are surfaced
@@ -239,43 +266,33 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       context.push({ role: LlmRole.Assistant, content: turn.content || `(tool calls: ${turn.toolCalls.map(call => call.name).join(', ')})` });
       context.push(...buildToolReplayMessages(turn.toolCalls));
 
-      for (const toolCall of turn.toolCalls) {
-        const tool = tools.find(candidate => candidate.name === toolCall.name);
-
-        let result: IToolResult;
-        if (tool === undefined) {
-          result = { ok: false, content: `Unknown tool '${toolCall.name}'.` };
-        } else {
-          const resolvedArgs = resolveTemplateArguments(toolCall.arguments, templateLookup, tool.rawParameters ?? []);
-          if ('error' in resolvedArgs) {
-            result = { ok: false, content: resolvedArgs.error };
-          } else {
-            const referencedMediaIds = toolCall.arguments['parse_references'] === false
-              ? []
-              : collectMediaStoreReferences(toolCall.arguments);
-            const callContext = referencedMediaIds.length > 0
-              ? { ...toolContext, referencedMediaIds }
-              : toolContext;
-            try {
-              result = await tool.execute(resolvedArgs.value, callContext);
-            } catch (error) {
-              result = { ok: false, content: `Tool '${toolCall.name}' threw: ${(error as Error).message}` };
-            }
+      const entries = turn.toolCalls.map(toolCall => ({
+        toolCall,
+        tool: tools.find(candidate => candidate.name === toolCall.name)
+      }));
+      const batches = partitionToolBatches(entries, entry => entry.tool?.parallelSafe === true);
+      for (const batch of batches) {
+        const results = await Promise.all(batch.map(entry =>
+          this.#dispatchToolCall(entry.toolCall, entry.tool, toolContext, templateLookup)));
+        for (let index = 0; index < batch.length; index++) {
+          const entry = batch[index];
+          const result = results[index];
+          if (entry === undefined || result === undefined) {
+            continue;
           }
+          context.push({
+            role: LlmRole.User,
+            content: JSON.stringify({
+              type: 'tool_result',
+              tool: entry.toolCall.name,
+              ok: result.ok,
+              result: result.content
+            })
+          });
+          void result.media;
         }
-
-        context.push({
-          role: LlmRole.User,
-          content: JSON.stringify({
-            type: 'tool_result',
-            tool: toolCall.name,
-            ok: result.ok,
-            result: result.content
-          })
-        });
-
-        void result.media;
       }
+      this.logger.debug(`Completed iteration ${iterations} with ${turn.toolCalls.length} tool call(s) in ${batches.length} batch(es).`);
     }
 
     if (iterations >= maxIterations && finalText.length === 0) {
@@ -291,6 +308,115 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     }
   }
 
+  async #fetchRecentChannelMessages(): Promise<Array<{
+    author: string;
+    userId: string;
+    timestamp: string | null;
+    text: string;
+  }>> {
+    const count = this.#services.configurationService.agentRecentChannelMessages;
+    if (count <= 0) {
+      return [];
+    }
+
+    try {
+      const channel = this.#message.channel as unknown as {
+        messages?: {
+          fetch(options?: { limit?: number }): Promise<{ values(): IterableIterator<DiscordMessage> }>;
+        };
+      };
+      if (typeof channel.messages?.fetch !== 'function') {
+        return [];
+      }
+      const fetched = await channel.messages.fetch({ limit: count + 1 });
+      const recent = Array.from(fetched.values())
+        .filter(message => message.id !== this.#message.id)
+        .sort((left, right) => (left.createdTimestamp ?? 0) - (right.createdTimestamp ?? 0))
+        .slice(-count)
+        .map(message => {
+          const text = this.#replyService.getMessageWithoutBotMentions(message)
+            .replace(/\s+/g, ' ')
+            .trim();
+          return {
+            author: message.author.username,
+            userId: message.author.id,
+            timestamp: typeof message.createdTimestamp === 'number'
+              ? new Date(message.createdTimestamp).toISOString()
+              : null,
+            text: text.length > 500 ? `${text.slice(0, 500)}…` : text
+          };
+        });
+      return recent;
+    } catch {
+      return [];
+    }
+  }
+
+  async #dispatchToolCall(
+    toolCall: IToolCallRecord,
+    tool: IAgentTool | undefined,
+    toolContext: IToolContext,
+    templateLookup: ReturnType<typeof createReservedLookup>
+  ): Promise<IToolResult> {
+    const startedAt = Date.now();
+    if (tool === undefined) {
+      return { ok: false, content: `Unknown tool '${toolCall.name}'.` };
+    }
+
+    if (tool.destructive === true) {
+      const roleError = await this.#destructiveToolRoleError(tool.name);
+      if (roleError !== null) {
+        return { ok: false, content: roleError };
+      }
+    }
+
+    let result: IToolResult;
+    const resolvedArgs = resolveTemplateArguments(toolCall.arguments, templateLookup, tool.rawParameters ?? []);
+    if ('error' in resolvedArgs) {
+      result = { ok: false, content: resolvedArgs.error };
+    } else {
+      const referencedMediaIds = toolCall.arguments['parse_references'] === false
+        ? []
+        : collectMediaStoreReferences(toolCall.arguments);
+      const callContext = referencedMediaIds.length > 0
+        ? { ...toolContext, referencedMediaIds }
+        : toolContext;
+      try {
+        result = await tool.execute(resolvedArgs.value, callContext);
+      } catch (error) {
+        result = { ok: false, content: `Tool '${toolCall.name}' threw: ${(error as Error).message}` };
+      }
+    }
+
+    this.logger.debug(`Tool '${toolCall.name}' ${result.ok ? 'succeeded' : 'failed'} in ${Date.now() - startedAt}ms.`);
+    return result;
+  }
+
+  async #destructiveToolRoleError(toolName: string): Promise<string | null> {
+    const roleIds = this.#services.configurationService.agentDestructiveToolRoleIds;
+    if (roleIds.length === 0) {
+      return null;
+    }
+
+    const guildId = this.#message.guildId;
+    if (guildId === null) {
+      return `Tool '${toolName}' requires one of the configured moderator roles and cannot be used outside a server.`;
+    }
+
+    try {
+      const guild = await this.#services.discordClient.guilds.fetch(guildId) as unknown as {
+        members: { fetch(id: string): Promise<{ roles: { cache: { has(id: string): boolean } } }> };
+      };
+      const member = await guild.members.fetch(this.#message.author.id);
+      const allowed = roleIds.some(roleId => member.roles.cache.has(roleId));
+      return allowed
+        ? null
+        : `Tool '${toolName}' requires one of the configured moderator roles.`;
+    } catch {
+      return `Could not verify your server roles for tool '${toolName}'.`;
+    }
+  }
+
   // Sends one turn through the LlmClient surface. Streaming (Decision 83,
   // bots[].llm.streamsResponse) renders the turn live through the streaming
   // pipeline — append-only across iterations; a stream request that fails
@@ -299,12 +425,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // terminal. Both paths return the turn's assistant text and its assembled
   // tool calls; deliveredInline marks content that was already rendered to
   // Discord via the pipeline.
-  async #sendTurn(tools: IAgentTool[], context: LlmMessage[]):
+  async #sendTurn(wireTools: ReturnType<typeof buildToolWireDefinitions>, context: LlmMessage[]):
     Promise<{ content: string; toolCalls: IToolCallRecord[]; deliveredInline: boolean }> {
 
     if (this.#services.configurationService.llmStreamsResponse && this.#streamingAvailable) {
       try {
-        const streamed = await this.#sendTurnStreamed(tools, context);
+        const streamed = await this.#sendTurnStreamed(wireTools, context);
         return { content: streamed.content, toolCalls: streamed.toolCalls, deliveredInline: true };
       } catch (error) {
         if (!(error instanceof AgentStreamSetupError)) {
@@ -316,7 +442,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       }
     }
 
-    const nonStreamed = await this.#sendTurnNonStreamed(tools, context);
+    const nonStreamed = await this.#sendTurnNonStreamed(wireTools, context);
     return { content: nonStreamed.content, toolCalls: nonStreamed.toolCalls, deliveredInline: false };
   }
 
@@ -337,13 +463,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // failure is terminal — a retry would resend text already on screen. When
   // the retry budget exhausts with nothing rendered, the setup failure is
   // surfaced (AgentStreamSetupError) for the caller's non-streamed fallback.
-  async #sendTurnStreamed(tools: IAgentTool[], context: LlmMessage[]):
+  async #sendTurnStreamed(wireTools: ReturnType<typeof buildToolWireDefinitions>, context: LlmMessage[]):
     Promise<{ content: string; toolCalls: IToolCallRecord[] }> {
 
     const timeoutSeconds = this.#services.configurationService.llmAgentTurnTimeoutSeconds;
     const maxRetries = this.#services.configurationService.llmAgentTurnRetries;
     const timeoutMs = timeoutSeconds > 0 ? timeoutSeconds * 1000 : 0;
-    const wireTools = buildToolWireDefinitions(tools);
 
     for (let attempt = 0; ; attempt++) {
       // A retried attempt re-renders from zero: fresh tool-call assembly
@@ -467,13 +592,13 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // Non-streamed turn (Decision 82 baseline): POSTs through the LlmClient
   // endpoint base and token and applies the configured per-turn timeout +
   // retry policy.
-  async #sendTurnNonStreamed(tools: IAgentTool[], context: LlmMessage[]):
+  async #sendTurnNonStreamed(wireTools: ReturnType<typeof buildToolWireDefinitions>, context: LlmMessage[]):
     Promise<{ content: string; toolCalls: IToolCallRecord[] }> {
 
     const body: LlmTurnBody = {
       model: this.llmClient.model,
       messages: context,
-      tools: buildToolWireDefinitions(tools)
+      tools: wireTools
     };
 
     const reply = await this.#postTurn(body as unknown as Record<string, unknown>);

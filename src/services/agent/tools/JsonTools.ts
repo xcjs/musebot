@@ -42,6 +42,7 @@ export const MAX_JSON_FILENAME_CHARS = 200;
 // Validates JSON text and reports the root type and a short summary.
 export class JsonCheckTool implements IAgentTool {
   readonly name = 'json_check';
+  readonly parallelSafe = true;
   readonly description = 'Validate a JSON string and report its root type and summary (key count, item count, string length, or number). Numbers are preserved lexically. Invalid JSON returns a positioned syntax error (line, column, offset). Rejects prototype-polluting keys (__proto__, constructor, prototype), inputs over 1 MiB, and nesting deeper than 64 levels.';
   readonly parameters: IToolParameters = {
     type: 'object',

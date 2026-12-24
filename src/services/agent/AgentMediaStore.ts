@@ -13,10 +13,12 @@ export interface IAgentStoreJobEvent {
   id: string;
   jobId: string;
   kind: string;
+  label?: string;
   status: string;
   resultStoreIds: string[];
   error?: string;
   cleanupHint?: string;
+  originMessageId?: string | null;
   requester?: {
     botId: string;
     channelId: string;
@@ -31,6 +33,7 @@ interface IChannelState {
   readonly map: Map<string, IMediaRecord>;
   readonly pins: Map<string, Set<string>>;
   readonly events: IAgentStoreJobEvent[];
+  readonly scratchpad: Map<string, string>;
   nextId: number;
   handle: ChannelMediaStoreHandle | null;
 }
@@ -52,6 +55,12 @@ export class AgentMediaStore {
 
   getChannelMap(channelId: string): Map<string, IMediaRecord> {
     return this.#state(channelId).map;
+  }
+
+  // Channel-scoped scratchpad notes, shared across turns and job follow-ups
+  // for the process lifetime (Decision 130).
+  getChannelScratchpad(channelId: string): Map<string, string> {
+    return this.#state(channelId).scratchpad;
   }
 
   appendJobEvent(channelId: string, event: Omit<IAgentStoreJobEvent, 'id' | 'createdAt'>): IAgentStoreJobEvent {
@@ -126,6 +135,7 @@ export class AgentMediaStore {
       map: new Map<string, IMediaRecord>(),
       pins: new Map<string, Set<string>>(),
       events: [],
+      scratchpad: new Map<string, string>(),
       nextId: 1,
       handle: null
     };

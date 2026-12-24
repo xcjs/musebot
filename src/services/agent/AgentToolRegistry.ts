@@ -149,7 +149,10 @@ export class AgentToolRegistry {
       tools.push(new ComfyUiEstimateTool());
     }
 
-    return tools;
+    const excluded = new Set(this.#services.configurationService.agentExcludedTools);
+    return excluded.size > 0
+      ? tools.filter(tool => !excluded.has(tool.name))
+      : tools;
   }
 }
 

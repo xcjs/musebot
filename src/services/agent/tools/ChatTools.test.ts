@@ -242,7 +242,7 @@ describe('ChatTools media delivery', () => {
 
   it('chat_edit_message edits only bot-authored messages', async (): Promise<void> => {
     const { services, context } = makeFixture();
-    const edit = jest.fn((_options: { content: string }): Promise<void> => Promise.resolve());
+    const edit = jest.fn((_options: { content: string; allowedMentions?: unknown }): Promise<void> => Promise.resolve());
     let authorId = 'someone-else';
     override(services, 'discordClient', {
       user: { id: 'bot-1' },
@@ -266,7 +266,7 @@ describe('ChatTools media delivery', () => {
     const edited = await new ChatEditMessageTool().execute({ message_id: 'm-1', text: 'new text' }, context);
     expect(edited.ok).toBe(true);
     expect(edited.content).toBe('Edited message m-1.');
-    expect(edit).toHaveBeenCalledWith({ content: 'new text' });
+    expect(edit).toHaveBeenCalledWith({ content: 'new text', allowedMentions: { parse: [] } });
 
     authorId = 'someone-else';
     const rejected = await new ChatEditMessageTool().execute({ message_id: 'm-2', text: 'new text' }, context);
@@ -276,9 +276,9 @@ describe('ChatTools media delivery', () => {
 
   it('chat_edit_message splits oversized text across the edited message and new messages', async (): Promise<void> => {
     const { services, context } = makeFixture();
-    const edit = jest.fn((_options: { content: string }): Promise<void> => Promise.resolve());
+    const edit = jest.fn((_options: { content: string; allowedMentions?: unknown }): Promise<void> => Promise.resolve());
     let sendCounter = 0;
-    const send = jest.fn((_options: { content: string }): Promise<unknown> => Promise.resolve({ id: `sent-${++sendCounter}` }));
+    const send = jest.fn((_options: { content: string; allowedMentions?: unknown }): Promise<unknown> => Promise.resolve({ id: `sent-${++sendCounter}` }));
     override(services, 'discordClient', {
       user: { id: 'bot-1' },
       channels: {
@@ -302,16 +302,18 @@ describe('ChatTools media delivery', () => {
     expect(result.content).toContain('Edited message m-1');
     expect(result.content).toContain('sent-1');
     expect(edit).toHaveBeenCalledTimes(1);
-    const editArg = edit.mock.calls[0]?.[0] as { content: string };
+    const editArg = edit.mock.calls[0]?.[0] as { content: string; allowedMentions?: unknown };
     expect(editArg.content.length).toBeLessThanOrEqual(2000);
+    expect(editArg.allowedMentions).toEqual({ parse: [] });
     expect(send).toHaveBeenCalledTimes(1);
-    const sendArg = send.mock.calls[0]?.[0] as { content: string };
+    const sendArg = send.mock.calls[0]?.[0] as { content: string; allowedMentions?: unknown };
     expect(sendArg.content.length).toBeLessThanOrEqual(2000);
+    expect(sendArg.allowedMentions).toEqual({ parse: [] });
   });
 });
 
 describe('ChatReplyTool chunking', () => {
-  type RecordedSend = { content?: string; files: unknown[] };
+  type RecordedSend = { content?: string; files: unknown[]; allowedMentions?: unknown };
 
   function chunkFixture(): { context: IToolContext; sends: RecordedSend[] } {
     const services = createMockServiceContainer();
@@ -336,8 +338,8 @@ describe('ChatReplyTool chunking', () => {
         fetch: (): Promise<unknown> => Promise.resolve({
           isTextBased: (): boolean => true,
           isDMBased: (): boolean => false,
-          send: jest.fn((options: { content?: string; files: unknown[] }): Promise<unknown> => {
-            sends.push({ content: options.content, files: options.files ?? [] });
+          send: jest.fn((options: { content?: string; files: unknown[]; allowedMentions?: unknown }): Promise<unknown> => {
+            sends.push({ content: options.content, files: options.files ?? [], allowedMentions: options.allowedMentions });
             counter++;
             return Promise.resolve({ id: `sent-${counter}` });
           })
@@ -357,6 +359,7 @@ describe('ChatReplyTool chunking', () => {
     expect(sends.length).toBeGreaterThan(1);
     for (const send of sends) {
       expect(send.content?.length).toBeLessThanOrEqual(2000);
+      expect(send.allowedMentions).toEqual({ parse: [] });
     }
     // No invented text in the channel: chunking is detectable from the
     // result's message count and ids, not from markers in the message body.
