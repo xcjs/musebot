@@ -1,0 +1,129 @@
+{
+  "13": {
+    "inputs": {
+      "clip": ["20", 0],
+      "text": "{{{ prompt }}}"
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Prompt"
+    }
+  },
+  "16": {
+    "inputs": {
+      "clip": ["20", 0],
+      "text": "{{{ promptNegative }}}"
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Negative"
+    }
+  },
+  "18": {
+    "inputs": {
+      "unet_name": "MOSS-Image/moss_image_sft_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "MOSS SFT"
+    }
+  },
+  "20": {
+    "inputs": {
+      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+      "type": "moss_image",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Qwen3.5 9B"
+    }
+  },
+  "22": {
+    "inputs": {
+      "vae_name": "Flux/flux2-vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Flux 2 VAE"
+    }
+  },
+  "24": {
+    "inputs": {
+      "model": ["18", 0],
+      "positive": ["13", 0],
+      "negative": ["16", 0],
+      "latent_image": ["27", 0],
+      "noise_seed": "{{{ seed }}}",
+      "steps": "{{{ steps }}}",
+      "cfg": "{{{ cfgScale }}}",
+      "sampler_name": "{{{ sampler }}}",
+      "scheduler": "{{{ scheduler }}}",
+      "start_at_step": 0,
+      "end_at_step": 10000,
+      "add_noise": "enable",
+      "return_with_leftover_noise": "enable",
+      "previews": "default",
+      "tile_sample": false,
+      "tile_size": 1024,
+      "var_seed": 0,
+      "var_seed_strength": 0.0,
+      "sigma_min": -1,
+      "sigma_max": -1,
+      "rho": 7.0
+    },
+    "class_type": "SwarmKSampler",
+    "_meta": {
+      "title": "Sample"
+    }
+  },
+  "27": {
+    "inputs": {
+      "batch_size": "{{{ num }}}",
+      "width": "{{{ width }}}",
+      "height": "{{{ height }}}"
+    },
+    "class_type": "EmptyFlux2LatentImage",
+    "_meta": {
+      "title": "Latent"
+    }
+  },
+  "32": {
+    "inputs": {
+      "samples": ["24", 0],
+      "vae": ["22", 0],
+      "tile_size": 1024,
+      "overlap": 32,
+      "temporal_size": 32,
+      "temporal_overlap": 4
+    },
+    "class_type": "VAEDecodeTiled",
+    "_meta": {
+      "title": "Decode"
+    }
+  },
+  "33": {
+    "inputs": {
+      "images": ["32", 0],
+      "filename_prefix": "Musebot_Goliath_Moss-SFT"
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save"
+    }
+  },
+  "$musebotDefaults": {
+    "prompt": "",
+    "promptNegative": "",
+    "model": "",
+    "seed": -1,
+    "width": 1024,
+    "height": 1024,
+    "sampler": "er_sde",
+    "scheduler": "simple",
+    "cfgScale": 2.5,
+    "steps": 25,
+    "num": 1
+  }
+}

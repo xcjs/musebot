@@ -1,0 +1,206 @@
+{
+  "$musebotDefaults": {
+    "seed": -1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "cfgScale": 1,
+    "steps": 12
+  },
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "Ideogram/ideogram_4.6_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Ideogram 4.6 Dev DiT (bf16 — the 80GB-card build, 96GB card)"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_8b_bf16.safetensors",
+      "type": "ideogram4",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "Ideogram 4.6 Text Encoder (Qwen3-VL 8B bf16, type ideogram4)"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "Ideogram/flux2-vae.safetensors"
+    },
+    "_meta": {
+      "title": "Ideogram 4.6 VAE (Flux.2)"
+    }
+  },
+  "4": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": ["1", 0],
+      "clip": ["2", 0],
+      "lora_name": "Ideogram/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "strength_model": 0,
+      "strength_clip": 1
+    },
+    "_meta": {
+      "title": "Magic Prompt LoRA (text encoder only: model 0 / clip 1)"
+    }
+  },
+  "191": {
+    "class_type": "ETN_LoadImageBase64",
+    "inputs": {
+      "image": "{{{ image }}}"
+    },
+    "_meta": {
+      "title": "Load Image (Base64)"
+    }
+  },
+  "150": {
+    "class_type": "ImageResizeKJv2",
+    "inputs": {
+      "image": ["191", 0],
+      "width": 2560,
+      "height": 1440,
+      "upscale_method": "lanczos",
+      "keep_proportion": "total_pixels",
+      "pad_color": "0,0,0",
+      "crop_position": "center",
+      "divisible_by": 32
+    },
+    "_meta": {
+      "title": "Normalize Area (2560x1440 = 3.69MP total budget, source aspect kept, 32px grid)"
+    }
+  },
+  "5": {
+    "class_type": "Ideogram46MagicPrompt",
+    "inputs": {
+      "clip": ["4", 1],
+      "prompt": "{{{ prompt }}}",
+      "seed": "{{{ seed }}}",
+      "max_length": 8192,
+      "temperature": 0.7,
+      "top_k": 20,
+      "top_p": 0.8,
+      "width": ["150", 1],
+      "height": ["150", 2],
+      "images.image1": ["150", 0]
+    },
+    "_meta": {
+      "title": "Magic Prompt rewriter (reads the source image at slot image1)"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": ["5", 0],
+      "clip": ["2", 0]
+    },
+    "_meta": {
+      "title": "Encode Caption (no-LoRA clip branch — official pattern)"
+    }
+  },
+  "9": {
+    "class_type": "ReferenceMultiLatent",
+    "inputs": {
+      "positive": ["6", 0],
+      "resolution": "keep resolution",
+      "vae": ["3", 0],
+      "images.image0": ["150", 0]
+    },
+    "_meta": {
+      "title": "Encode Source as Reference Latent (vae REQUIRED or refs silently ignored)"
+    }
+  },
+  "7": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": "{{{ seed }}}"
+    },
+    "_meta": {
+      "title": "Noise Seed"
+    }
+  },
+  "11": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "{{{ sampler }}}"
+    },
+    "_meta": {
+      "title": "Sampler (official recommendation: euler)"
+    }
+  },
+  "12": {
+    "class_type": "Ideogram4Scheduler",
+    "inputs": {
+      "steps": "{{{ steps }}}",
+      "width": ["150", 1],
+      "height": ["150", 2],
+      "mu": 1.25,
+      "std": 2.25,
+      "alpha": 0.25
+    },
+    "_meta": {
+      "title": "Ideogram 4.6 Sigma Profile (official: mu 1.25, std 2.25, alpha 0.25)"
+    }
+  },
+  "13": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "model": ["1", 0],
+      "conditioning": ["9", 0]
+    },
+    "_meta": {
+      "title": "Guide (CFG 1 distilled — no negative branch; raw model, not LoRA)"
+    }
+  },
+  "14": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": ["7", 0],
+      "guider": ["13", 0],
+      "sampler": ["11", 0],
+      "sigmas": ["12", 0],
+      "latent_image": ["9", 2]
+    },
+    "_meta": {
+      "title": "Sample (12 steps default)"
+    }
+  },
+  "15": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["14", 0],
+      "vae": ["3", 0]
+    },
+    "_meta": {
+      "title": "Decode"
+    }
+  },
+  "16": {
+    "class_type": "Ideogram46Snapback",
+    "inputs": {
+      "image": ["15", 0],
+      "reference": ["150", 0],
+      "change_threshold": 15,
+      "blur": 8,
+      "feather": 60,
+      "shade_match": true
+    },
+    "_meta": {
+      "title": "Snapback (restores pixels you did not ask to change; official defaults 15/8/60)"
+    }
+  },
+  "17": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["16", 0],
+      "filename_prefix": "Musebot_Ideogram46_Edit"
+    },
+    "_meta": {
+      "title": "Save Image"
+    }
+  }
+}
