@@ -6,6 +6,7 @@
 // Both modes honor an optional agent-supplied Accept header (Decision 79);
 // the User-Agent stays code-owned.
 
+import { guardedFetch, PrivateAddressError } from '../../../utilities/network-utilities.js';
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
 import { allocateMediaId, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, mediaObjectCapBytes, truncateTextWithMediaStore, tryRegisterMedia } from './IAgentTool.js';
 import { isPrivateHost } from './web-search/crawl.js';
@@ -110,11 +111,14 @@ export class WebFetchTool implements IAgentTool {
   async #fetchBinary(parsed: URL, accept: string | null, context: IToolContext): Promise<IToolResult> {
     let response: Response;
     try {
-      response = await fetch(parsed.toString(), {
+      response = await guardedFetch(parsed.toString(), {
         ...(accept !== null ? { headers: { 'Accept': accept } } : {}),
-        signal: AbortSignal.timeout(30000)
+        timeoutMilliseconds: 30000
       });
     } catch (error) {
+      if (error instanceof PrivateAddressError) {
+        return { ok: false, content: error.message };
+      }
       return { ok: false, content: `The download failed: ${(error as Error).message}` };
     }
 

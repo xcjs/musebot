@@ -261,6 +261,7 @@ All configuration is via `config.jsonc` (or `config.json`), JSON5-parsed by
 | `bots[].agent.recentChannelMessages`        | Recent channel messages injected before each normal agent turn (default 10 messages; 0 disables) |
 | `bots[].agent.maxContextChars`              | Serialized context character budget before deterministic compaction (default 80000 characters) |
 | `bots[].agent.destructiveToolRoleIds`       | Guild role IDs allowed to call destructive tools (default `[]` = unrestricted) |
+| `bots[].agent.writeToolRoleIds`              | Guild role IDs allowed to call write tools (default `[]` = unrestricted) |
 | `bots[].agent.excludedTools`                 | Tool names omitted from the agent registry (default `[]`) |
 | `bots[].llm.topK`                          | Number of similar memories retrieved per prompt (default 5 memories) |
 | `bots[].llm.contextWindow`                 | Max context window in tokens (optional override; when unset, read from the host's catalog — Ollama `/api/show` or an OpenAI-compatible `/models` — falling back to 4096 tokens) |

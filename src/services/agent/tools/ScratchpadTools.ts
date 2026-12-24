@@ -53,6 +53,25 @@ function scratchpadTotalChars(pad: Map<string, string>): number {
   return total;
 }
 
+function scratchpadCleanupNudge(pad: Map<string, string>, limits: IScratchpadLimits): string {
+  if (pad.size === 0) {
+    return '';
+  }
+  const total = scratchpadTotalChars(pad);
+  const oldestKey: string = Array.from(pad.keys())[0] ?? '';
+  let largestKey = '';
+  let largestLength = -1;
+  for (const [key, value] of pad.entries()) {
+    if (value.length > largestLength) {
+      largestKey = key;
+      largestLength = value.length;
+    }
+  }
+  const candidates: string[] = Array.from(new Set([largestKey, oldestKey].filter((key: string) => key.length > 0)));
+  const candidateText = candidates.length > 0 ? ` Largest/oldest: ${candidates.join(', ')}.` : '';
+  return `\nCleanup check: ${pad.size}/${limits.maxEntries} notes, ${total}/${limits.maxTotalChars} chars.${candidateText} Use scratchpad_clear to remove notes you no longer need.`;
+}
+
 export class ScratchpadWriteTool implements IAgentTool {
   readonly name = 'scratchpad_write';
   readonly description = 'Write or replace a note in this channel\'s scratchpad (in-memory notes shared across turns and async job follow-ups until the process restarts).';
@@ -104,7 +123,7 @@ export class ScratchpadWriteTool implements IAgentTool {
     pad.set(key, value);
     return Promise.resolve({
       ok: true,
-      content: `Wrote scratchpad note '${key}' (${value.length} chars).`
+      content: `Wrote scratchpad note '${key}' (${value.length} chars).${scratchpadCleanupNudge(pad, limits)}`
     });
   }
 }
@@ -124,6 +143,7 @@ export class ScratchpadReadTool implements IAgentTool {
 
   execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const pad = context.scratchpad;
+    const limits = scratchpadLimits(context);
 
     if (input['key'] !== undefined) {
       const keyResult = validateKey(input['key']);
@@ -142,7 +162,7 @@ export class ScratchpadReadTool implements IAgentTool {
     }
 
     const lines = Array.from(pad.entries()).map(([key, value]) => `${key}: ${value}`);
-    return Promise.resolve({ ok: true, content: lines.join('\n') });
+    return Promise.resolve({ ok: true, content: `${lines.join('\n')}${scratchpadCleanupNudge(pad, limits)}` });
   }
 }
 

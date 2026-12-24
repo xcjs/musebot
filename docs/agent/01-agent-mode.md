@@ -28,19 +28,24 @@ indefinitely.
 Additional per-bot hardening settings under `bots[].agent.*`:
 `recentChannelMessages` (default 10; 0 disables) injects a bounded
 `recent_channel` context envelope of recent messages before each normal turn;
-`maxContextChars` (default 80000) triggers deterministic compaction of the
-oldest `tool_result` envelopes when the serialized context exceeds the budget;
-`destructiveToolRoleIds` (default `[]` = unrestricted) restricts tools marked
-destructive to callers holding one of those guild roles; and `excludedTools`
+`maxContextChars` (default 80000; roughly 4 characters per token) triggers
+deterministic compaction of the oldest large non-system messages/envelopes
+when the serialized context exceeds the budget; `destructiveToolRoleIds`
+(default `[]` = unrestricted) restricts tools marked destructive to callers
+holding one of those guild roles; `writeToolRoleIds` (default `[]` =
+unrestricted) restricts create/update tools marked write; and `excludedTools`
 (default `[]`) removes named tools from the registry. Scratchpad notes are
 channel-scoped in-memory state shared across turns and async job follow-ups
-(process lifetime; restart clears them). Multiple near-simultaneous job
-settlements are coalesced into one follow-up event turn per channel. Follow-up
-event turns include a `job_request` envelope with the original user request.
-Side-effect-free read tools marked parallel-safe run concurrently when called
-consecutively in one assistant turn, with results appended in original order.
-Workflow listings include capability metadata (title/about, Handlebars
-placeholders, and sidecar skill summary).
+(process lifetime; restart clears them) with cleanup nudges showing usage and
+largest/oldest keys. Multiple near-simultaneous job settlements are coalesced
+into one follow-up event turn per channel; drained job events are acknowledged
+only after a turn completes, so failed turns leave them pending for retry.
+Follow-up event turns include a `job_request` envelope with the original user
+request. Side-effect-free read tools marked parallel-safe run concurrently when
+called consecutively in one assistant turn, with results appended in original
+order. Workflow listings include capability metadata (title/about, Handlebars
+placeholders, and sidecar skill summary). `web_fetch` (text and binary)
+validates every redirect hop through the shared SSRF guard.
 
 With `bots[].llm.streamsResponse` enabled, agent turns render live through the
 same streaming path chat mode uses: the answer appends across tool iterations
@@ -178,11 +183,13 @@ arrives — renders are still queue-native task segments.
   (with an optional `filename`, max 200 characters) to store the result in the
   channel media store and get back a media id and `{{ mediaStore.<id>.text }}`
   reference instead.
-- **Scratchpad** — ephemeral per-conversation notes (`scratchpad_write`,
+- **Scratchpad** — channel-scoped in-memory notes (`scratchpad_write`,
   `scratchpad_read`, `scratchpad_clear`) the agent can use for plans and
-  intermediate bookkeeping; notes are discarded when the task ends. Limits live
-  under `bots[].agent.scratchpad.*` (`maxValueChars` default 4096 characters,
-  `maxEntries` default 20 notes, `maxTotalChars` default 8192 characters).
+  intermediate bookkeeping; notes persist across turns and async job follow-ups
+  for the process lifetime (restart clears them) and include cleanup nudges.
+  Limits live under `bots[].agent.scratchpad.*` (`maxValueChars` default 4096
+  characters, `maxEntries` default 20 notes, `maxTotalChars` default 8192
+  characters).
 
 ## Chaining tools and editing web images
 

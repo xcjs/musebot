@@ -291,6 +291,10 @@ export class ConfigurationService implements IConfigurationService {
     return this.#botConfig.agent?.destructiveToolRoleIds ?? [];
   }
 
+  get agentWriteToolRoleIds(): string[] {
+    return this.#botConfig.agent?.writeToolRoleIds ?? [];
+  }
+
   get agentExcludedTools(): string[] {
     return this.#botConfig.agent?.excludedTools ?? [];
   }
@@ -352,6 +356,7 @@ export class ConfigurationService implements IConfigurationService {
 
     for (const [path, value] of [
       ['agent.destructiveToolRoleIds', agent.destructiveToolRoleIds],
+      ['agent.writeToolRoleIds', agent.writeToolRoleIds],
       ['agent.excludedTools', agent.excludedTools]
     ] as Array<[string, unknown]>) {
       if (value === undefined) {

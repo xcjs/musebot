@@ -498,6 +498,7 @@ describe('ConfigurationService agent configuration', () => {
     expect(service.agentRecentChannelMessages).toBe(10);
     expect(service.agentContextCharBudget).toBe(80000);
     expect(service.agentDestructiveToolRoleIds).toEqual([]);
+    expect(service.agentWriteToolRoleIds).toEqual([]);
     expect(service.agentExcludedTools).toEqual([]);
   });
 
@@ -509,6 +510,7 @@ describe('ConfigurationService agent configuration', () => {
       recentChannelMessages: 4,
       maxContextChars: 12000,
       destructiveToolRoleIds: ['role-1', 'role-2'],
+      writeToolRoleIds: ['role-3'],
       excludedTools: ['web_crawl', 'math_roll']
     });
 
@@ -518,6 +520,7 @@ describe('ConfigurationService agent configuration', () => {
     expect(service.agentRecentChannelMessages).toBe(4);
     expect(service.agentContextCharBudget).toBe(12000);
     expect(service.agentDestructiveToolRoleIds).toEqual(['role-1', 'role-2']);
+    expect(service.agentWriteToolRoleIds).toEqual(['role-3']);
     expect(service.agentExcludedTools).toEqual(['web_crawl', 'math_roll']);
   });
 
@@ -583,11 +586,12 @@ describe('ConfigurationService agent configuration', () => {
     { label: 'negative agent.recentChannelMessages', agent: { recentChannelMessages: -1 }, path: 'agent.recentChannelMessages' },
     { label: 'non-integer agent.maxContextChars', agent: { maxContextChars: 100.5 }, path: 'agent.maxContextChars' },
     { label: 'non-array agent.destructiveToolRoleIds', agent: { destructiveToolRoleIds: 'role-1' }, path: 'agent.destructiveToolRoleIds' },
+    { label: 'non-array agent.writeToolRoleIds', agent: { writeToolRoleIds: 'role-1' }, path: 'agent.writeToolRoleIds' },
     { label: 'non-string agent.excludedTools item', agent: { excludedTools: ['web_fetch', 3] }, path: 'agent.excludedTools' }
   ];
 
   it.each(invalidAgentSettings)('should reject $label', ({ agent, path }): void => {
-    const expected = path === 'agent.destructiveToolRoleIds' || path === 'agent.excludedTools'
+    const expected = path === 'agent.destructiveToolRoleIds' || path === 'agent.writeToolRoleIds' || path === 'agent.excludedTools'
       ? `Invalid ${path}: expected an array of strings.`
       : `Invalid ${path}: expected a non-negative integer.`;
     expect(() => makeAgentService(agent)).toThrow(expected);

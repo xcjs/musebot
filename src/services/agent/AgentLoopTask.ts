@@ -86,6 +86,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #scratchpad: Map<string, string>;
   readonly #comfyUiJobs: IAgentJobRecord[] = [];
   readonly #eventTurn: boolean;
+  #callerRolesPromise: Promise<Set<string>> | null = null;
 
   // Streaming availability for this task session (Decision 83): a stream
   // request that fails before anything rendered flips this off, and the
@@ -108,7 +109,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   override async process(): Promise<void> {
     await super.process();
 
-    const pendingEvents = this.#services.agentMediaStore.drainJobEvents(this.#message.channelId);
+    const pendingEvents = this.#services.agentMediaStore.peekJobEvents(this.#message.channelId);
     if (this.#eventTurn && pendingEvents.length === 0) {
       return;
     }
@@ -303,8 +304,19 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     // (append-only across iterations; a fresh reply starts past Discord's
     // message limit). Non-streamed finals — and the iteration-cap notice —
     // still post through the chat transport (issue #47).
+    let finalReplyDelivered = true;
     if (!finalDeliveredInline) {
-      await this.#replyFinal(finalText);
+      finalReplyDelivered = await this.#replyFinal(finalText);
+    }
+
+    // Acknowledge only the events this turn actually consumed. If the turn
+    // throws or fails to reply, the events remain in the channel inbox for the
+    // next turn/retry (Decision 131).
+    if (finalReplyDelivered) {
+      this.#services.agentMediaStore.ackJobEvents(
+        this.#message.channelId,
+        pendingEvents.map(event => event.id)
+      );
     }
   }
 
@@ -363,11 +375,9 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       return { ok: false, content: `Unknown tool '${toolCall.name}'.` };
     }
 
-    if (tool.destructive === true) {
-      const roleError = await this.#destructiveToolRoleError(tool.name);
-      if (roleError !== null) {
-        return { ok: false, content: roleError };
-      }
+    const permissionError = await this.#toolPermissionError(tool);
+    if (permissionError !== null) {
+      return { ok: false, content: permissionError };
     }
 
     let result: IToolResult;
@@ -392,29 +402,62 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     return result;
   }
 
-  async #destructiveToolRoleError(toolName: string): Promise<string | null> {
-    const roleIds = this.#services.configurationService.agentDestructiveToolRoleIds;
+  async #toolPermissionError(tool: IAgentTool): Promise<string | null> {
+    if (tool.destructive === true) {
+      const destructiveError = await this.#roleGateError(
+        tool.name,
+        this.#services.configurationService.agentDestructiveToolRoleIds,
+        'moderator'
+      );
+      if (destructiveError !== null) {
+        return destructiveError;
+      }
+    }
+    if (tool.write === true) {
+      return await this.#roleGateError(
+        tool.name,
+        this.#services.configurationService.agentWriteToolRoleIds,
+        'writer'
+      );
+    }
+    return null;
+  }
+
+  async #roleGateError(toolName: string, roleIds: readonly string[], roleLabel: string): Promise<string | null> {
     if (roleIds.length === 0) {
       return null;
     }
 
-    const guildId = this.#message.guildId;
-    if (guildId === null) {
-      return `Tool '${toolName}' requires one of the configured moderator roles and cannot be used outside a server.`;
+    if (this.#message.guildId === null) {
+      return `Tool '${toolName}' requires one of the configured ${roleLabel} roles and cannot be used outside a server.`;
     }
 
     try {
-      const guild = await this.#services.discordClient.guilds.fetch(guildId) as unknown as {
-        members: { fetch(id: string): Promise<{ roles: { cache: { has(id: string): boolean } } }> };
-      };
-      const member = await guild.members.fetch(this.#message.author.id);
-      const allowed = roleIds.some(roleId => member.roles.cache.has(roleId));
-      return allowed
-        ? null
-        : `Tool '${toolName}' requires one of the configured moderator roles.`;
+      const callerRoles = await this.#getCallerRoles();
+      if (roleIds.some(roleId => callerRoles.has(roleId))) {
+        return null;
+      }
+      return `Tool '${toolName}' requires one of the configured ${roleLabel} roles.`;
     } catch {
       return `Could not verify your server roles for tool '${toolName}'.`;
     }
+  }
+
+  #getCallerRoles(): Promise<Set<string>> {
+    if (this.#callerRolesPromise === null) {
+      const guildId = this.#message.guildId;
+      this.#callerRolesPromise = (async (): Promise<Set<string>> => {
+        if (guildId === null) {
+          return new Set<string>();
+        }
+        const guild = await this.#services.discordClient.guilds.fetch(guildId) as unknown as {
+          members: { fetch(id: string): Promise<{ roles: { cache: { keys(): Iterable<string> } } }> };
+        };
+        const member = await guild.members.fetch(this.#message.author.id);
+        return new Set(Array.from(member.roles.cache.keys()));
+      })();
+    }
+    return this.#callerRolesPromise;
   }
 
   // Sends one turn through the LlmClient surface. Streaming (Decision 83,
@@ -721,9 +764,9 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // is the fallback text surface, so it does not carry the registry media.
   // A streamed final answer bypasses this route entirely (it rendered
   // through the streaming pipeline).
-  async #replyFinal(text: string): Promise<void> {
+  async #replyFinal(text: string): Promise<boolean> {
     if (text.trim().length === 0) {
-      return;
+      return true;
     }
 
     // Final text goes out through Discord as a normal chat exchange; media
@@ -734,8 +777,10 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       for (const reply of replies) {
         await this.#replyService.reply(this.#message, { content: reply }, false);
       }
+      return true;
     } catch (error) {
       this.logger.error('Failed to deliver the agent final reply:', error);
+      return false;
     }
   }
 }

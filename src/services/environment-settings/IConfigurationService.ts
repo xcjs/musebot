@@ -59,6 +59,7 @@ export interface IConfigurationService {
   agentRecentChannelMessages: number;
   agentContextCharBudget: number;
   agentDestructiveToolRoleIds: string[];
+  agentWriteToolRoleIds: string[];
   agentExcludedTools: string[];
 
   applicationName: string;

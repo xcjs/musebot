@@ -85,6 +85,8 @@ export interface IBotConfig {
     maxContextChars?: number;
     /** Guild role ids allowed to call destructive tools; empty means no role restriction. */
     destructiveToolRoleIds?: string[];
+    /** Guild role ids allowed to call write tools; empty means no role restriction. */
+    writeToolRoleIds?: string[];
     /** Tool names omitted from the agent tool registry. */
     excludedTools?: string[];
   };

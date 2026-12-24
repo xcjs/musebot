@@ -87,6 +87,20 @@ export class AgentMediaStore {
     return this.#state(channelId).events.slice();
   }
 
+  ackJobEvents(channelId: string, eventIds: readonly string[]): void {
+    if (eventIds.length === 0) {
+      return;
+    }
+    const acknowledged = new Set(eventIds);
+    const state = this.#state(channelId);
+    for (let index = state.events.length - 1; index >= 0; index--) {
+      const event = state.events[index];
+      if (event !== undefined && acknowledged.has(event.id)) {
+        state.events.splice(index, 1);
+      }
+    }
+  }
+
   // Evicts entries untouched beyond agent.mediaStore.idleTtlMinutes (0
   // disables idle eviction). Pinned entries are never evicted.
   evictIdle(now: number = Date.now()): number {

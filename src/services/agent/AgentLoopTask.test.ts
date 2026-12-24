@@ -750,7 +750,7 @@ describe('AgentLoopTask', () => {
         type: 'tool_result',
         tool: 'scratchpad_write',
         ok: true,
-        result: "Wrote scratchpad note 'plan' (8 chars)."
+        result: expect.stringContaining("Wrote scratchpad note 'plan' (8 chars).")
       },
       {
         type: 'tool_result',
@@ -868,12 +868,12 @@ describe('AgentLoopTask', () => {
 
   it('returns early on an event turn when no job events are pending', async (): Promise<void> => {
     const services = makeServices();
-    const drainSpy = jest.spyOn(services.agentMediaStore, 'drainJobEvents');
+    const peekSpy = jest.spyOn(services.agentMediaStore, 'peekJobEvents');
 
     const task = new AgentLoopTask(services, makeMessage(), { eventTurn: true });
     await task.process();
 
-    expect(drainSpy).toHaveBeenCalledWith('channel-1');
+    expect(peekSpy).toHaveBeenCalledWith('channel-1');
     expect(requestBodies).toEqual([]);
     expect(sentReplies).toEqual([]);
   }, 30000);
@@ -1081,6 +1081,71 @@ describe('AgentLoopTask', () => {
       .filter((entry): entry is { type?: string; ok?: boolean; result?: string } => entry !== null && entry.type === 'tool_result');
     expect(results[0]?.ok).toBe(true);
     expect(results[0]?.result).toContain('Cleared scratchpad');
+  }, 30000);
+
+  it('rejects write tools when the caller lacks a configured writer role', async (): Promise<void> => {
+    const services = makeServices({ agentWriteToolRoleIds: ['writer-role'] }, {
+      discordClient: {
+        channels: { fetch: (): Promise<unknown> => Promise.resolve(null) },
+        guilds: {
+          fetch: (): Promise<unknown> => Promise.resolve({
+            members: {
+              fetch: (): Promise<unknown> => Promise.resolve({ roles: { cache: new Map() } })
+            }
+          })
+        }
+      }
+    });
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [{ id: 'call_0', function: { name: 'skill_create', arguments: '{"name":"x","body":"y"}' } }]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'done' } }] }
+    ];
+    const message = { ...makeMessage(), guildId: 'guild-1' } as unknown as DiscordMessage;
+
+    await new AgentLoopTask(services, message).process();
+
+    const payload = JSON.parse(requestBodies[1] ?? '{}') as { messages: LlmMessage[] };
+    const result = payload.messages
+      .filter(entry => entry.role === LlmRole.User)
+      .map(entry => {
+        try {
+          return JSON.parse(entry.content) as { type?: string; ok?: boolean; result?: string };
+        } catch {
+          return null;
+        }
+      })
+      .find(entry => entry?.type === 'tool_result');
+    expect(result?.ok).toBe(false);
+    expect(result?.result).toContain('requires one of the configured writer roles');
+  }, 30000);
+
+  it('keeps pending job events when an event turn fails to reply', async (): Promise<void> => {
+    const services = makeServices();
+    services.agentMediaStore.appendJobEvent('channel-1', {
+      jobId: 'job-retry',
+      kind: 'comfyui_render',
+      status: 'completed',
+      resultStoreIds: ['1']
+    });
+    (services as unknown as { getReplyService: () => unknown }).getReplyService = (): {
+      getMessageWithoutBotMentions: (message: DiscordMessage) => string;
+      reply: () => Promise<void>;
+    } => ({
+      getMessageWithoutBotMentions: (message: DiscordMessage): string => message.content,
+      reply: (): Promise<void> => Promise.reject(new Error('Discord unavailable'))
+    });
+    scriptedResponses = [{ choices: [{ message: { content: 'event answer' } }] }];
+
+    await new AgentLoopTask(services, makeMessage(), { eventTurn: true }).process();
+
+    expect(services.agentMediaStore.peekJobEvents('channel-1')).toHaveLength(1);
   }, 30000);
 
   it('injects recent channel messages before the current user message', async (): Promise<void> => {

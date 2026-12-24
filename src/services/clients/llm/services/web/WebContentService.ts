@@ -1,6 +1,7 @@
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 
+import { guardedFetch } from '../../../../../utilities/network-utilities.js';
 import { ILogger } from '../../../../ILogger.js';
 
 const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
@@ -32,13 +33,12 @@ export class WebContentService {
 
   async fetchContent(url: string, options?: WebContentFetchOptions): Promise<WebContentResult | null> {
     try {
-      const response = await fetch(url, {
+      const response = await guardedFetch(url, {
         headers: {
           'Accept': options?.accept ?? 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'User-Agent': 'Musebot/1.0 (+https://github.com/xcjs/musebot)'
         },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(15000)
+        timeoutMilliseconds: 15000
       });
 
       if (!response.ok) {

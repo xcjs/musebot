@@ -384,7 +384,7 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
 // completes via comfyui_update_workflow + comfyui_validate_workflow.
 export class ComfyUiCreateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_create_workflow';
-  readonly destructive = true;
+  readonly write = true;
   readonly description = 'Create a new catalog workflow: scaffolds a Musebot workflow template under the given feature type. Workflows created here during this run may be edited with comfyui_update_workflow and deleted with comfyui_delete_workflow; workflows that existed before startup and bundled examples are readonly. Complete the graph with comfyui_update_workflow (keep Handlebars render-time placeholders like {{{ prompt }}} and {{{ image }}} verbatim), then check it with comfyui_validate_workflow before submitting it through taskqueue_enqueue.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -468,7 +468,7 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
 // Updates a catalog workflow's JSON (Decision 42). Readonly rejected.
 export class ComfyUiUpdateWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_update_workflow';
-  readonly destructive = true;
+  readonly write = true;
   readonly description = 'Overwrite a catalog workflow\'s JSON content. Readonly workflows are rejected: workflows that existed before this run and bundled examples cannot be updated, only workflows created with comfyui_create_workflow during this run. content is raw JSON: Handlebars render-time placeholders such as {{{ prompt }}}, {{{ image }}}, and {{{ seed }}} are preserved verbatim (not mustache-expanded), so build a complete graph with those placeholders, save it, then validate with comfyui_validate_workflow.';
   readonly rawParameters = ['content'];
   readonly parameters: IToolParameters = {

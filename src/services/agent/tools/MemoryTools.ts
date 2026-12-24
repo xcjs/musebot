@@ -161,7 +161,7 @@ export class MemoryListTool implements IAgentTool {
 
 export class MemoryCreateTool implements IAgentTool {
   readonly name = 'memory_create';
-  readonly destructive = true;
+  readonly write = true;
   readonly description = 'Store a new entry in the asker\'s memory space (returns its id).';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -197,7 +197,7 @@ export class MemoryCreateTool implements IAgentTool {
 
 export class MemoryUpdateTool implements IAgentTool {
   readonly name = 'memory_update';
-  readonly destructive = true;
+  readonly write = true;
   readonly description = 'Edit an entry\'s text. Own entries only.';
   readonly parameters: IToolParameters = {
     type: 'object',

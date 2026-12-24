@@ -375,6 +375,11 @@
       //   // Default:  []
       //   "destructiveToolRoleIds": [],
       //
+      //   // Guild role IDs allowed to call write tools (create/update operations).
+      //   // Empty means no role restriction.
+      //   // Default:  []
+      //   "writeToolRoleIds": [],
+      //
       //   // Tool names omitted from the agent registry.
       //   // Default:  []
       //   "excludedTools": []

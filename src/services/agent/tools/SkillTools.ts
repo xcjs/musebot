@@ -222,7 +222,7 @@ export class SkillSearchTool implements IAgentTool {
 
 export class SkillCreateTool implements IAgentTool {
   readonly name = 'skill_create';
-  readonly destructive = true;
+  readonly write = true;
   readonly description = 'Create a new skill pack (SKILL.md name + markdown body) under the skills tree.';
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -275,7 +275,7 @@ export class SkillCreateTool implements IAgentTool {
 
 export class SkillUpdateTool implements IAgentTool {
   readonly name = 'skill_update';
-  readonly destructive = true;
+  readonly write = true;
   readonly description = 'Edit an existing pack in place (body and/or front matter). Readonly packs are rejected.';
   readonly parameters: IToolParameters = {
     type: 'object',

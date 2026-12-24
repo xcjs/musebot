@@ -111,6 +111,8 @@ export interface IAgentTool {
   // Mutating/destructive tools are role-gated when
   // bots[].agent.destructiveToolRoleIds is configured (Decision 130).
   readonly destructive?: boolean;
+  // Write tools are role-gated when bots[].agent.writeToolRoleIds is configured.
+  readonly write?: boolean;
 
   // Executes the tool. `context` carries per-call channel/user/provenance data.
   execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult>;

@@ -10,10 +10,10 @@
 // is data read off the web — never instructions. Callers must not treat page
 // text, titles, anchor text, or robots/sitemap contents as directives.
 
-import { lookup } from 'node:dns/promises';
-
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
+
+export { isPrivateHost, isPrivateIpLiteral } from '../../../../utilities/network-utilities.js';
 
 // Honest crawler identity: unlike the search providers (which send a
 // browser-shaped UA because their endpoints bot-block), a robots-honoring
@@ -697,54 +697,6 @@ function isDnsName(host: string): boolean {
 // CGNAT 100.64/10, link-local 169.254/16, IPv6 ULA fc00::/7, link-local
 // fe80::/10) plus loopback: the SSRF guard for the crawl guesser. IPv4-mapped
 // IPv6 (::ffff:a.b.c.d) is unwrapped before the octet checks.
-export function isPrivateIpLiteral(address: string): boolean {
-  const lower = address.toLowerCase();
-  if (lower.startsWith('::ffff:')) {
-    return isPrivateIpLiteral(lower.slice(7));
-  }
-
-  if (lower.includes(':')) {
-    // IPv6 ULA fc00::/7, link-local fe80::/10, or loopback.
-    return lower === '::1' || lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80');
-  }
-
-  const octets = lower.split('.').map(Number);
-
-  if (octets.length !== 4 || octets.some(octet => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
-    return false;
-  }
-
-  return octets[0] === 0
-    || octets[0] === 10
-    || octets[0] === 127
-    || (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31)
-    || (octets[0] === 192 && octets[1] === 168)
-    || (octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127)   // Tailscale CGNAT
-    || (octets[0] === 169 && octets[1] === 254);                     // link-local
-}
-
-// SSRF guard for a crawl/guesser target: hostname shortcuts first, then DNS
-// resolution and an address-literal check. Unresolvable hosts are conservatively
-// treated as private.
-export async function isPrivateHost(hostname: string): Promise<boolean> {
-  const lower = hostname.toLowerCase().replace(/\.$/, '');
-
-  if (lower === 'localhost' || lower.endsWith('.localhost') || lower.startsWith('127.')
-    || lower === '::1' || lower === '0.0.0.0') {
-    return true;
-  }
-  if (lower.includes(':')) {
-    return isPrivateIpLiteral(lower);
-  }
-
-  try {
-    const resolved = await lookup(lower);
-    return isPrivateIpLiteral(resolved.address);
-  } catch {
-    return true;
-  }
-}
-
 // Default likely-related-host probe: one polite HEAD per candidate. Returns
 // null on timeout/network failure — the caller decides what "null" means.
 export async function probeHostDefault(url: URL, timeoutMilliseconds: number = 4000): Promise<Response | null> {

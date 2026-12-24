@@ -34,4 +34,20 @@ describe('AgentMediaStore channel scratchpad', () => {
     expect(event.originMessageId).toBe('msg-1');
     expect(store.drainJobEvents('channel-1')[0]).toMatchObject({ label: 'ComfyUI render: txt2img/portrait', originMessageId: 'msg-1' });
   });
+
+  it('acknowledges only the consumed job event ids and keeps unacked events pending', (): void => {
+    const store = makeStore();
+    const first = store.appendJobEvent('channel-1', {
+      jobId: 'job-1', kind: 'comfyui_render', status: 'completed', resultStoreIds: ['1']
+    });
+    const second = store.appendJobEvent('channel-1', {
+      jobId: 'job-2', kind: 'llm_subagent', status: 'failed', resultStoreIds: []
+    });
+
+    expect(store.peekJobEvents('channel-1').map(event => event.id)).toEqual([first.id, second.id]);
+    store.ackJobEvents('channel-1', [first.id]);
+
+    expect(store.peekJobEvents('channel-1').map(event => event.id)).toEqual([second.id]);
+    expect(store.peekJobEvents('channel-2')).toEqual([]);
+  });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { LlmRole } from '../clients/llm/enums/LlmRole.js';
 import { LlmMessage } from '../clients/llm/models/LlmMessage.js';
-import { COMPACTION_MARKER_PREFIX, compactLoopContext, estimateContextChars } from './AgentContextCompaction.js';
+import { COMPACTION_MARKER_PREFIX, compactLoopContext, estimateContextChars, estimateContextTokens } from './AgentContextCompaction.js';
 
 function toolResult(tool: string, result: string): LlmMessage {
   return {
@@ -48,6 +48,27 @@ describe('AgentContextCompaction', () => {
     expect(compacted.originalResultChars).toBe(500);
     expect(compacted.result.startsWith(COMPACTION_MARKER_PREFIX)).toBe(true);
     expect(estimateContextChars(result.messages)).toBeLessThan(originalEstimate);
+  });
+
+  it('compacts large non-tool envelopes and reports a token estimate', (): void => {
+    const messages: LlmMessage[] = [
+      { role: LlmRole.System, content: 'system' },
+      { role: LlmRole.User, content: JSON.stringify({ type: 'user_message', from: 'tester', text: 'u'.repeat(1000) }) },
+      { role: LlmRole.User, content: JSON.stringify({ type: 'recent_channel', messages: [{ text: 'r'.repeat(1000) }] }) },
+      { role: LlmRole.Assistant, content: 'latest assistant' },
+      { role: LlmRole.User, content: 'latest user 1' },
+      { role: LlmRole.Assistant, content: 'latest assistant 2' },
+      { role: LlmRole.User, content: 'latest user 2' }
+    ];
+
+    const originalChars = estimateContextChars(messages);
+    const result = compactLoopContext(messages, 300);
+
+    expect(result.compactedCount).toBeGreaterThan(0);
+    expect(result.messages[1]?.content).toContain('[compacted message');
+    expect(result.messages[2]?.content).toContain('[compacted message');
+    expect(estimateContextChars(result.messages)).toBeLessThan(originalChars);
+    expect(estimateContextTokens(result.messages)).toBe(Math.ceil(estimateContextChars(result.messages) / 4));
   });
 
   it('disables compaction when maxChars is zero', (): void => {

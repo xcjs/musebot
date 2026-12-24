@@ -86,6 +86,7 @@ function createMockConfigurationService(overrides: Partial<IConfigurationService
     agentRecentChannelMessages: 10,
     agentContextCharBudget: 80000,
     agentDestructiveToolRoleIds: [],
+    agentWriteToolRoleIds: [],
     agentExcludedTools: [],
     applicationName: 'Musebot',
     isProduction: false,

@@ -127,6 +127,7 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
       agentRecentChannelMessages: 10,
       agentContextCharBudget: 80000,
       agentDestructiveToolRoleIds: [],
+      agentWriteToolRoleIds: [],
       agentExcludedTools: [],
       applicationName: 'Musebot',
       isProduction: false
@@ -200,6 +201,7 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     agentRecentChannelMessages: 10,
     agentContextCharBudget: 80000,
     agentDestructiveToolRoleIds: [],
+    agentWriteToolRoleIds: [],
     agentExcludedTools: [],
     applicationName: 'Musebot',
     isProduction: false

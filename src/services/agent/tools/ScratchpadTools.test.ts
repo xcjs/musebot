@@ -23,12 +23,15 @@ describe('scratchpad tools', () => {
     const write = new ScratchpadWriteTool();
     const read = new ScratchpadReadTool();
 
-    expect((await write.execute({ key: 'plan', value: 'step one' }, context)).content)
-      .toBe("Wrote scratchpad note 'plan' (8 chars).");
+    const writePlan = await write.execute({ key: 'plan', value: 'step one' }, context);
+    expect(writePlan.content).toContain("Wrote scratchpad note 'plan' (8 chars).");
+    expect(writePlan.content).toContain('Cleanup check: 1/20 notes, 8/8192 chars.');
     expect((await write.execute({ key: 'result-1', value: '42' }, context)).ok).toBe(true);
 
     expect((await read.execute({ key: 'plan' }, context)).content).toBe('step one');
-    expect((await read.execute({}, context)).content).toBe('plan: step one\nresult-1: 42');
+    const list = await read.execute({}, context);
+    expect(list.content).toContain('plan: step one\nresult-1: 42');
+    expect(list.content).toContain('Cleanup check: 2/20 notes, 10/8192 chars.');
 
     await write.execute({ key: 'plan', value: 'step two' }, context);
     expect((await read.execute({ key: 'plan' }, context)).content).toBe('step two');
