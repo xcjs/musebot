@@ -1,6 +1,6 @@
 // The agent conversation loop (Decisions 10, 21, 22, 54, 61, 80, 81, 82, 83): a
 // task-backed LLM turn with tool dispatch, per-turn timeout + retry, an
-// iteration cap (bots[].llm.agentMaxIterations, default 8), chained fast
+// iteration cap (bots[].agent.maxIterations, default 8), chained fast
 // tools, streamed turn rendering (Decision 83), and a queue-native render
 // segment.
 //
@@ -13,8 +13,8 @@
 // `tools` + `tool_calls` in responses; replay formatted in-band).
 //
 // Transport hardening (Decision 82): each LLM POST is bounded by
-// bots[].llm.agentTurnTimeoutSeconds (AbortController) and failed turns retry
-// on timeout / 5xx / 429 with a small backoff (bots[].llm.agentTurnRetries,
+// bots[].agent.turnTimeoutSeconds (AbortController) and failed turns retry
+// on timeout / 5xx / 429 with a small backoff (bots[].agent.turnRetries,
 // default 2); other 4xx client errors are terminal — retrying cannot fix them.
 //
 // Streaming (Decision 83): with bots[].llm.streamsResponse, turns transport
@@ -331,7 +331,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // split filter continues into a fresh reply at Discord's message limit.
   // Streamed tool_call fragments fold by index (Decision 83 assembler).
   //
-  // Decision 82 parity: each attempt is bounded by agentTurnTimeoutSeconds
+  // Decision 82 parity: each attempt is bounded by bots[].agent.turnTimeoutSeconds
   // (AbortController across fetch + drain) and invisible failures retry on
   // the same bound/backoff as non-streamed turns; once content is visible a
   // failure is terminal — a retry would resend text already on screen. When
@@ -501,7 +501,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // configured token, sent with the shared Bearer convention (the client
   // keeps its JSON plumbing private, so the loop builds its own fetch —
   // kept in one place for the tools baseline). Each attempt is bounded by
-  // agentTurnTimeoutSeconds via AbortController (Decision 82); retryable
+  // bots[].agent.turnTimeoutSeconds via AbortController (Decision 82); retryable
   // failures repeat with a fixed base backoff, and other 4xx client errors
   // fail immediately.
   async #postViaClient(body: Record<string, unknown>): Promise<unknown> {

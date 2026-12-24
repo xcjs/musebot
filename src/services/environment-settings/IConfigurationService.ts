@@ -56,7 +56,6 @@ export interface IConfigurationService {
   agentScratchpadMaxEntries: number;
   agentScratchpadMaxTotalChars: number;
   agentJobMaxHistoryPerChannel: number;
-  agentJobEventsMaxPending: number;
 
   applicationName: string;
   isProduction: boolean;

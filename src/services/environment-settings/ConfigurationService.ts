@@ -15,6 +15,8 @@ import { IBotConfig } from './IBotConfig.js';
 import { IConfigurationService } from './IConfigurationService.js';
 import { ILlmModelConfig } from './ILlmModelConfig.js';
 
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+
 export class ConfigurationService implements IConfigurationService {
   readonly #loggers: Map<string, ILogger>;
   readonly #botConfig: IBotConfig;
@@ -220,30 +222,25 @@ export class ConfigurationService implements IConfigurationService {
 
   get llmAgentMaxIterations(): number {
     return this.#botConfig.agent?.maxIterations
-      ?? this.#botConfig.llm?.agentMaxIterations
       ?? 8;
   }
 
   get llmAgentTurnTimeoutSeconds(): number {
     return this.#botConfig.agent?.turnTimeoutSeconds
-      ?? this.#botConfig.llm?.agentTurnTimeoutSeconds
       ?? 120;
   }
 
   get llmAgentTurnRetries(): number {
     return this.#botConfig.agent?.turnRetries
-      ?? this.#botConfig.llm?.agentTurnRetries
       ?? 2;
   }
 
   get agentMediaStoreMaxObjectBytes(): number {
-    return this.#botConfig.agent?.mediaStore?.maxObjectBytes
-      ?? 24 * 1024 * 1024;
+    return (this.#botConfig.agent?.mediaStore?.maxObjectMegabytes ?? 24) * BYTES_PER_MEGABYTE;
   }
 
   get agentMediaStoreMaxChannelBytes(): number {
-    return this.#botConfig.agent?.mediaStore?.maxChannelBytes
-      ?? 96 * 1024 * 1024;
+    return (this.#botConfig.agent?.mediaStore?.maxChannelMegabytes ?? 96) * BYTES_PER_MEGABYTE;
   }
 
   get agentMediaStoreMaxEntriesPerChannel(): number {
@@ -252,8 +249,7 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get agentMediaStoreMaxTotalBytes(): number {
-    return this.#botConfig.agent?.mediaStore?.maxTotalBytes
-      ?? 384 * 1024 * 1024;
+    return (this.#botConfig.agent?.mediaStore?.maxTotalMegabytes ?? 384) * BYTES_PER_MEGABYTE;
   }
 
   get agentMediaStoreIdleTtlMinutes(): number {
@@ -279,11 +275,6 @@ export class ConfigurationService implements IConfigurationService {
   get agentJobMaxHistoryPerChannel(): number {
     return this.#botConfig.agent?.jobs?.maxHistoryPerChannel
       ?? 100;
-  }
-
-  get agentJobEventsMaxPending(): number {
-    return this.#botConfig.agent?.jobEvents?.maxPending
-      ?? 50;
   }
 
   get applicationName(): string {
@@ -319,16 +310,15 @@ export class ConfigurationService implements IConfigurationService {
       ['agent.maxIterations', agent.maxIterations],
       ['agent.turnTimeoutSeconds', agent.turnTimeoutSeconds],
       ['agent.turnRetries', agent.turnRetries],
-      ['agent.mediaStore.maxObjectBytes', agent.mediaStore?.maxObjectBytes],
-      ['agent.mediaStore.maxChannelBytes', agent.mediaStore?.maxChannelBytes],
+      ['agent.mediaStore.maxObjectMegabytes', agent.mediaStore?.maxObjectMegabytes],
+      ['agent.mediaStore.maxChannelMegabytes', agent.mediaStore?.maxChannelMegabytes],
       ['agent.mediaStore.maxEntriesPerChannel', agent.mediaStore?.maxEntriesPerChannel],
-      ['agent.mediaStore.maxTotalBytes', agent.mediaStore?.maxTotalBytes],
+      ['agent.mediaStore.maxTotalMegabytes', agent.mediaStore?.maxTotalMegabytes],
       ['agent.mediaStore.idleTtlMinutes', agent.mediaStore?.idleTtlMinutes],
       ['agent.scratchpad.maxValueChars', agent.scratchpad?.maxValueChars],
       ['agent.scratchpad.maxEntries', agent.scratchpad?.maxEntries],
       ['agent.scratchpad.maxTotalChars', agent.scratchpad?.maxTotalChars],
-      ['agent.jobs.maxHistoryPerChannel', agent.jobs?.maxHistoryPerChannel],
-      ['agent.jobEvents.maxPending', agent.jobEvents?.maxPending]
+      ['agent.jobs.maxHistoryPerChannel', agent.jobs?.maxHistoryPerChannel]
     ];
 
     for (const [path, value] of checks) {

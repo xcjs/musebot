@@ -272,9 +272,7 @@
       },
 
       // Per-bot agent-mode settings (only applies to bots running
-      // "mode": "agent"). Legacy bots[].llm.agentMaxIterations,
-      // agentTurnTimeoutSeconds, and agentTurnRetries are still accepted as
-      // fallbacks for the corresponding fields below.
+      // "mode": "agent").
       // "agent": {
       //   // Maximum number of agent-loop LLM turns per conversational turn.
       //   // Required: Optional
@@ -302,18 +300,18 @@
       //
       //   // Per-channel persistent in-memory media store limits.
       //   "mediaStore": {
-      //     // Maximum size of a single stored object in bytes.
-      //     // Default: 25165824 (24 MiB)
-      //     "maxObjectBytes": 25165824,
-      //     // Maximum total bytes held by one channel's store.
-      //     // Default: 100663296 (96 MiB)
-      //     "maxChannelBytes": 100663296,
+      //     // Maximum size of a single stored object in megabytes.
+      //     // Default: 24
+      //     "maxObjectMegabytes": 24,
+      //     // Maximum total size held by one channel's store in megabytes.
+      //     // Default: 96
+      //     "maxChannelMegabytes": 96,
       //     // Maximum number of entries held by one channel's store.
       //     // Default: 100
       //     "maxEntriesPerChannel": 100,
-      //     // Maximum total bytes held across all channels for this bot.
-      //     // Default: 402653184 (384 MiB)
-      //     "maxTotalBytes": 402653184,
+      //     // Maximum total size held across all channels for this bot in megabytes.
+      //     // Default: 384
+      //     "maxTotalMegabytes": 384,
       //     // Idle entries untouched for this many minutes are evicted
       //     // (0 disables idle eviction).
       //     // Default: 1440 (24 hours)
@@ -334,13 +332,6 @@
       //   // Default: 100
       //   "jobs": {
       //     "maxHistoryPerChannel": 100
-      //   },
-      //
-      //   // Pending job-completion events retained per channel before the
-      //   // oldest are dropped.
-      //   // Default: 50
-      //   "jobEvents": {
-      //     "maxPending": 50
       //   }
       // },
 

@@ -17,7 +17,6 @@ export interface IAgentStoreJobEvent {
   resultStoreIds: string[];
   error?: string;
   cleanupHint?: string;
-  summary?: string;
   requester?: {
     botId: string;
     channelId: string;
@@ -32,7 +31,6 @@ interface IChannelState {
   readonly map: Map<string, IMediaRecord>;
   readonly pins: Map<string, Set<string>>;
   readonly events: IAgentStoreJobEvent[];
-  droppedEvents: number;
   nextId: number;
   handle: ChannelMediaStoreHandle | null;
 }
@@ -64,20 +62,7 @@ export class AgentMediaStore {
       createdAt: new Date().toISOString()
     };
 
-    const maxPending = this.#config.agentJobEventsMaxPending;
-    if (maxPending > 0) {
-      while (state.events.length >= maxPending) {
-        state.events.shift();
-        state.droppedEvents++;
-      }
-      if (state.droppedEvents > 0) {
-        record.summary = `${state.droppedEvents} earlier job event(s) were dropped because the channel inbox is capped at ${maxPending} pending events.`;
-        state.droppedEvents = 0;
-      }
-      state.events.push(record);
-    } else {
-      state.events.push(record);
-    }
+    state.events.push(record);
 
     return record;
   }
@@ -141,7 +126,6 @@ export class AgentMediaStore {
       map: new Map<string, IMediaRecord>(),
       pins: new Map<string, Set<string>>(),
       events: [],
-      droppedEvents: 0,
       nextId: 1,
       handle: null
     };

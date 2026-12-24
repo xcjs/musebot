@@ -124,7 +124,6 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
       agentScratchpadMaxEntries: 20,
       agentScratchpadMaxTotalChars: 8000,
       agentJobMaxHistoryPerChannel: 100,
-      agentJobEventsMaxPending: 50,
       applicationName: 'Musebot',
       isProduction: false
     },
@@ -194,7 +193,6 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     agentScratchpadMaxEntries: 20,
     agentScratchpadMaxTotalChars: 8000,
     agentJobMaxHistoryPerChannel: 100,
-    agentJobEventsMaxPending: 50,
     applicationName: 'Musebot',
     isProduction: false
   };

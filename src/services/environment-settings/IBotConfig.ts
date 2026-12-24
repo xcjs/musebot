@@ -40,12 +40,6 @@ export interface IBotConfig {
     contextCompressionThreshold?: number;
     /** Maximum number of reasoning lines shown in the streaming reasoning view (default 25). */
     reasoningViewLines?: number;
-    /** @deprecated Use bots[].agent.maxIterations. Legacy agent-loop iteration cap (default 8). */
-    agentMaxIterations?: number;
-    /** @deprecated Use bots[].agent.turnTimeoutSeconds. Legacy per-turn LLM POST timeout (default 120; 0 disables). */
-    agentTurnTimeoutSeconds?: number;
-    /** @deprecated Use bots[].agent.turnRetries. Legacy failed agent-loop turn retries (default 2). */
-    agentTurnRetries?: number;
   };
 
   multiModal?: {
@@ -67,10 +61,10 @@ export interface IBotConfig {
     /** Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2; other 4xx never retried). */
     turnRetries?: number;
     mediaStore?: {
-      maxObjectBytes?: number;
-      maxChannelBytes?: number;
+      maxObjectMegabytes?: number;
+      maxChannelMegabytes?: number;
       maxEntriesPerChannel?: number;
-      maxTotalBytes?: number;
+      maxTotalMegabytes?: number;
       idleTtlMinutes?: number;
     };
     scratchpad?: {
@@ -80,9 +74,6 @@ export interface IBotConfig {
     };
     jobs?: {
       maxHistoryPerChannel?: number;
-    };
-    jobEvents?: {
-      maxPending?: number;
     };
   };
 }

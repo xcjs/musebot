@@ -94,7 +94,6 @@ function createMockConfigurationService(overrides: Partial<IConfigurationService
     agentScratchpadMaxEntries: 20,
     agentScratchpadMaxTotalChars: 8000,
     agentJobMaxHistoryPerChannel: 100,
-    agentJobEventsMaxPending: 50,
     applicationName: 'Musebot',
     isProduction: false,
     ...overrides,

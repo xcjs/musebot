@@ -12,12 +12,10 @@ Enable it per bot in `config.jsonc`:
 Agent-mode settings are grouped under `bots[].agent.*` (per bot, alongside
 `bots[].llm` / `bots[].comfyUi`). The loop's iteration cap is configurable via
 `bots[].agent.maxIterations` (maximum LLM turns per conversational turn;
-default 8; legacy `bots[].llm.agentMaxIterations` is still read as a fallback).
-Each LLM turn is bounded by `bots[].agent.turnTimeoutSeconds` (default 120; 0
-disables; legacy `bots[].llm.agentTurnTimeoutSeconds` fallback) and failed turns
-retry `bots[].agent.turnRetries` times (default 2; legacy
-`bots[].llm.agentTurnRetries` fallback) on timeout,
-HTTP 5xx, or HTTP 429 with a short backoff — other client errors (4xx) fail
+default 8). Each LLM turn is bounded by `bots[].agent.turnTimeoutSeconds`
+(default 120; 0 disables) and failed turns retry `bots[].agent.turnRetries`
+times (default 2) on timeout, HTTP 5xx, or HTTP 429 with a short backoff —
+other client errors (4xx) fail
 the turn immediately. When the retry budget is exhausted (or a 4xx aborts the
 turn), the loop notifies the agent internally with a `turn_error` envelope —
 nothing is posted to the channel — and the next turn continues within the
@@ -67,8 +65,8 @@ arrives — renders are still queue-native task segments.
   UTF-8 text or decoded base64/hex data), and `media_release` (drop records to
   free budget; pinned job inputs are refused) operate on it; add/read results
   include a cleanup nudge. Limits live under `bots[].agent.mediaStore.*`
-  (`maxObjectBytes`, `maxChannelBytes`, `maxEntriesPerChannel`,
-  `maxTotalBytes`, `idleTtlMinutes`). Registry media is what `chat_reply`
+  (`maxObjectMegabytes`, `maxChannelMegabytes`, `maxEntriesPerChannel`,
+  `maxTotalMegabytes`, `idleTtlMinutes`). Registry media is what `chat_reply`
   attaches, `llm_analyze_media` inspects, and ComfyUI workflow bindings consume.
 - **Media delivery** — rendered media reaches the user only through
   `chat_reply` with media ids. Media-producing tools hint at this in their

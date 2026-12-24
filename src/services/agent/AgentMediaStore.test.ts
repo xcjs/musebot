@@ -11,7 +11,6 @@ interface IStoreLimits {
   agentMediaStoreMaxEntriesPerChannel: number;
   agentMediaStoreMaxTotalBytes: number;
   agentMediaStoreIdleTtlMinutes: number;
-  agentJobEventsMaxPending: number;
 }
 
 function makeConfig(overrides: Partial<IStoreLimits> = {}): IConfigurationService {
@@ -21,7 +20,6 @@ function makeConfig(overrides: Partial<IStoreLimits> = {}): IConfigurationServic
     agentMediaStoreMaxEntriesPerChannel: 10,
     agentMediaStoreMaxTotalBytes: 5000,
     agentMediaStoreIdleTtlMinutes: 0,
-    agentJobEventsMaxPending: 50,
     ...overrides
   };
   return limits as unknown as IConfigurationService;
@@ -845,39 +843,10 @@ describe('AgentMediaStore job event inbox', (): void => {
     expect(store.peekJobEvents('channel-b').map(event => event.jobId)).toEqual(['job-b']);
   });
 
-  it('drops the oldest pending events when maxPending is exceeded', (): void => {
-    const store = new AgentMediaStore(makeConfig({ agentJobEventsMaxPending: 2 }));
+  it('keeps every pending event without an upper bound', (): void => {
+    const store = new AgentMediaStore(makeConfig());
 
-    store.appendJobEvent('channel-a', {
-      jobId: 'job-1',
-      kind: 'image',
-      status: 'completed',
-      resultStoreIds: []
-    });
-    store.appendJobEvent('channel-a', {
-      jobId: 'job-2',
-      kind: 'image',
-      status: 'completed',
-      resultStoreIds: []
-    });
-    store.appendJobEvent('channel-a', {
-      jobId: 'job-3',
-      kind: 'image',
-      status: 'completed',
-      resultStoreIds: []
-    });
-
-    const pending = store.peekJobEvents('channel-a');
-    expect(pending).toHaveLength(2);
-    expect(pending.map(event => event.id)).toEqual(['event-2', 'event-3']);
-    expect(pending.map(event => event.jobId)).toEqual(['job-2', 'job-3']);
-    expect(pending[1]?.summary).toContain('1 earlier job event(s) were dropped');
-  });
-
-  it('treats maxPending of zero as unbounded', (): void => {
-    const store = new AgentMediaStore(makeConfig({ agentJobEventsMaxPending: 0 }));
-
-    for (let index = 1; index <= 4; index++) {
+    for (let index = 1; index <= 60; index++) {
       store.appendJobEvent('channel-a', {
         jobId: `job-${index}`,
         kind: 'image',
@@ -886,7 +855,10 @@ describe('AgentMediaStore job event inbox', (): void => {
       });
     }
 
-    expect(store.peekJobEvents('channel-a')).toHaveLength(4);
-    expect(store.drainJobEvents('channel-a')).toHaveLength(4);
+    const pending = store.peekJobEvents('channel-a');
+    expect(pending).toHaveLength(60);
+    expect(pending[0]?.jobId).toBe('job-1');
+    expect(pending[59]?.jobId).toBe('job-60');
+    expect(store.drainJobEvents('channel-a')).toHaveLength(60);
   });
 });
