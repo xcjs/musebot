@@ -239,7 +239,7 @@
         // Unit:     characters
         // Default:  2000 characters
         // Type:     Integer
-        // "embeddingInputLimit": 2000,
+        // "embeddingInputLimitChars": 2000,
 
         // How many lines of the model's reasoning stay visible in the sliding
         // "Thinking…" view while the model streams. Reasoning older than this

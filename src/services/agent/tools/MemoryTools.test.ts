@@ -55,7 +55,7 @@ describe('memory tools against the real MemoryService stack', () => {
     services = {
       configurationService: {
         llmEmbeddingModel: 'model',
-        llmEmbeddingInputLimit: 2000,
+        llmEmbeddingInputLimitChars: 2000,
         llmTopK: 5,
         botId: 'bot-1'
       },

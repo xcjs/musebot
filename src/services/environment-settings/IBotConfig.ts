@@ -35,7 +35,7 @@ export interface IBotConfig {
     timeoutMinutes?: number;
     embeddingModel?: string;
     /** Embedding input chunk size in characters (default 2000 characters). */
-    embeddingInputLimit?: number;
+    embeddingInputLimitChars?: number;
     /** Number of similar memories retrieved per prompt (default 5 memories). */
     topK?: number;
     /** Maximum context window in tokens. */

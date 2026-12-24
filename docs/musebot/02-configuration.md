@@ -248,7 +248,7 @@ earlier release.
 * **Type:** `String`
 * **Default:** *(unset — LTM disabled)*
 
-#### `llm.embeddingInputLimit`
+#### `llm.embeddingInputLimitChars`
 
 * **Description:** The chunk size in characters for embedding inputs (Musebot
   embeds serialized conversation rows for long-term memory). Inputs longer

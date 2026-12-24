@@ -41,7 +41,7 @@ export interface IConfigurationService {
 
   get llmContextWindow(): number | null;
   get llmContextCompressionThreshold(): number;
-  get llmEmbeddingInputLimit(): number;
+  get llmEmbeddingInputLimitChars(): number;
   get llmReasoningViewLines(): number;
   get llmAgentMaxIterations(): number;
   get llmAgentTurnTimeoutSeconds(): number;

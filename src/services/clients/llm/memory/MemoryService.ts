@@ -226,7 +226,7 @@ export class MemoryService implements IMemoryService {
   }
 
   #splitEmbeddingInput(text: string): string[] {
-    const limit = Math.max(1, this.#configurationService.llmEmbeddingInputLimit);
+    const limit = Math.max(1, this.#configurationService.llmEmbeddingInputLimitChars);
     const chunks: string[] = [];
 
     for (let offset = 0; offset < text.length; offset += limit) {

@@ -210,8 +210,8 @@ export class ConfigurationService implements IConfigurationService {
     return this.#botConfig.llm?.contextCompressionThreshold ?? 0.75;
   }
 
-  get llmEmbeddingInputLimit(): number {
-    return this.#botConfig.llm?.embeddingInputLimit
+  get llmEmbeddingInputLimitChars(): number {
+    return this.#botConfig.llm?.embeddingInputLimitChars
       ?? 2000;
   }
 
@@ -413,7 +413,7 @@ Detected environment variables: ${envVarList}`);
     this.#log.info(`bots[].llm.topK: ${this.llmTopK}`);
     this.#log.info(`bots[].llm.contextWindow: ${this.llmContextWindow ?? '(not set)'}`);
     this.#log.info(`bots[].llm.contextCompressionThreshold: ${this.llmContextCompressionThreshold}`);
-    this.#log.info(`bots[].llm.embeddingInputLimit: ${this.llmEmbeddingInputLimit}`);
+    this.#log.info(`bots[].llm.embeddingInputLimitChars: ${this.llmEmbeddingInputLimitChars}`);
     this.#log.info(`bots[].llm.reasoningViewLines: ${this.llmReasoningViewLines}`);
     this.#log.info(`bots[].agent.maxIterations: ${this.llmAgentMaxIterations}`);
     this.#log.info(`bots[].agent.turnTimeoutSeconds: ${this.llmAgentTurnTimeoutSeconds}`);

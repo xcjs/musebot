@@ -250,7 +250,7 @@ All configuration is via `config.jsonc` (or `config.json`), JSON5-parsed by
 | `bots[].llm.streamsResponse`               | Whether the LLM streams responses               |
 | `bots[].llm.timeoutMinutes`                | Max minutes to wait for a non-streamed LLM response (0 = wait indefinitely) |
 | `bots[].llm.embeddingModel`                | Embedding model name (enables long-term memory in chat mode) |
-| `bots[].llm.embeddingInputLimit`           | Embedding input chunk size in characters — oversized inputs are chunked and pooled, not truncated (default 2000 characters) |
+| `bots[].llm.embeddingInputLimitChars`      | Embedding input chunk size in characters — oversized inputs are chunked and pooled, not truncated (default 2000 characters) |
 | `bots[].llm.reasoningViewLines`            | Visible reasoning view line cap during streaming (default 25 lines) |
 | `bots[].agent.maxIterations`               | Agent-loop iteration cap per conversational turn (default 8 iterations) |
 | `bots[].agent.turnTimeoutSeconds`          | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120 seconds; 0 disables) |

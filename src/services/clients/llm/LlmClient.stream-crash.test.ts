@@ -70,7 +70,7 @@ function createMockConfigurationService(port: number): IConfigurationService {
     llmReasoningViewLines: 25,
     llmContextWindow: null,
     llmContextCompressionThreshold: 0.75,
-    llmEmbeddingInputLimit: 2000,
+    llmEmbeddingInputLimitChars: 2000,
     llmAgentMaxIterations: 8,
     llmAgentTurnTimeoutSeconds: 120,
     llmAgentTurnRetries: 2,
