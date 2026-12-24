@@ -72,4 +72,20 @@ describe('AgentToolRegistry', () => {
 
     expect(registry.buildTools().map(tool => tool.name)).not.toContain('llm_analyze_media');
   });
+
+  it('registers workflow metadata discovery under the ComfyUI feature gate', (): void => {
+    const services = withBotFunction(BotMode.Agent);
+    (services.configurationService as unknown as { comfyUiHosts: string[] }).comfyUiHosts = ['http://host'];
+    services.featureService = {
+      hasFeature: (): boolean => true,
+    } as never;
+    const registry = new AgentToolRegistry(services);
+    const names = registry.buildTools().map(tool => tool.name);
+
+    expect(names).toContain('comfyui_workflow_metadata');
+    expect(names).toContain('comfyui_list_workflows');
+    expect(names).toContain('comfyui_read_workflow');
+    expect(names).toContain('comfyui_validate_workflow');
+    expect(names).toContain('comfyui_create_workflow');
+  });
 });

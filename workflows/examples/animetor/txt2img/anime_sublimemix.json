@@ -1,5 +1,19 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "SublimeMix - by EDG v1.0: Pony/SDXL-based merge heavily based on SnowPony with locally cooked LoRAs.",
+        "The SublimeMix model page publishes no sampler, CFG, steps, or resolution recommendations; unverified ranges and samplerSettings are omitted.",
+        "Base-family guidance only: Pony Diffusion V6 XL recommends Euler a, 25 steps, 1024px resolution, and clip skip 2, with score_9 through score_4_up prompt tags and usually no negative prompt; no CFG is specified on the Pony model page (https://civitai.com/models/257749?modelVersionId=290640). Medium confidence as inherited base guidance, not verified for SublimeMix itself.",
+        "Third-party PixAI listing shows Euler a, 30 steps, CFG 7 as wrapper defaults; low confidence. The workflow default steps=30 is not a published SublimeMix recommendation."
+      ],
+      "bestFor": [
+        "anime and 2.5D Pony-style imagery"
+      ],
+      "tags": [],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/632174/sublimemix-by-edg"
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

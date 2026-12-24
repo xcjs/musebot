@@ -23,6 +23,7 @@ import { ExpandPromptMutator } from '../../clients/media/comfy-ui/services/workf
 import { GuidanceScaleMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/GuidanceScaleMutator.js';
 import { IWorkflowMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/IWorkflowMutator.js';
 import { RandomPromptMutator } from '../../clients/media/comfy-ui/services/workflow-mutators/RandomPromptMutator.js';
+import { extractWorkflowMetadata, validateWorkflowMetadata } from '../../clients/media/comfy-ui/services/WorkflowMetadata.js';
 import { WorkflowService } from '../../clients/media/comfy-ui/services/WorkflowService.js';
 import { SupportedFeature } from '../../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
@@ -253,6 +254,11 @@ export function describeWorkflowCapabilities(workflow: IWorkflow): string {
     lines.push(`skill: ${skillSummary}`);
   }
 
+  const metadata = extractWorkflowMetadata(workflow.workflowString);
+  if (metadata !== null) {
+    lines.push(`metadata: ${JSON.stringify(metadata)}`);
+  }
+
   return lines.join('; ');
 }
 
@@ -296,7 +302,7 @@ function summarizeWorkflowSkill(skillString: string | undefined): string | null 
 export class ComfyUiListWorkflowsTool implements IAgentTool {
   readonly name = 'comfyui_list_workflows';
   readonly parallelSafe = true;
-  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets, annotated where available with title/about, Handlebars placeholders the workflow expects, and a sidecar skill summary. Each returned name (exact text) is the canonical identifier accepted by comfyui_read_workflow, comfyui_validate_workflow, comfyui_update_workflow, comfyui_delete_workflow, and taskqueue_enqueue workflow (feature-relative or unique bare names also resolve).';
+  readonly description = 'List ComfyUI workflows: locally saved catalog workflows plus bundled example presets, annotated where available with title/about, $musebotDefaults.metadata guidance (description, best-for uses, parameter ranges, sampler settings), Handlebars placeholders the workflow expects, and a sidecar skill summary. Metadata is guidance for choosing and configuring the workflow; it is not passed to template rendering. Each returned name (exact text) is the canonical identifier accepted by comfyui_read_workflow, comfyui_workflow_metadata, comfyui_validate_workflow, comfyui_update_workflow, comfyui_delete_workflow, and taskqueue_enqueue workflow (feature-relative or unique bare names also resolve).';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {},
@@ -331,7 +337,7 @@ export class ComfyUiListWorkflowsTool implements IAgentTool {
 export class ComfyUiReadWorkflowTool implements IAgentTool {
   readonly name = 'comfyui_read_workflow';
   readonly parallelSafe = true;
-  readonly description = 'Read a catalog workflow\'s JSON template by name (as listed by comfyui_list_workflows). The JSON contains $musebotDefaults and Handlebars render-time placeholders such as {{{ prompt }}}, {{{ image }}}, and {{{ seed }}}; keep those placeholders verbatim when authoring or editing a workflow. For an image edit, use an img2img workflow whose image input binds {{{ image }}} and supply the source image via taskqueue_enqueue media_id.';
+  readonly description = 'Read a catalog workflow\'s JSON template by name (as listed by comfyui_list_workflows). The JSON contains $musebotDefaults (including optional guidance metadata; see comfyui_workflow_metadata) and Handlebars render-time placeholders such as {{{ prompt }}}, {{{ image }}}, and {{{ seed }}}; keep those placeholders verbatim when authoring or editing a workflow. For an image edit, use an img2img workflow whose image input binds {{{ image }}} and supply the source image via taskqueue_enqueue media_id.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -376,6 +382,59 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
       description: `Workflow template ${workflow.name}.`,
       sourceDetail: { workflow: workflow.name }
     });
+  }
+}
+
+// Exposes the guidance metadata declared in $musebotDefaults.metadata to the
+// agent without affecting Handlebars render-time template variables.
+export class ComfyUiWorkflowMetadataTool implements IAgentTool {
+  readonly name = 'comfyui_workflow_metadata';
+  readonly parallelSafe = true;
+  readonly description = 'Read a catalog workflow\'s guidance metadata from $musebotDefaults.metadata: description (array of guidance lines), bestFor, tags, release date, source URL, min/max parameter ranges, and acceptable samplerSettings permutations. Use this before choosing parameters or a workflow for a task. Metadata is guidance only and is never substituted into the ComfyUI graph template.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Workflow name from comfyui_list_workflows (exact listed name preferred; a feature-relative or unique bare name also resolves).' }
+    },
+    required: ['name'],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+    await Promise.resolve();
+
+    const name = safeString(input['name']);
+    const catalog = resolveCatalogWorkflow(this.#services.workflowService.workflows, name);
+    if (catalog.status === 'ambiguous') {
+      return { ok: false, content: ambiguousWorkflowError(name, catalog.candidates) };
+    }
+    if (catalog.status !== 'resolved') {
+      return { ok: false, content: `Workflow '${name}' was not found in the catalog.` };
+    }
+
+    const metadata = extractWorkflowMetadata(catalog.workflow.workflowString);
+    if (metadata === null) {
+      return {
+        ok: true,
+        content: `Workflow '${catalog.workflow.name}' has no $musebotDefaults.metadata guidance block.`
+      };
+    }
+
+    const issues = validateWorkflowMetadata(metadata);
+    const lines = [
+      `Workflow metadata for ${catalog.workflow.name}:`,
+      JSON.stringify(metadata, null, 2)
+    ];
+    if (issues.length > 0) {
+      lines.push('', 'Metadata issues:', ...issues.map(issue => `- ${issue}`));
+    }
+    return { ok: issues.length === 0, content: lines.join('\n') };
   }
 }
 
@@ -442,14 +501,18 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
     }
 
     const defaults = (input['defaults'] ?? {}) as Record<string, unknown>;
+    const metadata = typeof defaults['metadata'] === 'object' && defaults['metadata'] !== null
+      ? defaults['metadata']
+      : { description: [], bestFor: [], tags: [], samplerSettings: [] };
     const scaffold = {
       $musebotDefaults: {
         prompt: '',
         promptNegative: '',
         workflow: `${featureType}/${name}`,
-        ...defaults
+        ...defaults,
+        metadata
       },
-      _comment: 'Musebot workflow scaffold. Replace node placeholders with a real graph via comfyui_update_workflow, then validate with comfyui_validate_workflow.'
+      _comment: 'Musebot workflow scaffold. Replace node placeholders with a real graph via comfyui_update_workflow, fill in $musebotDefaults.metadata guidance, then validate with comfyui_validate_workflow.'
     };
 
     await fs.mkdir(dir, { recursive: true });
@@ -703,6 +766,12 @@ export class ComfyUiValidateWorkflowTool implements IAgentTool {
     }
 
     const problems: string[] = [];
+    const metadata = (parsed as unknown as { $musebotDefaults?: { metadata?: unknown } }).$musebotDefaults?.metadata;
+    if (metadata !== undefined) {
+      for (const issue of validateWorkflowMetadata(metadata)) {
+        problems.push(`Metadata: ${issue}`);
+      }
+    }
     const nodeEntries = Object.entries(parsed).filter(([, value]) =>
       typeof value === 'object' && value !== null && 'class_type' in (value as object));
 

@@ -6,7 +6,7 @@ import { SupportedFeature } from '../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { withConfiguredToolLimits } from './AgentToolLimits.js';
 import { ChatChannelSearchTool, ChatEditMessageTool, ChatListEmojisTool, ChatLookupUserTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
-import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiFetchResultsTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
+import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiFetchResultsTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, ComfyUiWorkflowMetadataTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
 import { EncodingBase64Tool, EncodingHexTool, EncodingJsonTool, EncodingUrlTool } from './tools/EncodingTools.js';
 import { IAgentTool } from './tools/IAgentTool.js';
 import { JsonBuildTool, JsonCheckTool, JsonGetTool } from './tools/JsonTools.js';
@@ -138,6 +138,7 @@ export class AgentToolRegistry {
     if (this.#services.configurationService.comfyUiHosts.length > 0 && hasMediaFeature) {
       tools.push(new ComfyUiListWorkflowsTool(this.#services));
       tools.push(new ComfyUiReadWorkflowTool(this.#services));
+      tools.push(new ComfyUiWorkflowMetadataTool(this.#services));
       tools.push(new ComfyUiCreateWorkflowTool(this.#services));
       tools.push(new ComfyUiUpdateWorkflowTool(this.#services));
       tools.push(new ComfyUiDeleteWorkflowTool(this.#services));

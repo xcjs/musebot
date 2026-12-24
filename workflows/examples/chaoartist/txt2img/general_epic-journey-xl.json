@@ -1,5 +1,29 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "epiCJourney XL V1-Prompt Me, I Deliver: new base built from a curated training set, capable of almost everything and not polished in any one direction, with good prompt adherence and concept diversity.",
+        "No sampler, CFG, steps, or resolution recommendations are published on the model page; unverified ranges and samplerSettings are omitted.",
+        "The workflow default steps=30 is not a published recommendation for this model."
+      ],
+      "bestFor": [
+        "general-purpose anime and photorealistic concepts",
+        "game character concepts",
+        "diverse prompt ideas"
+      ],
+      "tags": [
+        "base model",
+        "midjourney",
+        "photorealistic",
+        "woman",
+        "anime",
+        "game character",
+        "girls",
+        "sexy"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/594400/epicjourney-xl?modelVersionId=663882"
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

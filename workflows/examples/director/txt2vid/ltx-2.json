@@ -1,5 +1,38 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "LTX-2 text-to-video workflow using the 19B DiT-based joint audio-video foundation model to generate synchronized video and audio.",
+        "LTX-2 family was announced 2025-10-23; full open weights were released 2026-01-05 (LTX newsroom), with changelog and arXiv paper dated 2026-01-06. modelReleaseDate records the family launch date.",
+        "Full/dev reference uses guidance_scale 4.0 and 40 steps; official ComfyUI LTX-2 templates default to 20 steps with CFG 4; distilled checkpoint uses 8 steps and CFG 1.0. No formal min/max CFG or step ranges are published in the LTX-2 card, so numeric fields are omitted.",
+        "Diffusers reference uses FlowMatchEulerDiscreteScheduler; official ComfyUI LTX-2 workflows use euler + LTXVScheduler (base_shift 0.95, max_shift 2.05, steps 20, stretch true, terminal 0.1).",
+        "Width/height must be divisible by 32 and frame count must be 8n+1. Reference I2V example: 768x512 base, 97 frames at 24 fps (about 4 s), then 2x spatial upscale to 1536x1024; official ComfyUI T2V default: 1280x720, 121 frames (about 5 s), 24 fps. No per-axis min/max pixel bounds are published, so width/height fields are omitted.",
+        "Launch claims native 4K, up to 50 fps, and clips up to 10 seconds; maxDuration records the 10-second launch capability. minDuration is not published."
+      ],
+      "bestFor": [
+        "Text-to-video with synchronized dialogue, ambience, and music",
+        "Production-grade audio-video generation with two-stage upscaling",
+        "High-resolution video up to 4K and 50 fps at launch"
+      ],
+      "tags": [
+        "text-to-video",
+        "audio-video",
+        "LTX-2",
+        "19B",
+        "DiT",
+        "synchronized-audio",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2025-10-23",
+      "sourceUrl": "https://huggingface.co/Lightricks/LTX-2",
+      "maxDuration": 10,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "LTXVScheduler"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

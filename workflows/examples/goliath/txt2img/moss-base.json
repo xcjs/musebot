@@ -141,6 +141,42 @@
     }
   },
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "MOSS-Image Base text-to-image workflow for the 5B single-stream DiT model with long bilingual text rendering and native JSON Layout control.",
+        "Base default CFG is 3.0 with recommended range 3.0-6.0; 3.0 is sufficient for long prompts and higher values are suggested for short prompts.",
+        "Steps guidance is at least 50 for best results (default 50); maximum is not published, so maxSteps is omitted.",
+        "Resolution guidance recommends 1M, 1.5M, or 2M total pixels; model extrapolates from 0.25M (512x512) to 4M (2K), supports arbitrary aspect ratios, and requires positive multiples of 16. No per-axis numeric bounds are published, so width/height fields are omitted.",
+        "Negative-branch skip layer 22 is recommended by default; negative prompt default is empty; recommended negative tags include nsfw, worst quality, bad anatomy, watermark, jpeg artifact.",
+        "Base is text-to-image only with no native reference-image editing; Apache 2.0."
+      ],
+      "bestFor": [
+        "Long Chinese/English text rendering in images",
+        "Layout-controlled posters, infographics, comics, UI mockups, and teaching materials",
+        "Continued pretraining, domain SFT, and LoRA training on the base model"
+      ],
+      "tags": [
+        "text-to-image",
+        "MOSS-Image-Base",
+        "5B",
+        "DiT",
+        "layout-control",
+        "text-rendering",
+        "bilingual",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2026-10-16",
+      "sourceUrl": "https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base",
+      "minCfgScale": 3,
+      "maxCfgScale": 6,
+      "minSteps": 50,
+      "samplerSettings": [
+        {
+          "sampler": "Flow-matching Euler",
+          "scheduler": "shift 5 (scheduler not separately named)"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

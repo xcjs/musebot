@@ -1,5 +1,37 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "LEOSAM's HelloWorld XL 7.0: realistic SDXL photographic model trained with GPT4O-relabeled data, improved limbs/hands, and an SPO LoRA for detail and contrast.",
+        "General model-card recommendation on the CivitAI page: steps >=25, sampler DPM++ 2M Karras, CFG scale 10, size >=1024x1024, ADetailer on; confidence is medium-high because this baseline appears as general series guidance rather than being restated specifically for v7.",
+        "v7-specific output resolutions recommended from the training-set distribution: 832x1248, 896x1152, 1248x832, 1024x1024, 1360x768, 1152x896, 768x1360, 960x1088, 992x1056, 1088x960, 704x1472, 1056x992, 1472x704, 1632x640, 640x1632; numeric width/height ranges are omitted because these are discrete recommended sizes.",
+        "v7 recommended negative prompt: bad hand, bad anatomy, worst quality, ai generated images, low quality, average quality."
+      ],
+      "bestFor": [
+        "photorealistic portraits and people",
+        "animals, architecture, and broad realistic subjects",
+        "film-texture photography looks"
+      ],
+      "tags": [
+        "photorealistic",
+        "woman",
+        "real",
+        "realistic",
+        "base model",
+        "photo"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/43977?modelVersionId=570138",
+      "minCfgScale": 10,
+      "maxCfgScale": 10,
+      "minSteps": 25,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_2m",
+          "scheduler": "karras"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

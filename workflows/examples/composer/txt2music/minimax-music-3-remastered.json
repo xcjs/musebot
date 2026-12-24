@@ -1,5 +1,44 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "MiniMax Music 3 AudioSR-remastered text-to-song workflow generating complete songs up to about 5 minutes from lyrics and a structured music description, with expressive vocals and long-range structure.",
+        "Official model card: complete songs up to five minutes (300 s), typical/default duration 60 s; no official minimum duration is documented; output is 32 kHz 16-bit stereo.",
+        "Official ComfyUI template uses CFG 1.7, 30 steps, euler/simple; no broader CFG range is documented (SGLang Omni serving accepts steps 1-100 with default 30 as a framework bound).",
+        "Keep max_duration and duration requests at or below 300 s; workflow template values above 300 s exceed the documented scope.",
+        "Sources: https://huggingface.co/MiniMaxAI/MiniMax-Music3 and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_minimax_music_3.json",
+        "Remastered variant uses the same MiniMax Music 3 checkpoint plus an AudioSR post-pass."
+      ],
+      "bestFor": [
+        "full-length songs with vocals",
+        "structured three-section captions",
+        "long-form musical structure",
+        "high-fidelity vocals"
+      ],
+      "tags": [
+        "music generation",
+        "full songs",
+        "lyrics",
+        "structured caption",
+        "long-form",
+        "vocals",
+        "32 kHz stereo",
+        "open weights"
+      ],
+      "modelReleaseDate": "2026-08-13",
+      "sourceUrl": "https://huggingface.co/MiniMaxAI/MiniMax-Music3",
+      "minCfgScale": 1.7,
+      "maxCfgScale": 1.7,
+      "minSteps": 30,
+      "maxSteps": 30,
+      "maxDuration": 300,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "prompt": "",
     "prompt2": "",
     "promptNegative": "",

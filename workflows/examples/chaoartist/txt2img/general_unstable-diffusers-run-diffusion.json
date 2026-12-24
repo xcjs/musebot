@@ -1,5 +1,43 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "SDXL Unstable Diffusers V11 + RunDiffusion: 30/70 merge of RunDiffusion Photo and YamerMIX adding photorealism to the multi-style Unstable Diffusers line.",
+        "Model-level non-turbo guidance: 1024x1024 standard SDXL (16:9, 4:3, and 6:13 also listed), 35-150 steps (under 30 may show artifacts), clip skip 1-2, no refiner, SDXL VAE.",
+        "CFG range 5-50 is derived from the model's CFG resistance value 5/50 for versions 1-11; NihilMania explicitly states a 5-50 CFG range.",
+        "No sampler recommendation is published for non-turbo use; samplerSettings is omitted. Confidence medium-high because guidance is model-level."
+      ],
+      "bestFor": [
+        "multi-style art with photorealism",
+        "varied creative and stylized imagery",
+        "photorealistic and artistic mixes"
+      ],
+      "tags": [
+        "futuristic",
+        "video game",
+        "trained merge",
+        "game character",
+        "fantasy art",
+        "anime",
+        "cyberpunk",
+        "horror",
+        "illustration",
+        "stylized",
+        "sdxl",
+        "base model",
+        "style mix"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/84040?modelVersionId=309729",
+      "minCfgScale": 5,
+      "maxCfgScale": 50,
+      "minSteps": 35,
+      "maxSteps": 150,
+      "minWidth": 1024,
+      "maxWidth": 1024,
+      "minHeight": 1024,
+      "maxHeight": 1024
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

@@ -1,5 +1,43 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "ACE-Step 1.5 Turbo 2B text-to-song workflow with LM planner and turbo DiT; fast full-song, instrumental, cover, repaint, and LoRA generation at 48 kHz stereo.",
+        "Official docs: duration 10-600 s at 48 kHz stereo; Turbo DiT CFG is fixed/auto-corrected to 1.0, while the cfgScale input drives the separate planner LM CFG (default 2.0, range 1.0-3.0).",
+        "Steps range 1-20 with recommended default 8; official template uses euler/simple; native methods also include ode/sde.",
+        "Sources: https://github.com/ACE-Step/ACE-Step-1.5 , https://huggingface.co/ACE-Step/Ace-Step1.5 , https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_step_1_5_split.json"
+      ],
+      "bestFor": [
+        "fast iteration and daily song generation",
+        "full songs and instrumentals",
+        "multilingual vocals",
+        "lower or medium VRAM setups"
+      ],
+      "tags": [
+        "music generation",
+        "songs",
+        "instrumentals",
+        "multilingual",
+        "fast",
+        "local",
+        "48 kHz stereo",
+        "turbo"
+      ],
+      "modelReleaseDate": "2026-01-28",
+      "sourceUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5",
+      "minCfgScale": 1,
+      "maxCfgScale": 3,
+      "minSteps": 1,
+      "maxSteps": 20,
+      "minDuration": 10,
+      "maxDuration": 600,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "prompt": "",
     "prompt2": "",
     "promptNegative": "",

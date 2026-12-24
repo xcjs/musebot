@@ -1,5 +1,39 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "MiniMax H3 text-to-video workflow using the open-weights omni-modal system to generate video with native stereo audio, including dialogue, sound effects, and music.",
+        "MiniMax H3 launched 2026-07-31; open weights released 2026-08-03. modelReleaseDate records the model-family launch date.",
+        "Released checkpoints are CFG-distilled; official ComfyUI BasicGuider uses CFG 1 with no negative branch. No other CFG range is published, so CFG fields are omitted.",
+        "Official ComfyUI defaults: 20 steps (turbo off); 8 steps with turbo for T2V/I2V, 4 for R2V/Multiframe/Fun ControlNet. Content guidance suggests 12-16 steps for simple shots, up to about 50 for high-frequency detail, and about 25 for tight reference matching; no formal min/max is published, so numeric step fields are omitted.",
+        "Open H3-Base targets about 1 MP with a 768 px short edge and native output up to 768x1344; templates open at 0.4 MP drafts (864x480 16:9, 640x640 1:1); 24 fps; API/Hosted supports 768P/2K; aspect ratios include 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. No per-axis numeric bounds are published for the open model, so width/height fields are omitted.",
+        "Duration: API/Hugging Face spec 4-15 seconds; open H3-Base is trained around 124-362 frames (about 5-15 s) on a 17k+5 grid at 24 fps; template default 5 s converts to 124 frames (5.17 s).",
+        "Default sampler/scheduler is res_multistep + simple with shifts shift=12 and audio_shift=3; FastH3 templates use shift_video=10 and audio_shift=3."
+      ],
+      "bestFor": [
+        "Text-to-video with native stereo audio",
+        "Multi-shot video with accurate text and brand rendering",
+        "Advertising, branding, e-commerce, product, UI/UX, and gaming video"
+      ],
+      "tags": [
+        "text-to-video",
+        "audio-video",
+        "MiniMax-H3",
+        "omni-modal",
+        "native-stereo-audio",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2026-07-31",
+      "sourceUrl": "https://huggingface.co/MiniMaxAI/MiniMax-H3",
+      "minDuration": 4,
+      "maxDuration": 15,
+      "samplerSettings": [
+        {
+          "sampler": "res_multistep",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

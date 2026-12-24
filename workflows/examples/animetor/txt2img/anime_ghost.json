@@ -1,5 +1,34 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "GhostXL v1.0-Baked VAE: 2D-2.5D anime/game-character model finetuned from Animagine XL 3.0, capable of direct high-resolution single-stage generation.",
+        "Model page publishes a direct-generation resolution range of 1024-1536 and says no upsampling or refining is needed; no sampler, CFG, or steps recommendation is published, so those fields and samplerSettings are omitted.",
+        "The workflow default steps=20 is not a published recommendation for this model.",
+        "Trained words: realistic anime art style, realistic art style; model page also describes art-style prompt options and recommends realistic or realistic anime styles for GhostMix-like results."
+      ],
+      "bestFor": [
+        "2D-2.5D anime illustrations",
+        "game character art",
+        "one-stage high-resolution anime generation"
+      ],
+      "tags": [
+        "base model",
+        "video game",
+        "game character",
+        "photorealistic",
+        "anime",
+        "girls",
+        "realistic",
+        "comic"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/312431/ghostxl",
+      "minWidth": 1024,
+      "maxWidth": 1536,
+      "minHeight": 1024,
+      "maxHeight": 1536
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

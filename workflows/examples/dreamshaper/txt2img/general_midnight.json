@@ -1,5 +1,52 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Midnight v5.0: model series suited to portraits, painting, object shooting, and macro photography; v5 reduces noise for more subtle, delicate details and adds a little Nightvision_v9.",
+        "Model page recommends DPM++ 3M SDE Karras or Exponential, 35-41 steps, CFG 2-6; Restart or Euler a can also give good results.",
+        "Fast option: DPM++ SDE, 10 steps, CFG 1.5-2 (works best with version 2); these fast settings are separate from the main CFG 2-6 / 35-41 step range.",
+        "Upscaler guidance: UltraSharp or NMKD-Siax_200k, hires steps 15-30; baked VAE, refiner not needed. Schedulers for Euler a and DPM++ SDE are not specified."
+      ],
+      "bestFor": [
+        "portraits",
+        "painting styles",
+        "object shooting and macro photography"
+      ],
+      "tags": [
+        "base model",
+        "photography",
+        "art",
+        "portraits",
+        "painting",
+        "sdxl",
+        "macro photo",
+        "photorealistic"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/496960?modelVersionId=623847",
+      "minCfgScale": 2,
+      "maxCfgScale": 6,
+      "minSteps": 35,
+      "maxSteps": 41,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_3m_sde",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "dpmpp_3m_sde",
+          "scheduler": "exponential"
+        },
+        {
+          "sampler": "euler_ancestral",
+          "scheduler": null
+        },
+        {
+          "sampler": "dpmpp_sde",
+          "scheduler": null
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

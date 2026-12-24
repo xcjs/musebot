@@ -1,5 +1,39 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "MiniMax H3 image-to-video workflow using the open-weights omni-modal system with first-frame and optional last-frame conditioning to generate video with native stereo audio.",
+        "MiniMax H3 launched 2026-07-31; open weights released 2026-08-03. modelReleaseDate records the model-family launch date.",
+        "Released checkpoints are CFG-distilled; official ComfyUI BasicGuider uses CFG 1 with no negative branch. No other CFG range is published, so CFG fields are omitted.",
+        "Official ComfyUI defaults: 20 steps (turbo off); 8 steps with turbo for T2V/I2V, 4 for R2V/Multiframe/Fun ControlNet. Content guidance suggests 12-16 steps for simple shots, up to about 50 for high-frequency detail, and about 25 for tight reference matching; no formal min/max is published, so numeric step fields are omitted.",
+        "Open H3-Base targets about 1 MP with a 768 px short edge and native output up to 768x1344; the fl2va checkpoint supports zero, one, or two input images (text-to-video, first/last-frame I2V, first-and-last-frame I2V); input image sides 256-5760 px and aspect ratio 2:5-5:2 per API spec; 24 fps; API/Hosted supports 768P/2K.",
+        "Duration: API/Hugging Face spec 4-15 seconds; open H3-Base is trained around 124-362 frames (about 5-15 s); template default 5 s converts to 124 frames (5.17 s).",
+        "Default sampler/scheduler is res_multistep + simple with shifts shift=12 and audio_shift=3; FastH3 templates use shift_video=10 and audio_shift=3."
+      ],
+      "bestFor": [
+        "Animating a source image with synchronized stereo audio",
+        "First-frame or first-and-last-frame image-to-video",
+        "Multi-shot video with accurate text and brand rendering"
+      ],
+      "tags": [
+        "image-to-video",
+        "audio-video",
+        "MiniMax-H3",
+        "omni-modal",
+        "first-last-frame",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2026-07-31",
+      "sourceUrl": "https://huggingface.co/MiniMaxAI/MiniMax-H3",
+      "minDuration": 4,
+      "maxDuration": 15,
+      "samplerSettings": [
+        {
+          "sampler": "res_multistep",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "label": "🎬",
     "title": "MiniMax H3 Video",
     "helpText": "Turn an image into a short animated video using the MiniMax H3 model.",

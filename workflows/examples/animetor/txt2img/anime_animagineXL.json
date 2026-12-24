@@ -1,5 +1,30 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "AnimagineXL Realistic Stylistic v0.7: artistic anime/semi-real/2.5D and photoreal-leaning model based on Animagine XL 4.0, with strong prompt following, lighting, composition, and detail.",
+        "The v0.7 model page states that early versions are designed for low CFG, and that if CFG > 1 the CFG norm node should be added in ComfyUI to prevent burn; it does not publish numeric CFG, sampler, step, or size ranges for v0.7.",
+        "Nearest published version-specific settings come from an older description reproduced on PromptHero for v5, not v7: Euler sampler, auto/normal scheduler, 25 steps, CFG 3.0, 1024x1408 (1536 often creates long body/limbs); medium/low confidence as a v7 proxy (https://prompthero.com/ai-models/animagine-xl-realistic-download/v7).",
+        "The workflow default steps=25 is not a published v7 recommendation, even though it matches the older v5 proxy value."
+      ],
+      "bestFor": [
+        "anime and semi-realistic illustration",
+        "2.5D artwork",
+        "photoreal-leaning anime portraits"
+      ],
+      "tags": [
+        "animagine",
+        "fantasy",
+        "anime",
+        "art",
+        "realistic",
+        "fashion",
+        "base model",
+        "sdxl"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/1378329?modelVersionId=1969417"
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

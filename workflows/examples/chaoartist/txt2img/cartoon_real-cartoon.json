@@ -1,5 +1,48 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "RealCartoon-XL V7: versatile SDXL checkpoint aimed at prompt variety and good-looking results across realistic, cartoon, and 2.5D styles; VAE baked in.",
+        "Model page lists width 1216 and height 832 (flip if needed), Euler a and DPM++ 2M Karras as favorites, 30-55 sampling steps (up to 55-60 used), clip skip 2, and VAE baked in.",
+        "No CFG recommendation is published; CFG is omitted. Hires.fix guidance: R-ESRGAN 4x+ or 4k-UltraSharp, 10 hires steps, denoise 0.34-0.45, upscale 1.5-2.",
+        "Euler a scheduler is not specified by the source; DPM++ 2M Karras is paired with the Karras scheduler."
+      ],
+      "bestFor": [
+        "realistic and cartoon hybrids",
+        "2.5D character and fantasy imagery",
+        "sci-fi and varied concepts"
+      ],
+      "tags": [
+        "basemodel",
+        "fantasy",
+        "woman",
+        "realistic",
+        "cartoon",
+        "scifi",
+        "2.5d",
+        "base model",
+        "sdxl",
+        "male"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/125907?modelVersionId=686204",
+      "minSteps": 30,
+      "maxSteps": 55,
+      "minWidth": 1216,
+      "maxWidth": 1216,
+      "minHeight": 832,
+      "maxHeight": 832,
+      "samplerSettings": [
+        {
+          "sampler": "euler_ancestral",
+          "scheduler": null
+        },
+        {
+          "sampler": "dpmpp_2m",
+          "scheduler": "karras"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

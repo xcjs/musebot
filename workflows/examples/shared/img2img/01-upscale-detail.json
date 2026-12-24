@@ -1,5 +1,30 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Detail-oriented 4x image upscaling workflow using the 4x-Nomos8kSCHAT-L HAT-L super-resolution model.",
+        "Author model card and OpenModelDB list Release Date 2023-06-30; GitHub release tag 4xNomos8kSCHAT was published 2024-04-24.",
+        "Architecture HAT-L, 4x scale, RGB; author Philip Hofmann / Helaman; license CC-BY-4.0; trained on Nomos8k_sfw (6,118 images), 132,000 iterations, batch 4, HR 256, OTF JPEG compression/blur; ONNX FP16 154.1 MB and PTH 316.2 MB downloads.",
+        "CFG, step, resolution, and sampler fields are omitted: this is a deterministic super-resolution model, not a diffusion sampler.",
+        "Model is large and upscaling can be slow and resource-intensive."
+      ],
+      "bestFor": [
+        "4x photo upscaling with realistic detail",
+        "Photos with JPEG compression and blur",
+        "Anime, restoration, and general realistic upscaling"
+      ],
+      "tags": [
+        "upscale",
+        "super-resolution",
+        "4x",
+        "HAT",
+        "HAT-L",
+        "4x-Nomos8kSCHAT-L",
+        "CC-BY-4.0"
+      ],
+      "modelReleaseDate": "2023-06-30",
+      "sourceUrl": "https://openmodeldb.info/models/4x-Nomos8kSCHAT-L"
+    },
     "label": "🔍📷",
     "title": "Detail Upscale",
     "helpText": "Use machine learning to enlarge a detailed or realistic image."

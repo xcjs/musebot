@@ -149,7 +149,19 @@ arrives — renders are still queue-native task segments.
   created with `comfyui_create_workflow` during the active run (that creation
   permit is in-memory and resets on restart or deletion). Readonly protection
   also covers anything the agent locked with `file_mark_readonly` — one-way,
-  validation-gated. `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
+  validation-gated. Workflows may carry a `$musebotDefaults.metadata` guidance
+  object (`description` as an array of guidance/notes lines, bestFor, tags,
+  min/max cfgScale/steps/width/height/duration/bpm, acceptable samplerSettings
+  permutations, `modelReleaseDate` as an ISO-8601 base-model-family date such
+  as `2024-10-22`, and `sourceUrl` for the primary online source). Metadata is
+  for agent planning only and is never substituted into Handlebars template
+  variables; `minNum`/`maxNum` are intentionally omitted because attachment
+  count is controlled by Discord. Validation checks metadata ranges, the
+  release date format, and the source URL. `comfyui_list_workflows` and
+  `comfyui_read_workflow` expose metadata, `comfyui_workflow_metadata` returns a
+  workflow's guidance block, new scaffolds include a metadata template, and
+  `comfyui_validate_workflow` reports `Metadata: ...` problems.
+  `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
   `comfyui_fetch_results` / `comfyui_system_stats` / `comfyui_estimate`.
   Large workflow templates and model/node listings (over 30,000 characters) are
   stored in full in the channel media store and returned as an excerpt plus a

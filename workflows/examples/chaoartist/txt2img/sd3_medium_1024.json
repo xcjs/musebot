@@ -1,5 +1,38 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Stable Diffusion 3.5 Medium text-to-image workflow targeting 1024-class output using the 2.5B MMDiT-X model designed for consumer hardware.",
+        "CFG range 1-10 and API default 4 are documented by the Stability AI API for Large/Medium; the SD 3.5 Medium model-card Diffusers example uses guidance_scale 4.5.",
+        "No official step min/max is published on the model card; model-card example uses 40 steps, while the official ComfyUI Hub SD3.5 Simple workflow defaults to 20 steps.",
+        "Medium supports 0.25-2 MP and was trained progressively through 256, 512, 768, 1024, and 1440 resolution with mixed aspect ratios; no per-axis numeric min/max bounds are published, so width/height fields are omitted.",
+        "Medium recommends Skip Layer Guidance for better structure and anatomy coherency; T5 prompts over 256 tokens may show edge artifacts. The 1024 filename indicates a 1024-class target.",
+        "Sampler euler + sgm_uniform is from the official ComfyUI Hub SD3.5 workflow (20 steps, CFG 4.01)."
+      ],
+      "bestFor": [
+        "Consumer-hardware text-to-image around 1 MP",
+        "Flexible resolutions from 0.25 to 2 MP",
+        "Artwork, design, and custom fine-tuning"
+      ],
+      "tags": [
+        "text-to-image",
+        "Stable-Diffusion-3.5-Medium",
+        "2.5B",
+        "MMDiT-X",
+        "open-weights",
+        "Stability-Community-License"
+      ],
+      "modelReleaseDate": "2024-10-29",
+      "sourceUrl": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium",
+      "minCfgScale": 1,
+      "maxCfgScale": 10,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "sgm_uniform"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

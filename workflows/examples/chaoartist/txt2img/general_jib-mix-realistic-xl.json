@@ -1,5 +1,36 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Jib Mix Realistic XL v16.0 - Aphrodite: merge of realistic SDXL models with artistic models for style and consistency; v16 emphasizes a more photographic default look, background detail, prompt following, and tasteful NSFW.",
+        "Model page recommends DPM++ 2M Karras with 8-35 steps and CFG 2-5 (author often uses CFG 3).",
+        "Alternative: with DPM++ SDE (scheduler unspecified) steps can go as low as 4 with CFG 2.2."
+      ],
+      "bestFor": [
+        "photorealistic portraits and people",
+        "realistic scenes and artistic styles"
+      ],
+      "tags": [
+        "base model",
+        "realistic"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/194768?modelVersionId=1031794",
+      "minCfgScale": 2,
+      "maxCfgScale": 5,
+      "minSteps": 8,
+      "maxSteps": 35,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_2m",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "dpmpp_sde",
+          "scheduler": null
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

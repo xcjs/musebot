@@ -1,5 +1,51 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "WildCardX-XL-Fusion FUSION: artistic/creative photorealistic-fusion model, less sharp and lower contrast than FUSION OG; author suggests keeping both depending on the project.",
+        "Model page lists steps >20-100 (min/max 20/100 represent that published bound), CFG as '3, 5-20' (bounds 3-20), sampler any but good with Euler a or DPM++ 2M Karras, and size 800x1024 or larger (minWidth/minHeight only; no max size).",
+        "Euler a scheduler is not specified; DPM++ 2M Karras uses the Karras scheduler. Clip skip 1-2."
+      ],
+      "bestFor": [
+        "artistic and creative fusion imagery",
+        "photorealistic and stylized art",
+        "unconventional styles and concepts"
+      ],
+      "tags": [
+        "wow",
+        "anime",
+        "art",
+        "photorealistic",
+        "chaos",
+        "colorful",
+        "stylized",
+        "wild",
+        "sdxl",
+        "base model",
+        "mix",
+        "illustration",
+        "merge",
+        "fantasy"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/267728?modelVersionId=301874",
+      "minCfgScale": 3,
+      "maxCfgScale": 20,
+      "minSteps": 20,
+      "maxSteps": 100,
+      "minWidth": 800,
+      "minHeight": 1024,
+      "samplerSettings": [
+        {
+          "sampler": "euler_ancestral",
+          "scheduler": null
+        },
+        {
+          "sampler": "dpmpp_2m",
+          "scheduler": "karras"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

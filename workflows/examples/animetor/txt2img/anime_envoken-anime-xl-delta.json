@@ -1,5 +1,40 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Envoken Anime XL delta v1.0: SDXL anime model for consistent-style anime characters/waifus with minimal prompting, also supporting males and humanoids; baked VAE.",
+        "Model page recommends DPM++2M SGM Uniform (other samplers work fine), 23 steps as the sweet spot for DPM++2M, 896x1152, and CFG 7; lower CFG can work well.",
+        "Hires.fix guidance: 4xRealisticrescaler_1000000G, 18 steps, 0.3 denoise, 1.75 upscale."
+      ],
+      "bestFor": [
+        "anime character illustrations",
+        "consistent-style anime art",
+        "SFW and NSFW anime concepts"
+      ],
+      "tags": [
+        "girls",
+        "woman",
+        "anime",
+        "base model",
+        "humanoid"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/722556?modelVersionId=807928",
+      "minCfgScale": 7,
+      "maxCfgScale": 7,
+      "minSteps": 23,
+      "maxSteps": 23,
+      "minWidth": 896,
+      "maxWidth": 896,
+      "minHeight": 1152,
+      "maxHeight": 1152,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_2m",
+          "scheduler": "sgm_uniform"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

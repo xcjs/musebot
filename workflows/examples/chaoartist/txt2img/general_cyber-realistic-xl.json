@@ -1,5 +1,43 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "CyberRealistic XL v5.3: super clean, sharp photorealism model for portraits and photorealistic scenes; VAE baked in.",
+        "Model page recommends DPM++ 2M SDE Karras, 30+ steps, CFG 3-5, resolution 832x1216 or 896x1152, clip skip 1, and baked VAE.",
+        "Published dimensions are the two pairs 832x1216 and 896x1152; min/max width and height bounds those pairs.",
+        "Upscale 1.5 with denoise 0.3-0.35; v5.3 note recommends shorter negative prompts."
+      ],
+      "bestFor": [
+        "photorealism",
+        "portraits and people",
+        "clean realistic imagery"
+      ],
+      "tags": [
+        "photorealisic",
+        "realistic",
+        "woman",
+        "girls",
+        "lora",
+        "base model",
+        "man",
+        "photorealistic"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/312530?modelVersionId=1609607",
+      "minCfgScale": 3,
+      "maxCfgScale": 5,
+      "minSteps": 30,
+      "minWidth": 832,
+      "maxWidth": 896,
+      "minHeight": 1152,
+      "maxHeight": 1216,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_2m_sde",
+          "scheduler": "karras"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

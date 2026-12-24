@@ -1,5 +1,36 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "FLUX.1 Kontext [dev] contextual image-editing workflow using the 12B rectified-flow transformer to apply text instructions to an existing image while maintaining character, style, and object consistency.",
+        "Documented guidance_scale is 2.5 (HF Diffusers example and ComfyUI FluxGuidance 2.5); no official open-weight min/max is published, so numeric CFG fields are omitted.",
+        "Official Flux repo example uses 30 steps; official ComfyUI template uses 20 steps; no official open-weight min/max is published, so numeric step fields are omitted.",
+        "Resolution is fixed at about 1 MP with default 1024x1024, aspect ratios from 3:7 to 7:3, and dimensions adjusted to multiples of 32; no per-axis pixel range is documented, so width/height fields are omitted.",
+        "Official ComfyUI template uses euler + simple with KSampler CFG 1 and FluxGuidance 2.5."
+      ],
+      "bestFor": [
+        "Instruction-based image editing",
+        "Character, style, and object consistency across edits",
+        "Iterative multi-turn refinement with minimal visual drift"
+      ],
+      "tags": [
+        "image-editing",
+        "contextual-img2img",
+        "FLUX.1-Kontext-dev",
+        "12B",
+        "rectified-flow",
+        "guidance-distilled",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2025-06-26",
+      "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev",
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "seed": -1,
     "steps": 20,
     "cfgScale": 2.5,

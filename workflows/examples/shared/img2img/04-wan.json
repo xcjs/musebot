@@ -1,5 +1,40 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Wan 2.1 I2V 14B 480p image-to-video workflow using the 14B flow-matching diffusion transformer to animate a first-frame image at 480P.",
+        "Official I2V Diffusers/Gradio example uses guidance_scale 5.0 and 40 steps; official ComfyUI Hub Wan 2.1 I2V template defaults to 20 steps and CFG 6. No official min/max CFG or step ranges are published, so numeric CFG/step fields are omitted.",
+        "Official Diffusers example uses UniPCMultistepScheduler with flow_prediction, use_flow_sigmas, and flow_shift=3.0 for 480P; ComfyUI template uses uni_pc + simple with shift 3.",
+        "480P canonical size is 832x480; aspect ratio follows the input image; no explicit per-axis numeric bounds are published, so width/height fields are omitted.",
+        "Duration is 81 frames at 16 fps, approximately 5.06 seconds (about 5 s); minDuration/maxDuration use the documented 5-second clip length.",
+        "This I2V-14B-480P checkpoint supports 480P only; 720P uses the separate Wan2.1-I2V-14B-720P checkpoint."
+      ],
+      "bestFor": [
+        "480P image-to-video animation from a first frame",
+        "Short 5-second clips with Chinese or English prompts",
+        "Fast 480P generation relative to larger 720P models"
+      ],
+      "tags": [
+        "image-to-video",
+        "Wan2.1",
+        "I2V-14B-480P",
+        "14B",
+        "480P",
+        "flow-matching",
+        "open-weights",
+        "Apache-2.0"
+      ],
+      "modelReleaseDate": "2025-02-25",
+      "sourceUrl": "https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-480P",
+      "minDuration": 5,
+      "maxDuration": 5,
+      "samplerSettings": [
+        {
+          "sampler": "uni_pc",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "label": "🎥",
     "title": "Animate",
     "helpText": "Animate the image into a 5 second video using an image to video model.",

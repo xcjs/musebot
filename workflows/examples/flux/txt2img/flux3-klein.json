@@ -119,6 +119,37 @@
     }
   },
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "FLUX.3 Image Klein workflow using Black Forest Labs' 5.6B open-weights image transformer for text-to-image generation, instruction editing, multi-reference composition, and bounding-box layout control.",
+        "Two checkpoints exist: Klein Distilled defaults to 16 steps at CFG 1/no guidance (ComfyUI supports 4-16 steps); Klein Base defaults to 50 steps, with CFG 3.5 in BFL docs but CFG 4 in the GitHub overview table.",
+        "The exact checkpoint variant used by this workflow was not verified; CFG and step numeric ranges are omitted because applying Distilled or Base settings would be ambiguous.",
+        "BFL docs: up to 4K output; API resolution presets run from 768sq to 4k, width/height start at 64 px; ComfyUI templates resize references to about 1 MP and edit outputs follow the first reference by default. Per-axis numeric bounds are not published, so width/height fields are omitted.",
+        "Always running the prompt upsampler is recommended by BFL; FLUX Kommunity License."
+      ],
+      "bestFor": [
+        "Fast local image generation and editing with open weights",
+        "Multi-reference composition and instruction-driven edits",
+        "Layout control with bounding boxes"
+      ],
+      "tags": [
+        "text-to-image",
+        "image-editing",
+        "FLUX.3-Image-Klein",
+        "5.6B",
+        "multi-reference",
+        "bounding-box",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2026-10-15",
+      "sourceUrl": "https://docs.bfl.ai/flux_3/flux3_image_klein",
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

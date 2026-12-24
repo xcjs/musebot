@@ -61,12 +61,23 @@ describe('ComfyUiCreateWorkflowTool', () => {
 
     const filePath = join(workspace, 'workflows', 'txt2img', 'my-portrait-lora.json');
     const scaffold = JSON.parse(readFileSync(filePath, 'utf8')) as {
-      $musebotDefaults: { prompt: string; workflow: string; steps: number }
+      $musebotDefaults: {
+        prompt: string;
+        workflow: string;
+        steps: number;
+        metadata: { description: string[]; bestFor: string[]; tags: string[]; samplerSettings: unknown[] };
+      };
     };
 
     expect(scaffold.$musebotDefaults.prompt).toBe('a cozy portrait');
     expect(scaffold.$musebotDefaults.workflow).toBe('txt2img/my-portrait-lora');
     expect(scaffold.$musebotDefaults.steps).toBe(24);
+    expect(scaffold.$musebotDefaults.metadata).toEqual({
+      description: [],
+      bestFor: [],
+      tags: [],
+      samplerSettings: []
+    });
 
     const duplicate = await tool.execute({ name: 'my-portrait-lora', featureType: 'txt2img' }, makeContext());
     expect(duplicate.ok).toBe(false);

@@ -1,5 +1,39 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Quantized FLUX.2 [dev] wallpaper text-to-image workflow using the 32B rectified-flow transformer with text-to-image and single/multi-reference editing capabilities.",
+        "Model-card Diffusers example uses guidance_scale 4 and 50 steps, with 28 steps described as a good trade-off; no official min/max for FLUX.2 [dev] is published, so CFG and step numeric fields are omitted. BFL's 1.5-10 guidance range applies to FLUX.2 [flex], not [dev].",
+        "Resolution guidance: minimum 64x64, maximum 4 MP total (e.g. 2048x2048), dimensions multiples of 16, recommended up to about 2 MP for most uses; no single per-axis maximum is documented, so maxWidth/maxHeight are omitted.",
+        "Recommended maximum about 6 reference images; sampler euler + Flux2Scheduler is the official ComfyUI docs/grid pair.",
+        "The q8 filename indicates a quantized variant; exact quantization format was not independently verified beyond the workflow name."
+      ],
+      "bestFor": [
+        "Photorealistic wallpapers and high-resolution imagery",
+        "Text-to-image with strong lighting, materials, and typography",
+        "Multi-reference editing and product mockups"
+      ],
+      "tags": [
+        "text-to-image",
+        "FLUX.2-dev",
+        "32B",
+        "rectified-flow",
+        "multi-reference",
+        "wallpaper",
+        "Q8",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2025-11-25",
+      "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.2-dev",
+      "minWidth": 64,
+      "minHeight": 64,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "Flux2Scheduler"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

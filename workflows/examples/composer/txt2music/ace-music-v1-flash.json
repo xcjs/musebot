@@ -1,5 +1,43 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "ACE Music V1 Flash local-inference text-to-song workflow: looping Qwen3.5 2B planner, 2B flow-matching DiT, and convolutional decoder; generates complete songs up to 10 minutes at 48 kHz stereo.",
+        "Official model card: 0.08-600 s duration (auto-plan minimum 30 s when omitted; official template default max 60 s), 48 kHz stereo; official ComfyUI template uses CFG 1.0 and 15 steps; no broader CFG or step range is documented; API also documents an euler16 solver.",
+        "Sources: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_music_flash.json"
+      ],
+      "bestFor": [
+        "full songs from captions and lyrics",
+        "fast local song generation",
+        "multilingual vocals (30 languages)",
+        "instrumentals",
+        "score-guided ABC generation"
+      ],
+      "tags": [
+        "music generation",
+        "song generation",
+        "text-to-music",
+        "local inference",
+        "fast",
+        "30 languages",
+        "48 kHz stereo",
+        "ABC score planning"
+      ],
+      "modelReleaseDate": "2026-12-11",
+      "sourceUrl": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash",
+      "minCfgScale": 1,
+      "maxCfgScale": 1,
+      "minSteps": 15,
+      "maxSteps": 15,
+      "minDuration": 0.08,
+      "maxDuration": 600,
+      "samplerSettings": [
+        {
+          "sampler": "ab3",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "prompt": "",
     "prompt2": "",
     "promptNegative": "",

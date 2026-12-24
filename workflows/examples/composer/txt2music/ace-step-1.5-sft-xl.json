@@ -1,5 +1,42 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "ACE-Step 1.5 XL SFT 4B text-to-song workflow tuned for higher audio quality and CFG-based prompt-adherence control, generating 10-600 s songs at 48 kHz stereo.",
+        "Official model card: DiT CFG allowed 1.0-15.0 (typical 5.0-9.0, default 7.0; official template CFG 7); recommended 50 steps (typical overrides 30-60; official template 50), shift 3.0, euler/simple, duration 10-600 s.",
+        "Workflow caveat: current graph uses 8 steps and KSampler CFG 1 (Turbo-style); the cfgScale input drives planner LM CFG, not KSampler CFG.",
+        "Sources: https://huggingface.co/ACE-Step/acestep-v15-xl-sft and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_step1_5_xl_sft.json"
+      ],
+      "bestFor": [
+        "highest-quality songs",
+        "prompt-adherence and CFG tuning",
+        "detail-focused full songs and instrumentals"
+      ],
+      "tags": [
+        "music generation",
+        "songs",
+        "instrumentals",
+        "high quality",
+        "SFT",
+        "XL 4B",
+        "CFG",
+        "48 kHz stereo"
+      ],
+      "modelReleaseDate": "2026-04-02",
+      "sourceUrl": "https://huggingface.co/ACE-Step/acestep-v15-xl-sft",
+      "minCfgScale": 1,
+      "maxCfgScale": 15,
+      "minSteps": 30,
+      "maxSteps": 60,
+      "minDuration": 10,
+      "maxDuration": 600,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "prompt": "",
     "prompt2": "",
     "promptNegative": "",

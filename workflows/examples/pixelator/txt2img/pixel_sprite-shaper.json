@@ -1,5 +1,40 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Pixel Art Diffusion XL - Sprite Shaper: dedicated pixel-art SDXL checkpoint (V2/Sprite Shaper) with improved pixel-shape quality, detail, and vibrant color; VAE baked in.",
+        "Model page recommends steps 30-50, CFG values 4-12, and resolutions 1024x1024 (standard SDXL), 768x1024 (used in showcase), 16:9, 4:3, and 6:13; multiple discrete resolutions are listed, so numeric width/height ranges are omitted.",
+        "No sampler recommendation is published; samplerSettings is omitted.",
+        "Prompt guidance: put 'Pixel Art' at the start/beginning, use 16-bit/32-bit/64-bit terms when needed, keep prompts simple. Trigger words: pixel art, 64 bit, 32 bit, 16 bit.",
+        "Upscale denoise should not exceed 0.25; hires upscaler examples: 4x_foolhardy_Remacri or 4xUltraSharp; VAE XL_VAE_C and also stated as baked in."
+      ],
+      "bestFor": [
+        "pixel-art style images",
+        "game sprites and assets",
+        "profile pictures and animations"
+      ],
+      "tags": [
+        "pixel",
+        "pixel art",
+        "sprites",
+        "game art",
+        "2d",
+        "anime",
+        "illustration",
+        "asset creation",
+        "horror",
+        "fantasy",
+        "cyberpunk",
+        "sdxl",
+        "trained merge"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/277680?modelVersionId=364043",
+      "minCfgScale": 4,
+      "maxCfgScale": 12,
+      "minSteps": 30,
+      "maxSteps": 50
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

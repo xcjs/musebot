@@ -1,5 +1,37 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Stable Diffusion 3.5 Large text-to-image workflow using the 8.1B MMDiT model for high-quality imagery, typography, and complex prompt understanding.",
+        "CFG range 1-10 and API default 4 are documented by the Stability AI API for Large/Medium; the SD 3.5 Large model-card Diffusers example uses guidance_scale 3.5 (quantized example 4.5).",
+        "No official step min/max is published on the model card; model-card example uses 28 steps, while the official ComfyUI Hub SD3.5 Simple workflow defaults to 20 steps.",
+        "Ideal resolution is 1 MP (e.g. 1024x1024, 1344x768); no per-axis numeric min/max bounds are published, so width/height fields are omitted.",
+        "Sampler euler + sgm_uniform is from the official ComfyUI Hub SD3.5 workflow (20 steps, CFG 4.01)."
+      ],
+      "bestFor": [
+        "High-quality professional text-to-image at about 1 MP",
+        "Typography and complex prompt understanding",
+        "Artwork, design, and creative tooling"
+      ],
+      "tags": [
+        "text-to-image",
+        "Stable-Diffusion-3.5-Large",
+        "8.1B",
+        "MMDiT",
+        "open-weights",
+        "Stability-Community-License"
+      ],
+      "modelReleaseDate": "2024-10-22",
+      "sourceUrl": "https://huggingface.co/stabilityai/stable-diffusion-3.5-large",
+      "minCfgScale": 1,
+      "maxCfgScale": 10,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "sgm_uniform"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

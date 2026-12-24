@@ -1,5 +1,41 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "STOIQO NewReality XL PRO: photographic SDXL model fine-tuned for prompt adherence and refined lighting/image composition; refiner unnecessary, CLIP and VAE included.",
+        "Archived model description lists MAIN SAMPLER dpmpp_sde + Karras, CFG 2+ and steps 15+, with recommended CFG 4 and 30 steps.",
+        "Original CivitAI model page 161068 is deleted; sourceUrl points to the CivArchive mirror. Archived README: https://huggingface.co/Chroma111/CivitAI-Archive-2/raw/main/161068/690310/README.md",
+        "No resolution guidance is published; width/height fields are omitted. Refiner is unnecessary and CLIP/VAE are included."
+      ],
+      "bestFor": [
+        "photographic portraits and scenes",
+        "prompt-adherent composed images",
+        "lighting and image-composition control"
+      ],
+      "tags": [
+        "alienhaze",
+        "base model",
+        "lnhz",
+        "photo",
+        "photographic",
+        "photography",
+        "photorealistic",
+        "real",
+        "realism",
+        "realistic",
+        "stoiqo"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civarchive.com/models/161068?modelVersionId=690310",
+      "minCfgScale": 2,
+      "minSteps": 15,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_sde",
+          "scheduler": "karras"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",
