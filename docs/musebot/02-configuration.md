@@ -86,8 +86,8 @@ You must restart the bot for any changes to be applied.
   `50` means it responds to roughly half of the messages.
 * **Required:** No
 * **Type:** `Integer`
-* **Default:** `100`
-* **Values:** `1-100`
+* **Default:** `100` percent
+* **Values:** `1-100` percent
 
 #### `discord.privateMessageUsers`
 
@@ -261,7 +261,7 @@ earlier release.
   applies when `llm.embeddingModel` is set.
 * **Required:** No
 * **Type:** `Integer`
-* **Default:** `2000`
+* **Default:** `2000` characters
 
 #### `llm.reasoningViewLines`
 
@@ -273,7 +273,7 @@ earlier release.
   entirely.
 * **Required:** No
 * **Type:** `Integer`
-* **Default:** `25`
+* **Default:** `25` lines
 
 #### `llm.topK`
 
@@ -283,7 +283,7 @@ earlier release.
   of prompt length and latency.
 * **Required:** No
 * **Type:** `Integer`
-* **Default:** `5`
+* **Default:** `5` memories
 
 #### `llm.contextWindow`
 
@@ -306,7 +306,7 @@ earlier release.
   window.
 * **Required:** No
 * **Type:** `Number`
-* **Default:** `0.75`
+* **Default:** `0.75` (fraction of the context window)
 
 ### **Media Mode (ComfyUI/SwarmUI) Settings**
 
@@ -328,15 +328,15 @@ earlier release.
   to fail and be retried (subject to `taskQueue.numAttempts`).
 * **Required:** No
 * **Type:** `Number`
-* **Default:** `30`
+* **Default:** `30` minutes
 
 #### `comfyUi.guidanceScaleInterval`
 
-* **Description:** The interval step used when adjusting the guidance scale via
-  the +/− buttons in the media generation interface.
+* **Description:** The interval step, in CFG units, used when adjusting the
+  guidance scale via the +/− buttons in the media generation interface.
 * **Required:** No
 * **Type:** `Number`
-* **Default:** `0.5`
+* **Default:** `0.5` CFG units
 
 #### `multiModal.randomPrompts`
 
@@ -359,7 +359,7 @@ earlier release.
   Can be set globally in `global.taskQueue` or overridden per-bot.
 * **Required:** No
 * **Type:** `Integer`
-* **Default:** `10`
+* **Default:** `10` attempts
 
 #### `taskQueue.retryDelayMs`
 
@@ -368,7 +368,7 @@ earlier release.
   Can be set globally in `global.taskQueue` or overridden per-bot.
 * **Required:** No
 * **Type:** `Integer`
-* **Default:** `1000`
+* **Default:** `1000` milliseconds
 
 #### `taskQueue.strategy`
 

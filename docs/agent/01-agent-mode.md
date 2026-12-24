@@ -12,9 +12,10 @@ Enable it per bot in `config.jsonc`:
 Agent-mode settings are grouped under `bots[].agent.*` (per bot, alongside
 `bots[].llm` / `bots[].comfyUi`). The loop's iteration cap is configurable via
 `bots[].agent.maxIterations` (maximum LLM turns per conversational turn;
-default 8). Each LLM turn is bounded by `bots[].agent.turnTimeoutSeconds`
-(default 120; 0 disables) and failed turns retry `bots[].agent.turnRetries`
-times (default 2) on timeout, HTTP 5xx, or HTTP 429 with a short backoff —
+default 8 iterations). Each LLM turn is bounded by
+`bots[].agent.turnTimeoutSeconds` (default 120 seconds; 0 disables) and failed
+turns retry `bots[].agent.turnRetries` times (default 2 retries) on timeout,
+HTTP 5xx, or HTTP 429 with a short backoff —
 other client errors (4xx) fail
 the turn immediately. When the retry budget is exhausted (or a 4xx aborts the
 turn), the loop notifies the agent internally with a `turn_error` envelope —
@@ -65,8 +66,10 @@ arrives — renders are still queue-native task segments.
   UTF-8 text or decoded base64/hex data), and `media_release` (drop records to
   free budget; pinned job inputs are refused) operate on it; add/read results
   include a cleanup nudge. Limits live under `bots[].agent.mediaStore.*`
-  (`maxObjectMegabytes`, `maxChannelMegabytes`, `maxEntriesPerChannel`,
-  `maxTotalMegabytes`, `idleTtlMinutes`). Registry media is what `chat_reply`
+  (`maxObjectMegabytes` in megabytes, default 24 MB; `maxChannelMegabytes`
+  default 96 MB; `maxEntriesPerChannel` default 100 entries;
+  `maxTotalMegabytes` default 384 MB; `idleTtlMinutes` default 1440 minutes).
+  Registry media is what `chat_reply`
   attaches, `llm_analyze_media` inspects, and ComfyUI workflow bindings consume.
 - **Media delivery** — rendered media reaches the user only through
   `chat_reply` with media ids. Media-producing tools hint at this in their
@@ -158,8 +161,8 @@ arrives — renders are still queue-native task segments.
 - **Scratchpad** — ephemeral per-conversation notes (`scratchpad_write`,
   `scratchpad_read`, `scratchpad_clear`) the agent can use for plans and
   intermediate bookkeeping; notes are discarded when the task ends. Limits live
-  under `bots[].agent.scratchpad.*` (`maxValueChars`, `maxEntries`,
-  `maxTotalChars`).
+  under `bots[].agent.scratchpad.*` (`maxValueChars` default 4096 characters,
+  `maxEntries` default 20 notes, `maxTotalChars` default 8000 characters).
 
 ## Chaining tools and editing web images
 

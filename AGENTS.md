@@ -250,23 +250,23 @@ All configuration is via `config.jsonc` (or `config.json`), JSON5-parsed by
 | `bots[].llm.streamsResponse`               | Whether the LLM streams responses               |
 | `bots[].llm.timeoutMinutes`                | Max minutes to wait for a non-streamed LLM response (0 = wait indefinitely) |
 | `bots[].llm.embeddingModel`                | Embedding model name (enables long-term memory in chat mode) |
-| `bots[].llm.embeddingInputLimit`           | Embedding input chunk size in characters — oversized inputs are chunked and pooled, not truncated (default 2000) |
-| `bots[].llm.reasoningViewLines`            | Visible reasoning view line cap during streaming (default 25) |
-| `bots[].agent.maxIterations`               | Agent-loop iteration cap per conversational turn (default 8) |
-| `bots[].agent.turnTimeoutSeconds`          | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120; 0 disables) |
-| `bots[].agent.turnRetries`                 | Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2; other 4xx never retried) |
-| `bots[].agent.mediaStore.*`                | Per-channel media store limits (`maxObjectMegabytes`, `maxChannelMegabytes`, `maxEntriesPerChannel`, `maxTotalMegabytes`, `idleTtlMinutes`) |
-| `bots[].agent.scratchpad.*`                | Per-task scratchpad limits (`maxValueChars`, `maxEntries`, `maxTotalChars`) |
-| `bots[].agent.jobs.maxHistoryPerChannel`   | Settled agent job history retained per channel (default 100) |
-| `bots[].llm.topK`                          | Number of similar memories retrieved per prompt |
-| `bots[].llm.contextWindow`                 | Max context window in tokens (optional override; when unset, read from the host's catalog — Ollama `/api/show` or an OpenAI-compatible `/models` — falling back to 4096) |
-| `bots[].llm.contextCompressionThreshold`   | Fraction of the window that triggers compression |
+| `bots[].llm.embeddingInputLimit`           | Embedding input chunk size in characters — oversized inputs are chunked and pooled, not truncated (default 2000 characters) |
+| `bots[].llm.reasoningViewLines`            | Visible reasoning view line cap during streaming (default 25 lines) |
+| `bots[].agent.maxIterations`               | Agent-loop iteration cap per conversational turn (default 8 iterations) |
+| `bots[].agent.turnTimeoutSeconds`          | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120 seconds; 0 disables) |
+| `bots[].agent.turnRetries`                 | Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2 retries; other 4xx never retried) |
+| `bots[].agent.mediaStore.*`                | Per-channel media store limits (`maxObjectMegabytes` default 24 MB, `maxChannelMegabytes` default 96 MB, `maxEntriesPerChannel` default 100 entries, `maxTotalMegabytes` default 384 MB, `idleTtlMinutes` default 1440 minutes) |
+| `bots[].agent.scratchpad.*`                | Per-task scratchpad limits (`maxValueChars` default 4096 characters, `maxEntries` default 20 notes, `maxTotalChars` default 8000 characters) |
+| `bots[].agent.jobs.maxHistoryPerChannel`   | Settled agent job history retained per channel (default 100 jobs) |
+| `bots[].llm.topK`                          | Number of similar memories retrieved per prompt (default 5 memories) |
+| `bots[].llm.contextWindow`                 | Max context window in tokens (optional override; when unset, read from the host's catalog — Ollama `/api/show` or an OpenAI-compatible `/models` — falling back to 4096 tokens) |
+| `bots[].llm.contextCompressionThreshold`   | Fraction of the context window that triggers compression (0-1) |
 | `bots[].comfyUi.hosts`                     | Array of ComfyUI API URLs                       |
-| `bots[].comfyUi.timeoutMinutes`            | Per-task ComfyUI timeout                        |
-| `bots[].comfyUi.guidanceScaleInterval`    | Guidance scale adjustment step                  |
+| `bots[].comfyUi.timeoutMinutes`            | Per-task ComfyUI timeout in minutes             |
+| `bots[].comfyUi.guidanceScaleInterval`    | Guidance scale adjustment step in CFG units     |
 | `bots[].multiModal.randomPrompts`         | Random prompts for the randomize button         |
 | `global.taskQueue.numAttempts`             | Max retry attempts for tasks                    |
-| `global.taskQueue.retryDelayMs`            | Delay between task retries                      |
+| `global.taskQueue.retryDelayMs`            | Delay between task retries in milliseconds      |
 | `global.taskQueue.strategy`                | `"parallel"` or `"serial"`                      |
 | `global.taskQueue.forceSerialAcrossHosts` | With `"serial"`, tasks normally serialize per host; this flag forces strict serialization across all hosts |
 

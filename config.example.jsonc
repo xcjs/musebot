@@ -11,7 +11,8 @@
 
       // The delay in milliseconds between task retry attempts.
       // Required: Optional
-      // Default:  1000
+      // Unit:     milliseconds
+      // Default:  1000 ms
       // Type:     Integer
       "retryDelayMs": 1000,
 
@@ -65,7 +66,8 @@
       // If requiresMention is false, what percentage of the time should it respond?
       // Affects public responses only.
       // Required: Optional
-      // Default:  100
+      // Unit:     percent
+      // Default:  100%
       // Values:   1-100
       // Type:     Integer
       "responseRate": 100,
@@ -125,15 +127,17 @@
         // is allowed to run before being aborted. When the timeout elapses,
         // Musebot interrupts the workflow and disconnects the WebSocket.
         // Required: Optional
-        // Default:  30
+        // Unit:     minutes
+        // Default:  30 minutes
         // Type:     Number
         "timeoutMinutes": 30,
 
         // The interval used when adjusting the guidance scale (CFG) via the
         // guidance scale +/- buttons on generated media. Each click increases
-        // or decreases the CFG by this amount.
+        // or decreases the CFG by this amount, in CFG units.
         // Required: Optional
-        // Default:  0.5
+        // Unit:     CFG units
+        // Default:  0.5 CFG units
         // Type:     Number
         "guidanceScaleInterval": 0.5,
       },
@@ -211,7 +215,8 @@
         // aborting it. Set a positive value to cap how long a request may take
         // before it errors out and is retried.
         // Required: Optional
-        // Default:  0
+        // Unit:     minutes
+        // Default:  0 minutes (wait indefinitely)
         // Type:     Integer
         // "timeoutMinutes": 0,
 
@@ -231,7 +236,8 @@
         // embedding server accepts for a single input. Only applies when
         // embeddingModel is set.
         // Required: Optional
-        // Default:  2000
+        // Unit:     characters
+        // Default:  2000 characters
         // Type:     Integer
         // "embeddingInputLimit": 2000,
 
@@ -240,7 +246,8 @@
         // scrolls away, keeping the view bounded. Applies to streaming models
         // that emit reasoning.
         // Required: Optional
-        // Default:  25
+        // Unit:     lines
+        // Default:  25 lines
         // Type:     Integer
         // Set it to 0 to disable the reasoning view entirely.
         // "reasoningViewLines": 25,
@@ -248,7 +255,8 @@
         // The number of similar memories to retrieve from the vector store when
         // augmenting the LLM prompt. Only applies when embeddingModel is set.
         // Required: Optional
-        // Default:  5
+        // Unit:     memories
+        // Default:  5 memories
         // Type:     Integer
         // "topK": 5,
 
@@ -258,7 +266,8 @@
         // /api/show; OpenAI-compatible hosts via their /models catalog) and
         // falls back to 4096 otherwise.
         // Required: Optional
-        // Default:  (unset — auto-detect from the host catalog, otherwise 4096)
+        // Unit:     tokens
+        // Default:  (unset — auto-detect from the host catalog, otherwise 4096 tokens)
         // Type:     Integer
         // "contextWindow": 4096,
 
@@ -266,7 +275,8 @@
         // compresses the conversation context into a summary. For example, 0.75
         // means compression triggers when token count reaches 75% of the window.
         // Required: Optional
-        // Default:  0.75
+        // Unit:     fraction of context window
+        // Default:  0.75 (75% of the context window)
         // Type:     Number
         // "contextCompressionThreshold": 0.75
       },
@@ -276,7 +286,8 @@
       // "agent": {
       //   // Maximum number of agent-loop LLM turns per conversational turn.
       //   // Required: Optional
-      //   // Default:  8
+      //   // Unit:     iterations
+      //   // Default:  8 iterations
       //   // Type:     Integer
       //   "maxIterations": 8,
       //
@@ -286,7 +297,8 @@
       //   // agent task indefinitely. Set it to 0 to disable the per-turn
       //   // timeout entirely.
       //   // Required: Optional
-      //   // Default:  120
+      //   // Unit:     seconds
+      //   // Default:  120 seconds
       //   // Type:     Integer
       //   "turnTimeoutSeconds": 120,
       //
@@ -294,42 +306,55 @@
       //   // HTTP 5xx, or HTTP 429) with a short backoff. Other 4xx client
       //   // errors are never retried.
       //   // Required: Optional
-      //   // Default:  2
+      //   // Unit:     retries
+      //   // Default:  2 retries
       //   // Type:     Integer
       //   "turnRetries": 2,
       //
       //   // Per-channel persistent in-memory media store limits.
       //   "mediaStore": {
       //     // Maximum size of a single stored object in megabytes.
-      //     // Default: 24
+      //     // Unit:     megabytes
+      //     // Default:  24 MB
       //     "maxObjectMegabytes": 24,
       //     // Maximum total size held by one channel's store in megabytes.
-      //     // Default: 96
+      //     // Unit:     megabytes
+      //     // Default:  96 MB
       //     "maxChannelMegabytes": 96,
       //     // Maximum number of entries held by one channel's store.
-      //     // Default: 100
+      //     // Unit:     entries
+      //     // Default:  100 entries
       //     "maxEntriesPerChannel": 100,
       //     // Maximum total size held across all channels for this bot in megabytes.
-      //     // Default: 384
+      //     // Unit:     megabytes
+      //     // Default:  384 MB
       //     "maxTotalMegabytes": 384,
       //     // Idle entries untouched for this many minutes are evicted
       //     // (0 disables idle eviction).
-      //     // Default: 1440 (24 hours)
+      //     // Unit:     minutes
+      //     // Default:  1440 minutes (24 hours)
       //     "idleTtlMinutes": 1440
       //   },
       //
       //   // Per-task scratchpad limits.
       //   "scratchpad": {
-      //     // Default: 4096
+      //     // Maximum characters in a single scratchpad note.
+      //     // Unit:     characters
+      //     // Default:  4096 characters
       //     "maxValueChars": 4096,
-      //     // Default: 20
+      //     // Maximum number of scratchpad notes.
+      //     // Unit:     notes
+      //     // Default:  20 notes
       //     "maxEntries": 20,
-      //     // Default: 8000
+      //     // Maximum total characters across all scratchpad notes.
+      //     // Unit:     characters
+      //     // Default:  8000 characters
       //     "maxTotalChars": 8000
       //   },
       //
       //   // Task-queue job history retained per channel.
-      //   // Default: 100
+      //   // Unit:     jobs
+      //   // Default:  100 jobs
       //   "jobs": {
       //     "maxHistoryPerChannel": 100
       //   }

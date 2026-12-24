@@ -34,11 +34,15 @@ export interface IBotConfig {
     streamsResponse: boolean;
     timeoutMinutes?: number;
     embeddingModel?: string;
+    /** Embedding input chunk size in characters (default 2000 characters). */
     embeddingInputLimit?: number;
+    /** Number of similar memories retrieved per prompt (default 5 memories). */
     topK?: number;
+    /** Maximum context window in tokens. */
     contextWindow?: number;
+    /** Fraction of the context window that triggers compression. */
     contextCompressionThreshold?: number;
-    /** Maximum number of reasoning lines shown in the streaming reasoning view (default 25). */
+    /** Maximum number of reasoning lines shown in the streaming reasoning view (default 25 lines). */
     reasoningViewLines?: number;
   };
 
