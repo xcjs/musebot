@@ -94,6 +94,8 @@ function createMockConfigurationService(overrides: Partial<IConfigurationService
     agentScratchpadMaxEntries: 20,
     agentScratchpadMaxTotalChars: 8192,
     agentJobMaxHistoryPerChannel: 100,
+    agentJobEventMaxDeliveryAttempts: 3,
+    agentJobEventRetryDelaySeconds: 30,
     agentRecentChannelMessages: 10,
     agentContextCharBudget: 80000,
     agentDestructiveToolRoleIds: [],

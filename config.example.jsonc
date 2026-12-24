@@ -359,6 +359,19 @@
       //     "maxHistoryPerChannel": 100
       //   },
       //
+      //   // Job-completion event delivery retries and poison-event quarantine.
+      //   "jobEvents": {
+      //     // Maximum event-turn delivery attempts before the event is
+      //     // dead-lettered (0 = unlimited).
+      //     // Unit:     attempts
+      //     // Default:  3 attempts
+      //     "maxDeliveryAttempts": 3,
+      //     // Delay between delivery retries.
+      //     // Unit:     seconds
+      //     // Default:  30 seconds
+      //     "retryDelaySeconds": 30
+      //   },
+      //
       //   // Number of recent channel messages injected as context before each
       //   // normal agent turn (0 disables).
       //   // Unit:     messages

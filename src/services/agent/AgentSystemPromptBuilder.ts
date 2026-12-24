@@ -4,6 +4,7 @@
 // discipline).
 
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
+import { jobEventLimitsSummary, mediaStoreLimitsSummary, scratchpadLimitsSummary } from './AgentToolLimits.js';
 import { IAgentTool } from './tools/IAgentTool.js';
 
 export class AgentSystemPromptBuilder {
@@ -39,6 +40,23 @@ export class AgentSystemPromptBuilder {
       '',
       'Reply style: concise, markdown-friendly Discord output; attach media only via chat_reply with media ids from the channel media store (e.g. job_event resultStoreIds or media_list); stored media persists until media_release removes it, so clean up when appropriate.'
     ];
+
+    const configuration = services.configurationService;
+    base.push(
+      '',
+      'Runtime limits for this bot:',
+      `- Agent loop: max ${configuration.llmAgentMaxIterations} iterations per turn; turn timeout ${configuration.llmAgentTurnTimeoutSeconds} seconds; ${configuration.llmAgentTurnRetries} retries.`,
+      `- Context: keep recent ${configuration.agentRecentChannelMessages} channel message(s); deterministic compaction budget ${configuration.agentContextCharBudget} chars.`,
+      `- Media store: ${mediaStoreLimitsSummary(configuration)}.`,
+      `- Scratchpad: ${scratchpadLimitsSummary(configuration)}; channel-scoped and persistent until cleared or restart.`,
+      `- Jobs: retain ${configuration.agentJobMaxHistoryPerChannel} settled jobs per channel; job-event delivery: ${jobEventLimitsSummary(configuration)}.`,
+      configuration.agentDestructiveToolRoleIds.length > 0
+        ? `- Destructive tools require one of these guild role ids: ${configuration.agentDestructiveToolRoleIds.join(', ')}.`
+        : '- Destructive tools are not role-restricted.',
+      configuration.agentWriteToolRoleIds.length > 0
+        ? `- Write tools require one of these guild role ids: ${configuration.agentWriteToolRoleIds.join(', ')}.`
+        : '- Write tools are not role-restricted.'
+    );
 
     if (configured.length > 0) {
       base.push('', 'Instance instructions from configuration:', configured);

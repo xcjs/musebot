@@ -495,6 +495,8 @@ describe('ConfigurationService agent configuration', () => {
     expect(service.agentScratchpadMaxEntries).toBe(20);
     expect(service.agentScratchpadMaxTotalChars).toBe(8192);
     expect(service.agentJobMaxHistoryPerChannel).toBe(100);
+    expect(service.agentJobEventMaxDeliveryAttempts).toBe(3);
+    expect(service.agentJobEventRetryDelaySeconds).toBe(30);
     expect(service.agentRecentChannelMessages).toBe(10);
     expect(service.agentContextCharBudget).toBe(80000);
     expect(service.agentDestructiveToolRoleIds).toEqual([]);
@@ -540,6 +542,10 @@ describe('ConfigurationService agent configuration', () => {
       },
       jobs: {
         maxHistoryPerChannel: 7
+      },
+      jobEvents: {
+        maxDeliveryAttempts: 5,
+        retryDelaySeconds: 12
       }
     });
 
@@ -552,6 +558,8 @@ describe('ConfigurationService agent configuration', () => {
     expect(service.agentScratchpadMaxEntries).toBe(2);
     expect(service.agentScratchpadMaxTotalChars).toBe(300);
     expect(service.agentJobMaxHistoryPerChannel).toBe(7);
+    expect(service.agentJobEventMaxDeliveryAttempts).toBe(5);
+    expect(service.agentJobEventRetryDelaySeconds).toBe(12);
   });
 
   it('should accept zero for non-negative integer agent settings', (): void => {
@@ -560,9 +568,12 @@ describe('ConfigurationService agent configuration', () => {
       turnTimeoutSeconds: 0,
       turnRetries: 0,
       mediaStore: { idleTtlMinutes: 0 },
-      scratchpad: { maxEntries: 0 }
+      scratchpad: { maxEntries: 0 },
+      jobEvents: { maxDeliveryAttempts: 0, retryDelaySeconds: 0 }
     });
 
+    expect(service.agentJobEventMaxDeliveryAttempts).toBe(0);
+    expect(service.agentJobEventRetryDelaySeconds).toBe(0);
     expect(service.llmAgentMaxIterations).toBe(0);
     expect(service.llmAgentTurnTimeoutSeconds).toBe(0);
     expect(service.llmAgentTurnRetries).toBe(0);
@@ -583,6 +594,8 @@ describe('ConfigurationService agent configuration', () => {
     { label: 'negative agent.scratchpad.maxEntries', agent: { scratchpad: { maxEntries: -1 } }, path: 'agent.scratchpad.maxEntries' },
     { label: 'non-integer agent.scratchpad.maxTotalChars', agent: { scratchpad: { maxTotalChars: 100.5 } }, path: 'agent.scratchpad.maxTotalChars' },
     { label: 'negative agent.jobs.maxHistoryPerChannel', agent: { jobs: { maxHistoryPerChannel: -1 } }, path: 'agent.jobs.maxHistoryPerChannel' },
+    { label: 'negative agent.jobEvents.maxDeliveryAttempts', agent: { jobEvents: { maxDeliveryAttempts: -1 } }, path: 'agent.jobEvents.maxDeliveryAttempts' },
+    { label: 'non-integer agent.jobEvents.retryDelaySeconds', agent: { jobEvents: { retryDelaySeconds: 1.5 } }, path: 'agent.jobEvents.retryDelaySeconds' },
     { label: 'negative agent.recentChannelMessages', agent: { recentChannelMessages: -1 }, path: 'agent.recentChannelMessages' },
     { label: 'non-integer agent.maxContextChars', agent: { maxContextChars: 100.5 }, path: 'agent.maxContextChars' },
     { label: 'non-array agent.destructiveToolRoleIds', agent: { destructiveToolRoleIds: 'role-1' }, path: 'agent.destructiveToolRoleIds' },

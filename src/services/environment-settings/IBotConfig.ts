@@ -79,6 +79,13 @@ export interface IBotConfig {
     jobs?: {
       maxHistoryPerChannel?: number;
     };
+    /** Job-event delivery retry and dead-letter settings. */
+    jobEvents?: {
+      /** Maximum delivery attempts before an event is dead-lettered (default 3; 0 = unlimited). */
+      maxDeliveryAttempts?: number;
+      /** Delay between event-turn delivery retries in seconds (default 30 seconds). */
+      retryDelaySeconds?: number;
+    };
     /** Number of prior channel messages injected into each agent turn (default 10; 0 disables). */
     recentChannelMessages?: number;
     /** Serialized context character budget before deterministic compaction (default 80000 characters). */

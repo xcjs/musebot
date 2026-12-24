@@ -50,4 +50,52 @@ describe('AgentMediaStore channel scratchpad', () => {
     expect(store.peekJobEvents('channel-1').map(event => event.id)).toEqual([second.id]);
     expect(store.peekJobEvents('channel-2')).toEqual([]);
   });
+
+  it('serializes operations per channel and allows other channels independently', async (): Promise<void> => {
+    const store = makeStore();
+    const order: string[] = [];
+    let releaseFirst: (() => void) | null = null;
+
+    const first = store.runExclusive('channel-1', async (): Promise<void> => {
+      order.push('first-start');
+      await new Promise<void>(resolve => { releaseFirst = resolve; });
+      order.push('first-end');
+    });
+    const second = store.runExclusive('channel-1', (): Promise<void> => {
+      order.push('second');
+      return Promise.resolve();
+    });
+    const other = store.runExclusive('channel-2', (): Promise<void> => {
+      order.push('other');
+      return Promise.resolve();
+    });
+
+    await other;
+    expect(order).toEqual(['first-start', 'other']);
+    releaseFirst?.();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first-start', 'other', 'first-end', 'second']);
+  });
+
+  it('tracks delivery attempts and moves poison events to the dead-letter list', (): void => {
+    const store = makeStore();
+    const event = store.appendJobEvent('channel-1', {
+      jobId: 'job-poison', kind: 'comfyui_render', status: 'completed', resultStoreIds: []
+    });
+
+    const firstFailure = store.recordJobEventFailure('channel-1', [event.id], 2);
+    expect(firstFailure.retrying).toHaveLength(1);
+    expect(firstFailure.deadLettered).toEqual([]);
+    expect(store.peekJobEvents('channel-1')[0]).toMatchObject({ deliveryAttempts: 1 });
+
+    const secondFailure = store.recordJobEventFailure('channel-1', [event.id], 2);
+    expect(secondFailure.retrying).toEqual([]);
+    expect(secondFailure.deadLettered).toHaveLength(1);
+    expect(store.peekJobEvents('channel-1')).toEqual([]);
+    expect(store.getDeadLetterJobEvents('channel-1')[0]).toMatchObject({
+      jobId: 'job-poison',
+      deliveryAttempts: 2,
+      deadLetterReason: 'Event delivery failed after 2 attempt(s).'
+    });
+  });
 });

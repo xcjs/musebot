@@ -86,6 +86,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #scratchpad: Map<string, string>;
   readonly #comfyUiJobs: IAgentJobRecord[] = [];
   readonly #eventTurn: boolean;
+  readonly #onEventDeliveryFailed?: (eventIds: string[]) => void;
+  #pendingEventIds: string[] = [];
   #callerRolesPromise: Promise<Set<string>> | null = null;
 
   // Streaming availability for this task session (Decision 83): a stream
@@ -93,12 +95,13 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   // task keeps using the non-streamed turn transport afterward.
   #streamingAvailable = true;
 
-  constructor(services: IBotServiceContainer, message: DiscordMessage, options?: { eventTurn?: boolean }) {
+  constructor(services: IBotServiceContainer, message: DiscordMessage, options?: { eventTurn?: boolean; onEventDeliveryFailed?: (eventIds: string[]) => void }) {
     super(services);
     this.logger = services.getLogger('AgentLoopTask');
     this.#services = services;
     this.#message = message;
     this.#eventTurn = options?.eventTurn === true;
+    this.#onEventDeliveryFailed = options?.onEventDeliveryFailed;
     this.#replyService = services.getReplyService();
     this.#attachmentService = new DiscordAttachmentService();
     this.#mediaStoreHandle = services.agentMediaStore.getChannelHandle(message.channelId);
@@ -107,12 +110,26 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   }
 
   override async process(): Promise<void> {
+    await this.#services.agentMediaStore.runExclusive(this.#message.channelId, async () => {
+      try {
+        await this.#processLocked();
+      } catch (error) {
+        if (this.#pendingEventIds.length > 0) {
+          this.#onEventDeliveryFailed?.(this.#pendingEventIds);
+        }
+        throw error;
+      }
+    });
+  }
+
+  async #processLocked(): Promise<void> {
     await super.process();
 
     const pendingEvents = this.#services.agentMediaStore.peekJobEvents(this.#message.channelId);
     if (this.#eventTurn && pendingEvents.length === 0) {
       return;
     }
+    this.#pendingEventIds = pendingEvents.map(event => event.id);
 
     const registry = new AgentToolRegistry(this.#services);
     const tools = registry.buildTools();
@@ -317,6 +334,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         this.#message.channelId,
         pendingEvents.map(event => event.id)
       );
+    } else if (pendingEvents.length > 0) {
+      this.#onEventDeliveryFailed?.(pendingEvents.map(event => event.id));
     }
   }
 

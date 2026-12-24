@@ -26,6 +26,10 @@ export interface IAgentStoreJobEvent {
     username?: string;
   } | null;
   createdAt: string;
+  deliveryAttempts?: number;
+  lastAttemptAt?: string;
+  deadLetteredAt?: string;
+  deadLetterReason?: string;
 }
 
 interface IChannelState {
@@ -33,6 +37,7 @@ interface IChannelState {
   readonly map: Map<string, IMediaRecord>;
   readonly pins: Map<string, Set<string>>;
   readonly events: IAgentStoreJobEvent[];
+  readonly deadLetters: IAgentStoreJobEvent[];
   readonly scratchpad: Map<string, string>;
   nextId: number;
   handle: ChannelMediaStoreHandle | null;
@@ -42,6 +47,7 @@ export class AgentMediaStore {
   readonly #config: IConfigurationService;
   readonly #logger: ILogger | null;
   readonly #channels = new Map<string, IChannelState>();
+  readonly #channelLocks = new Map<string, Promise<void>>();
   #eventCounter = 1;
 
   constructor(config: IConfigurationService, logger?: ILogger) {
@@ -85,6 +91,64 @@ export class AgentMediaStore {
 
   peekJobEvents(channelId: string): IAgentStoreJobEvent[] {
     return this.#state(channelId).events.slice();
+  }
+
+  async runExclusive<T>(channelId: string, operation: () => Promise<T>): Promise<T> {
+    const previous = this.#channelLocks.get(channelId) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve): void => { release = resolve; });
+    const chained = previous.then(() => gate, () => gate);
+    this.#channelLocks.set(channelId, chained);
+    await previous.catch(() => undefined);
+    try {
+      return await operation();
+    } finally {
+      release();
+      if (this.#channelLocks.get(channelId) === chained) {
+        this.#channelLocks.delete(channelId);
+      }
+    }
+  }
+
+  recordJobEventFailure(
+    channelId: string,
+    eventIds: readonly string[],
+    maxAttempts: number
+  ): { retrying: IAgentStoreJobEvent[]; deadLettered: IAgentStoreJobEvent[] } {
+    const state = this.#state(channelId);
+    const ids = new Set(eventIds);
+    const now = new Date().toISOString();
+    const retrying: IAgentStoreJobEvent[] = [];
+    const deadLettered: IAgentStoreJobEvent[] = [];
+    for (const event of state.events) {
+      if (!ids.has(event.id)) {
+        continue;
+      }
+      event.deliveryAttempts = (event.deliveryAttempts ?? 0) + 1;
+      event.lastAttemptAt = now;
+      if (maxAttempts > 0 && event.deliveryAttempts >= maxAttempts) {
+        event.deadLetteredAt = now;
+        event.deadLetterReason = `Event delivery failed after ${event.deliveryAttempts} attempt(s).`;
+        state.deadLetters.push(event);
+        deadLettered.push(event);
+      } else {
+        retrying.push(event);
+      }
+    }
+    if (deadLettered.length > 0) {
+      const deadIds = new Set(deadLettered.map(event => event.id));
+      for (let index = state.events.length - 1; index >= 0; index--) {
+        const event = state.events[index];
+        if (event !== undefined && deadIds.has(event.id)) {
+          state.events.splice(index, 1);
+        }
+      }
+    }
+    return { retrying, deadLettered };
+  }
+
+  getDeadLetterJobEvents(channelId: string): IAgentStoreJobEvent[] {
+    return this.#state(channelId).deadLetters.slice();
   }
 
   ackJobEvents(channelId: string, eventIds: readonly string[]): void {
@@ -149,6 +213,7 @@ export class AgentMediaStore {
       map: new Map<string, IMediaRecord>(),
       pins: new Map<string, Set<string>>(),
       events: [],
+      deadLetters: [],
       scratchpad: new Map<string, string>(),
       nextId: 1,
       handle: null

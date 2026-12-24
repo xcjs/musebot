@@ -258,6 +258,8 @@ All configuration is via `config.jsonc` (or `config.json`), JSON5-parsed by
 | `bots[].agent.mediaStore.*`                | Per-channel media store limits (`maxObjectMegabytes` default 24 MB, `maxChannelMegabytes` default 96 MB, `maxEntriesPerChannel` default 100 entries, `maxTotalMegabytes` default 384 MB, `idleTtlMinutes` default 1440 minutes) |
 | `bots[].agent.scratchpad.*`                | Per-channel scratchpad limits (`maxValueChars` default 4096 characters, `maxEntries` default 20 notes, `maxTotalChars` default 8192 characters) |
 | `bots[].agent.jobs.maxHistoryPerChannel`   | Settled agent job history retained per channel (default 100 jobs) |
+| `bots[].agent.jobEvents.maxDeliveryAttempts` | Max event-turn delivery attempts before dead-lettering (default 3 attempts; 0 = unlimited) |
+| `bots[].agent.jobEvents.retryDelaySeconds` | Delay between event-turn delivery retries (default 30 seconds) |
 | `bots[].agent.recentChannelMessages`        | Recent channel messages injected before each normal agent turn (default 10 messages; 0 disables) |
 | `bots[].agent.maxContextChars`              | Serialized context character budget before deterministic compaction (default 80000 characters) |
 | `bots[].agent.destructiveToolRoleIds`       | Guild role IDs allowed to call destructive tools (default `[]` = unrestricted) |

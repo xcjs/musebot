@@ -4,6 +4,7 @@
 import { BotMode } from '../../enums/BotMode.js';
 import { SupportedFeature } from '../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
+import { withConfiguredToolLimits } from './AgentToolLimits.js';
 import { ChatChannelSearchTool, ChatEditMessageTool, ChatListEmojisTool, ChatLookupUserTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
 import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiFetchResultsTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
 import { EncodingBase64Tool, EncodingHexTool, EncodingJsonTool, EncodingUrlTool } from './tools/EncodingTools.js';
@@ -149,10 +150,12 @@ export class AgentToolRegistry {
       tools.push(new ComfyUiEstimateTool());
     }
 
-    const excluded = new Set(this.#services.configurationService.agentExcludedTools);
-    return excluded.size > 0
+    const configurationService = this.#services.configurationService;
+    const excluded = new Set(configurationService.agentExcludedTools);
+    const includedTools = excluded.size > 0
       ? tools.filter(tool => !excluded.has(tool.name))
       : tools;
+    return includedTools.map(tool => withConfiguredToolLimits(tool, configurationService));
   }
 }
 

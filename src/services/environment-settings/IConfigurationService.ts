@@ -56,6 +56,8 @@ export interface IConfigurationService {
   agentScratchpadMaxEntries: number;
   agentScratchpadMaxTotalChars: number;
   agentJobMaxHistoryPerChannel: number;
+  agentJobEventMaxDeliveryAttempts: number;
+  agentJobEventRetryDelaySeconds: number;
   agentRecentChannelMessages: number;
   agentContextCharBudget: number;
   agentDestructiveToolRoleIds: string[];

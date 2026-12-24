@@ -277,6 +277,16 @@ export class ConfigurationService implements IConfigurationService {
       ?? 100;
   }
 
+  get agentJobEventMaxDeliveryAttempts(): number {
+    return this.#botConfig.agent?.jobEvents?.maxDeliveryAttempts
+      ?? 3;
+  }
+
+  get agentJobEventRetryDelaySeconds(): number {
+    return this.#botConfig.agent?.jobEvents?.retryDelaySeconds
+      ?? 30;
+  }
+
   get agentRecentChannelMessages(): number {
     return this.#botConfig.agent?.recentChannelMessages
       ?? 10;
@@ -341,6 +351,8 @@ export class ConfigurationService implements IConfigurationService {
       ['agent.scratchpad.maxEntries', agent.scratchpad?.maxEntries],
       ['agent.scratchpad.maxTotalChars', agent.scratchpad?.maxTotalChars],
       ['agent.jobs.maxHistoryPerChannel', agent.jobs?.maxHistoryPerChannel],
+      ['agent.jobEvents.maxDeliveryAttempts', agent.jobEvents?.maxDeliveryAttempts],
+      ['agent.jobEvents.retryDelaySeconds', agent.jobEvents?.retryDelaySeconds],
       ['agent.recentChannelMessages', agent.recentChannelMessages],
       ['agent.maxContextChars', agent.maxContextChars]
     ];

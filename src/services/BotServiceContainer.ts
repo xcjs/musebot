@@ -438,7 +438,7 @@ export class BotServiceContainer implements IBotServiceContainer {
     });
   }
 
-  #scheduleAgentEventDispatch(channelId: string): void {
+  #scheduleAgentEventDispatch(channelId: string, delayMilliseconds: number = 50): void {
     const existing = this.#agentEventDispatchTimers.get(channelId);
     if (existing !== undefined) {
       clearTimeout(existing);
@@ -449,9 +449,22 @@ export class BotServiceContainer implements IBotServiceContainer {
       void this.#dispatchPendingAgentEvents(channelId).catch((error: unknown) => {
         this.getLogger('BotServiceContainer').warn(`Could not dispatch follow-up agent turn for channel ${channelId}:`, error);
       });
-    }, 50);
+    }, delayMilliseconds);
     timer.unref?.();
     this.#agentEventDispatchTimers.set(channelId, timer);
+  }
+
+  #handleAgentEventDeliveryFailure(channelId: string, eventIds: string[]): void {
+    if (eventIds.length === 0) {
+      return;
+    }
+    const maxAttempts = this.#configurationService.agentJobEventMaxDeliveryAttempts;
+    const result = this.#agentMediaStore.recordJobEventFailure(channelId, eventIds, maxAttempts);
+    this.getLogger('BotServiceContainer').warn(`Job-event delivery failed in channel ${channelId}: ${result.retrying.length} retrying, ${result.deadLettered.length} dead-lettered (max attempts: ${maxAttempts}).`);
+    if (result.retrying.length > 0) {
+      const delayMilliseconds = this.#configurationService.agentJobEventRetryDelaySeconds * 1000;
+      this.#scheduleAgentEventDispatch(channelId, delayMilliseconds);
+    }
   }
 
   async #dispatchPendingAgentEvents(channelId: string): Promise<void> {
@@ -460,29 +473,43 @@ export class BotServiceContainer implements IBotServiceContainer {
     if (latest === undefined) {
       return;
     }
-    await this.#dispatchAgentEventTurn(latest.jobId, channelId, latest.originMessageId ?? null);
+    await this.#dispatchAgentEventTurn(
+      latest.jobId,
+      channelId,
+      latest.originMessageId ?? null,
+      pending.map(event => event.id)
+    );
   }
 
-  async #dispatchAgentEventTurn(jobId: string, channelId: string, originMessageId: string | null): Promise<void> {
+  async #dispatchAgentEventTurn(jobId: string, channelId: string, originMessageId: string | null, eventIds: string[]): Promise<void> {
     if (originMessageId === null) {
+      this.#handleAgentEventDeliveryFailure(channelId, eventIds);
       return;
     }
 
     try {
       const channel = await this.#discordClient.channels.fetch(channelId);
       if (channel === null) {
+        this.#handleAgentEventDeliveryFailure(channelId, eventIds);
         return;
       }
       const message = await (channel as unknown as {
         messages?: { fetch(id: string): Promise<DiscordMessage> };
       }).messages?.fetch(originMessageId);
       if (message === undefined) {
+        this.#handleAgentEventDeliveryFailure(channelId, eventIds);
         return;
       }
-      const task = new AgentLoopTask(this, message, { eventTurn: true }) as BaseTask<unknown>;
+      const task = new AgentLoopTask(this, message, {
+        eventTurn: true,
+        onEventDeliveryFailed: (failedEventIds: string[]): void => {
+          this.#handleAgentEventDeliveryFailure(channelId, failedEventIds);
+        }
+      }) as BaseTask<unknown>;
       this.taskQueue.add(task);
     } catch (error) {
       this.getLogger('BotServiceContainer').warn(`Could not fetch origin message for job ${jobId}; the job_event remains in the channel inbox for the next agent turn:`, error);
+      this.#handleAgentEventDeliveryFailure(channelId, eventIds);
     }
   }
 

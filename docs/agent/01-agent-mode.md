@@ -45,7 +45,13 @@ request. Side-effect-free read tools marked parallel-safe run concurrently when
 called consecutively in one assistant turn, with results appended in original
 order. Workflow listings include capability metadata (title/about, Handlebars
 placeholders, and sidecar skill summary). `web_fetch` (text and binary)
-validates every redirect hop through the shared SSRF guard.
+validates every redirect hop through the shared SSRF guard. Agent tasks for the
+same channel serialize through a per-channel lock, so shared media-store,
+scratchpad, and workflow state cannot race. Failed job-event follow-up turns
+retry with `bots[].agent.jobEvents.retryDelaySeconds` (default 30 seconds) and
+are moved to a per-channel dead-letter queue for inspection after
+`bots[].agent.jobEvents.maxDeliveryAttempts` attempts (default 3; 0 =
+unlimited).
 
 With `bots[].llm.streamsResponse` enabled, agent turns render live through the
 same streaming path chat mode uses: the answer appends across tool iterations
