@@ -7,12 +7,14 @@
         "No official step min/max is published on the model card; model-card example uses 40 steps, while the official ComfyUI Hub SD3.5 Simple workflow defaults to 20 steps.",
         "Medium supports 0.25-2 MP and was trained progressively through 256, 512, 768, 1024, and 1440 resolution with mixed aspect ratios; no per-axis numeric min/max bounds are published, so width/height fields are omitted.",
         "Medium recommends Skip Layer Guidance for better structure and anatomy coherency; T5 prompts over 256 tokens may show edge artifacts. The 1440 filename indicates a 1440-class target, within Medium's documented training-resolution range.",
-        "Sampler euler + sgm_uniform is from the official ComfyUI Hub SD3.5 workflow (20 steps, CFG 4.01)."
+        "Sampler euler + sgm_uniform is from the official ComfyUI Hub SD3.5 workflow (20 steps, CFG 4.01).",
+        "Strong typography and complex prompt understanding (prompt adherence)."
       ],
       "bestFor": [
         "Higher-resolution 1440-class text-to-image within Medium's 0.25-2 MP range",
         "Consumer-hardware text-to-image",
-        "Artwork, design, and custom fine-tuning"
+        "Artwork, design, and custom fine-tuning",
+        "Typography and prompt-faithful composition"
       ],
       "tags": [
         "text-to-image",
@@ -20,7 +22,9 @@
         "2.5B",
         "MMDiT-X",
         "open-weights",
-        "Stability-Community-License"
+        "Stability-Community-License",
+        "typography",
+        "prompt-adherence"
       ],
       "modelReleaseDate": "2024-10-29",
       "sourceUrl": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium",

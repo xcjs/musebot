@@ -23,7 +23,8 @@
         "real",
         "realism",
         "realistic",
-        "stoiqo"
+        "stoiqo",
+        "prompt-adherence"
       ],
       "modelReleaseDate": "2023-07-26",
       "sourceUrl": "https://civarchive.com/models/161068?modelVersionId=690310",

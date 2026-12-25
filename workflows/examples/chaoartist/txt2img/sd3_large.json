@@ -6,12 +6,14 @@
         "CFG range 1-10 and API default 4 are documented by the Stability AI API for Large/Medium; the SD 3.5 Large model-card Diffusers example uses guidance_scale 3.5 (quantized example 4.5).",
         "No official step min/max is published on the model card; model-card example uses 28 steps, while the official ComfyUI Hub SD3.5 Simple workflow defaults to 20 steps.",
         "Ideal resolution is 1 MP (e.g. 1024x1024, 1344x768); no per-axis numeric min/max bounds are published, so width/height fields are omitted.",
-        "Sampler euler + sgm_uniform is from the official ComfyUI Hub SD3.5 workflow (20 steps, CFG 4.01)."
+        "Sampler euler + sgm_uniform is from the official ComfyUI Hub SD3.5 workflow (20 steps, CFG 4.01).",
+        "Strong typography and complex prompt understanding (prompt adherence)."
       ],
       "bestFor": [
         "High-quality professional text-to-image at about 1 MP",
         "Typography and complex prompt understanding",
-        "Artwork, design, and creative tooling"
+        "Artwork, design, and creative tooling",
+        "Typography and prompt-faithful composition"
       ],
       "tags": [
         "text-to-image",
@@ -19,7 +21,9 @@
         "8.1B",
         "MMDiT",
         "open-weights",
-        "Stability-Community-License"
+        "Stability-Community-License",
+        "typography",
+        "prompt-adherence"
       ],
       "modelReleaseDate": "2024-10-22",
       "sourceUrl": "https://huggingface.co/stabilityai/stable-diffusion-3.5-large",

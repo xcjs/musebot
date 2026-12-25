@@ -7,7 +7,8 @@
         "Qwen-Image-2512 shares the Qwen2.5-VL-7B encoder and qwen_image_vae but its GGUF files use qwen-image-2512-* / qwen_image_2512_* names; Qwen-Image 2.0 uses a different generation/architecture.",
         "Official example uses true_cfg_scale 4.0 and 50 steps; no official CFG or step min/max ranges are published, so numeric CFG/step fields are omitted.",
         "Official aspect-ratio sizes: 1:1 1328x1328; 16:9 1664x928; 9:16 928x1664; 4:3 1472x1140; 3:4 1140x1472; 3:2 1584x1056; 2:3 1056x1584. No per-axis min/max bounds are published, so width/height fields are omitted.",
-        "Sampler euler + simple is the official ComfyUI docs/grid pair; negative prompt may be a single space or empty."
+        "Sampler euler + simple is the official ComfyUI docs/grid pair; negative prompt may be a single space or empty.",
+        "Strong English and Chinese text rendering and typography-heavy layout support."
       ],
       "bestFor": [
         "High-fidelity English and Chinese text rendering",
@@ -23,7 +24,8 @@
         "text-rendering",
         "bilingual",
         "wallpaper",
-        "Apache-2.0"
+        "Apache-2.0",
+        "typography"
       ],
       "modelReleaseDate": "2025-08-04",
       "sourceUrl": "https://huggingface.co/Qwen/Qwen-Image",

@@ -6,7 +6,8 @@
         "Model family Ideogram 4.6 released 2026-11-19; open-weight Ideogram 4.6 Dev released 2026-12-09. modelReleaseDate records the base family release date.",
         "Runs without classifier-free guidance (one transformer pass per step) in 12 steps; only preset is V4_6_TURBO_12 with steps 12, mu 1.25, std 2.25, alpha 0.25; no CFG fields apply.",
         "Per-axis output sides are 256-8192 px and multiples of 16, but total area must be at most 4096x4096 (4K) and aspect ratio at most 6:1 or 1:6. With reference images the output defaults to first-reference size; references are resized to multiples of 32, max 4096x4096 area, and max 20,480 reference tokens; prompt limit is 2,048 text tokens.",
-        "Edits regenerate every pixel, with optional snapback restoring unedited pixels from the first reference image when output matches first-reference size."
+        "Edits regenerate every pixel, with optional snapback restoring unedited pixels from the first reference image when output matches first-reference size.",
+        "Strong in-image typography, text rendering, and layout control."
       ],
       "bestFor": [
         "Precise single-change edits with minimal drift outside the edit",
@@ -20,7 +21,9 @@
         "9.3B",
         "flow-matching",
         "multi-reference",
-        "open-weights"
+        "open-weights",
+        "typography",
+        "text-rendering"
       ],
       "modelReleaseDate": "2026-11-19",
       "sourceUrl": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev",

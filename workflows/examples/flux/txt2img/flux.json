@@ -6,7 +6,8 @@
         "Release date is the BFL launch announcement date (2024-08-01); Hugging Face repo createdAt is 2024-07-31.",
         "CFG 1.5-5.0 and steps 1-50 are the documented BFL flux-dev API ranges (API defaults: CFG 3, steps 28); the model-card Diffusers example uses guidance 3.5 and 50 steps.",
         "Width/height 256-1440 and multiples of 32 are documented BFL API limits; model-card example is 1024x1024; BFL launch states FLUX.1 supports 0.1-2.0 MP and varied aspect ratios.",
-        "Sampler euler + simple is the official ComfyUI docs/workflow pair; Diffusers reference uses flow-matching Euler."
+        "Sampler euler + simple is the official ComfyUI docs/workflow pair; Diffusers reference uses flow-matching Euler.",
+        "Strong prompt adherence is a documented strength of FLUX.1-dev."
       ],
       "bestFor": [
         "High-quality general text-to-image generation",
@@ -18,7 +19,8 @@
         "12B",
         "rectified-flow",
         "guidance-distilled",
-        "open-weights"
+        "open-weights",
+        "prompt-adherence"
       ],
       "modelReleaseDate": "2024-08-01",
       "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.1-dev",
