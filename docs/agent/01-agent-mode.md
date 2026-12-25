@@ -180,16 +180,17 @@ name with `bots[].agent.excludedTools`.
 
 | Tool | Description |
 | --- | --- |
-| `chat_channel_search` | Search this channel's history for the bot's own messages by keyword. |
+| `chat_channel_search` | Search a channel or thread's history for the bot's own messages by keyword; optional `channel_id` selects another configured channel or thread. |
 | `chat_edit_message` | Edit the text of a message the bot sent in this channel. |
 | `chat_list_emojis` | List the server's custom emojis (name, id, animated flag, mention syntax) for use with `chat_react`. |
+| `chat_list_threads` | List threads under a configured channel (active plus archived public/private); optional `channel_id`, `include_archived` defaults to true. |
 | `chat_lookup_user` | Look up a Discord user or server member by id, or search members by query. |
 | `chat_react` | Add an emoji reaction to a message already surfaced in this conversation. |
-| `chat_read_channel` | Read channel metadata: name, type, topic, parent, position, slowmode. |
-| `chat_read_message` | Read a message: sender/member info, attachment metadata, and attachment contents held in memory; defaults to the message being replied to. |
-| `chat_read_recent` | Fetch the channel's most recent messages from all participants. |
+| `chat_read_channel` | Read channel or thread metadata: name, type, topic, parent, position, slowmode. |
+| `chat_read_message` | Read a message: sender/member info, attachment metadata, and attachment contents held in memory; optional `channel_id` reads from another configured channel or thread; defaults to the message being replied to. |
+| `chat_read_recent` | Fetch a channel or thread's most recent messages from all participants; optional `channel_id`. |
 | `chat_read_server` | Read server metadata: name, id, description, member count, roles, channel tree. |
-| `chat_read_since` | Fetch messages newer than a relative duration (for example 5 minutes, 1 hour, 1 day). |
+| `chat_read_since` | Fetch messages newer than a relative duration (for example 5 minutes, 1 hour, 1 day); optional `channel_id`. |
 | `chat_reply` | Send a reply in this conversation and return the message id; optional `media_ids` attach stored media. |
 | `comfyui_create_workflow` | Create a new catalog workflow template under a feature type; requires ComfyUI. |
 | `comfyui_delete_workflow` | Delete a workflow created this run; requires ComfyUI. |

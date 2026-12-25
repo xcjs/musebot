@@ -5,7 +5,7 @@ import { BotMode } from '../../enums/BotMode.js';
 import { SupportedFeature } from '../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { withConfiguredToolLimits } from './AgentToolLimits.js';
-import { ChatChannelSearchTool, ChatEditMessageTool, ChatListEmojisTool, ChatLookupUserTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
+import { ChatChannelSearchTool, ChatEditMessageTool, ChatListEmojisTool, ChatListThreadsTool, ChatLookupUserTool, ChatReactTool, ChatReadChannelTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadServerTool, ChatReadSinceTool, ChatReplyTool } from './tools/ChatTools.js';
 import { ComfyUiCreateWorkflowTool, ComfyUiDeleteWorkflowTool, ComfyUiEstimateTool, ComfyUiFetchResultsTool, ComfyUiListModelsTool, ComfyUiListNodesTool, ComfyUiListWorkflowsTool, ComfyUiQueueStatusTool, ComfyUiReadWorkflowTool, ComfyUiSystemStatsTool, ComfyUiUpdateWorkflowTool, ComfyUiValidateWorkflowTool, ComfyUiWorkflowMetadataTool, FileMarkReadonlyTool } from './tools/ComfyUiTools.js';
 import { EncodingBase64Tool, EncodingHexTool, EncodingJsonTool, EncodingUrlTool } from './tools/EncodingTools.js';
 import { IAgentTool } from './tools/IAgentTool.js';
@@ -48,6 +48,7 @@ export class AgentToolRegistry {
     tools.push(new ChatReadMessageTool());
     tools.push(new ChatReadChannelTool());
     tools.push(new ChatReadServerTool());
+    tools.push(new ChatListThreadsTool());
     tools.push(new ChatLookupUserTool());
     tools.push(new ChatListEmojisTool());
     tools.push(new ChatReactTool());

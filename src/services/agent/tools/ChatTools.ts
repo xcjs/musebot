@@ -15,7 +15,6 @@
 
 import {
   BaseGuildTextChannel,
-  Client as DiscordClient,
   GuildMember,
   Message as DiscordMessage,
   SnowflakeUtil
@@ -28,15 +27,25 @@ import { allocateMediaId, getMediaRecord, IAgentTool, IMediaRecord, IToolContext
 
 const MAX_FETCH = 100;
 
-async function fetchChannelMessages(discordClient: DiscordClient, channelId: string, maxCount: number):
-  Promise<DiscordMessage[]> {
-  const channel = await discordClient.channels.fetch(channelId);
+type MessageableChannel = {
+  isTextBased(): boolean;
+  isDMBased(): boolean;
+  messages: {
+    fetch(options: { limit: number; before?: string }): Promise<Map<string, DiscordMessage>>;
+  };
+};
 
-  if (channel === null || !channel.isTextBased() || channel.isDMBased()) {
-    throw new Error(`Channel ${channelId} is not a fetchable guild text channel.`); 
+async function fetchMessagesFromChannel(channel: unknown, channelId: string, maxCount: number):
+  Promise<DiscordMessage[]> {
+  const candidate = channel as Partial<MessageableChannel> | null;
+
+  if (candidate === null || typeof candidate.isTextBased !== 'function'
+    || !candidate.isTextBased() || typeof candidate.isDMBased !== 'function'
+    || candidate.isDMBased()) {
+    throw new Error(`Channel ${channelId} is not a fetchable guild text channel.`);
   }
 
-  if (!('messages' in channel)) {
+  if (!('messages' in candidate) || candidate.messages === undefined) {
     throw new Error(`Channel ${channelId} has no message paging surface.`);
   }
 
@@ -45,7 +54,7 @@ async function fetchChannelMessages(discordClient: DiscordClient, channelId: str
   let remaining = Math.min(maxCount, MAX_FETCH);
 
   while (remaining > 0) {
-    const batch = await channel.messages.fetch({ limit: Math.min(remaining, 100), before: lastId });
+    const batch = await candidate.messages.fetch({ limit: Math.min(remaining, 100), before: lastId });
     const values = Array.from(batch.values());
 
     if (values.length === 0) {
@@ -96,6 +105,51 @@ function isConfiguredConversation(context: IToolContext): boolean {
     && isConfiguredChannel(context.services, workspaceChannelId);
 }
 
+interface IReadableChannelResult {
+  channel?: unknown;
+  error?: string;
+}
+
+// Resolves a channel the agent may read: a configured channel, a thread under
+// a configured parent channel, the current conversation, or the workspace.
+async function resolveReadableChannel(context: IToolContext, channelId: string): Promise<IReadableChannelResult> {
+  let channel: unknown;
+  try {
+    channel = await context.services.discordClient.channels.fetch(channelId);
+  } catch {
+    return { error: `Channel ${channelId} could not be fetched.` };
+  }
+
+  if (channel === null || channel === undefined) {
+    return { error: `Channel ${channelId} not found.` };
+  }
+
+  const parentId = (channel as { parentId?: unknown }).parentId;
+  const readable = isConfiguredChannel(context.services, channelId)
+    || (channelId === context.channelId && isConfiguredConversation(context))
+    || (channelId === context.workspaceChannelId && isConfiguredChannel(context.services, channelId))
+    || (typeof parentId === 'string' && isConfiguredChannel(context.services, parentId));
+
+  if (!readable) {
+    return { error: 'This channel is outside the bot\'s configured channels.' };
+  }
+
+  return { channel };
+}
+
+function requestedChannelId(input: Record<string, unknown>, context: IToolContext): string | { error: string } {
+  if (input['channel_id'] === undefined) {
+    return context.channelId;
+  }
+
+  const channelId = safeString(input['channel_id']).trim();
+  if (channelId.length === 0) {
+    return { error: 'The channel_id parameter must be a non-empty string.' };
+  }
+
+  return channelId;
+}
+
 function formatMessage(message: DiscordMessage): string {
   const attachments = Array.from(message.attachments.values())
     .map(attachment => `[attachment: ${attachment.name} (${attachment.contentType ?? 'unknown'}, ${attachment.size}B) ${attachment.url}]`)
@@ -108,12 +162,13 @@ function formatMessage(message: DiscordMessage): string {
 export class ChatChannelSearchTool implements IAgentTool {
   readonly name = 'chat_channel_search';
   readonly parallelSafe = true;
-  readonly description = 'Search this channel\'s history for your own messages (author-scoped) by keyword.';
+  readonly description = 'Search a channel or thread\'s history for your own messages (author-scoped) by keyword. Defaults to this conversation\'s channel; pass channel_id to search another configured channel or thread.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       query: { type: 'string', description: 'Text to match (case-insensitive).' },
-      max_results: { type: 'number', description: 'Maximum matches to return (default 20, cap 50).' }
+      max_results: { type: 'number', description: 'Maximum matches to return (default 20, cap 50).' },
+      channel_id: { type: 'string', description: 'Optional channel or thread id to search; defaults to this conversation\'s channel.' }
     },
     required: ['query'],
     additionalProperties: false
@@ -126,13 +181,17 @@ export class ChatChannelSearchTool implements IAgentTool {
     }
 
     const maxResults = Math.min(Math.max(Number(input['max_results'] ?? 20), 1), 50);
-    const discordClient = context.services.discordClient;
-
-    if (!isConfiguredConversation(context)) {
-      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    const channelId = requestedChannelId(input, context);
+    if (typeof channelId !== 'string') {
+      return { ok: false, content: channelId.error };
     }
 
-    const messages = await fetchChannelMessages(discordClient, context.channelId, MAX_FETCH);
+    const resolved = await resolveReadableChannel(context, channelId);
+    if (resolved.channel === undefined) {
+      return { ok: false, content: resolved.error ?? 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    const messages = await fetchMessagesFromChannel(resolved.channel, channelId, MAX_FETCH);
     const matches = messages.filter(message => message.author.id === context.userId
       && message.content.toLowerCase().includes(query))
       .slice(0, maxResults);
@@ -148,11 +207,12 @@ export class ChatChannelSearchTool implements IAgentTool {
 export class ChatReadRecentTool implements IAgentTool {
   readonly name = 'chat_read_recent';
   readonly parallelSafe = true;
-  readonly description = 'Fetch the channel\'s most recent N messages (all participants).';
+  readonly description = 'Fetch a channel or thread\'s most recent N messages (all participants). Defaults to this conversation\'s channel; pass channel_id to read another configured channel or thread.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      count: { type: 'number', description: 'Number of messages (default 10, cap 50).' }
+      count: { type: 'number', description: 'Number of messages (default 10, cap 50).' },
+      channel_id: { type: 'string', description: 'Optional channel or thread id to read; defaults to this conversation\'s channel.' }
     },
     required: [],
     additionalProperties: false
@@ -160,13 +220,17 @@ export class ChatReadRecentTool implements IAgentTool {
 
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const count = Math.min(Math.max(Number(input['count'] ?? 10), 1), 50);
-
-    if (!isConfiguredConversation(context)) {
-      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    const channelId = requestedChannelId(input, context);
+    if (typeof channelId !== 'string') {
+      return { ok: false, content: channelId.error };
     }
 
-    const messages = await fetchChannelMessages(
-      context.services.discordClient, context.channelId, count);
+    const resolved = await resolveReadableChannel(context, channelId);
+    if (resolved.channel === undefined) {
+      return { ok: false, content: resolved.error ?? 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    const messages = await fetchMessagesFromChannel(resolved.channel, channelId, count);
 
     return { ok: true, content: messages.map(m => `${m.id} ${formatMessage(m)}`).join('\n') };
   }
@@ -175,14 +239,15 @@ export class ChatReadRecentTool implements IAgentTool {
 export class ChatReadSinceTool implements IAgentTool {
   readonly name = 'chat_read_since';
   readonly parallelSafe = true;
-  readonly description = 'Fetch the channel\'s messages newer than a relative duration (last 5 minutes, 1 hour, 1 day, etc.).';
+  readonly description = 'Fetch a channel or thread\'s messages newer than a relative duration (last 5 minutes, 1 hour, 1 day, etc.). Defaults to this conversation\'s channel; pass channel_id to read another configured channel or thread.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       duration: {
         type: 'string',
         description: 'A relative duration, e.g. "5m", "1h", "30m", "1d".'
-      }
+      },
+      channel_id: { type: 'string', description: 'Optional channel or thread id to read; defaults to this conversation\'s channel.' }
     },
     required: ['duration'],
     additionalProperties: false
@@ -204,14 +269,19 @@ export class ChatReadSinceTool implements IAgentTool {
       return { ok: false, content: 'Duration is capped at 7 days.' };
     }
 
-    if (!isConfiguredConversation(context)) {
-      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    const channelId = requestedChannelId(input, context);
+    if (typeof channelId !== 'string') {
+      return { ok: false, content: channelId.error };
+    }
+
+    const resolved = await resolveReadableChannel(context, channelId);
+    if (resolved.channel === undefined) {
+      return { ok: false, content: resolved.error ?? 'This channel is outside the bot\'s configured channels.' };
     }
 
     // Snowflakes embed their creation time: derive the boundary snowflake.
     const boundary = SnowflakeUtil.generate({ timestamp: new Date(Date.now() - sinceMs) });
-    const messages = await fetchChannelMessages(
-      context.services.discordClient, context.channelId, MAX_FETCH)
+    const messages = await fetchMessagesFromChannel(resolved.channel, channelId, MAX_FETCH)
       .then(all => all.filter(message => message.id > boundary.toString()));
 
     return { ok: true, content: messages.map(m => `${m.id} ${formatMessage(m)}`).join('\n') };
@@ -220,11 +290,12 @@ export class ChatReadSinceTool implements IAgentTool {
 
 export class ChatReadMessageTool implements IAgentTool {
   readonly name = 'chat_read_message';
-  readonly description = 'Read a message: sender/member info, attachment metadata, and the attachment contents themselves (held in memory; use media ids later for replies or workflow inputs). Reference a message id from chat_channel_search/chat_read_recent, or omit for the message you are replying to.';
+  readonly description = 'Read a message: sender/member info, attachment metadata, and the attachment contents themselves (held in memory; use media ids later for replies or workflow inputs). Reference a message id from chat_channel_search/chat_read_recent/chat_list_threads, omit message_id for the message you are replying to, or pass channel_id to read from another configured channel or thread.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      message_id: { type: 'string', description: 'A message id; omit for the current conversation\'s origin message.' }
+      message_id: { type: 'string', description: 'A message id; omit for the current conversation\'s origin message.' },
+      channel_id: { type: 'string', description: 'Optional channel or thread id containing the message; defaults to this conversation\'s channel.' }
     },
     required: [],
     additionalProperties: false
@@ -239,18 +310,28 @@ export class ChatReadMessageTool implements IAgentTool {
       return { ok: false, content: 'No message id provided and no origin message is bound to this turn.' };
     }
 
-    if (!isConfiguredConversation(context)) {
-      return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
+    const channelId = requestedChannelId(input, context);
+    if (typeof channelId !== 'string') {
+      return { ok: false, content: channelId.error };
     }
 
-    const channel = await context.services.discordClient.channels.fetch(context.channelId);
-    if (channel === null || !channel.isTextBased() || !('messages' in channel)) {
+    const resolved = await resolveReadableChannel(context, channelId);
+    if (resolved.channel === undefined) {
+      return { ok: false, content: resolved.error ?? 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    const candidate = resolved.channel as {
+      isTextBased?: () => boolean;
+      messages?: { fetch(id: string): Promise<DiscordMessage> };
+    };
+    if (typeof candidate.isTextBased !== 'function' || !candidate.isTextBased()
+      || candidate.messages === undefined) {
       return { ok: false, content: 'The origin channel is not fetchable.' };
     }
 
     let message: DiscordMessage;
     try {
-      const fetched = await channel.messages.fetch(messageId);
+      const fetched = await candidate.messages.fetch(messageId);
       message = fetched;
     } catch {
       return { ok: false, content: `Message ${messageId} could not be fetched (deleted or out of scope).` };
@@ -328,31 +409,37 @@ export class ChatReadMessageTool implements IAgentTool {
 export class ChatReadChannelTool implements IAgentTool {
   readonly name = 'chat_read_channel';
   readonly parallelSafe = true;
-  readonly description = 'Read a channel\'s metadata (name, type, topic, parent, position, slowmode). Defaults to this channel.';
+  readonly description = 'Read a channel or thread\'s metadata (name, type, topic, parent, position, slowmode). Defaults to this channel.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      channel_id: { type: 'string', description: 'A channel id; omit for this channel.' }
+      channel_id: { type: 'string', description: 'A channel or thread id; omit for this channel.' }
     },
     required: [],
     additionalProperties: false
   };
 
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
-    const channelId = input['channel_id'] !== undefined ? safeString(input['channel_id']) : context.channelId;
-
-    if (!isConfiguredChannel(context.services, channelId)
-      && channelId !== context.channelId
-      && channelId !== context.workspaceChannelId) {
-      return { ok: false, content: 'That channel is outside the bot\'s configured channels.' };
+    const channelId = requestedChannelId(input, context);
+    if (typeof channelId !== 'string') {
+      return { ok: false, content: channelId.error };
     }
 
-    const channel = await context.services.discordClient.channels.fetch(channelId);
-    if (channel === null) {
-      return { ok: false, content: `Channel ${channelId} not found.` };
+    const resolved = await resolveReadableChannel(context, channelId);
+    if (resolved.channel === undefined) {
+      return { ok: false, content: resolved.error ?? `Channel ${channelId} not found.` };
     }
 
-    const text = channel instanceof BaseGuildTextChannel
+    const channel = resolved.channel as {
+      id: string;
+      type: unknown;
+      name?: string;
+      topic?: string | null;
+      parentId?: string | null;
+      position?: number;
+      rateLimitPerUser?: number;
+    };
+    const text = resolved.channel instanceof BaseGuildTextChannel
       ? {
         id: channel.id, name: channel.name, type: channel.type,
         topic: channel.topic ?? null, parent: channel.parentId,
@@ -396,6 +483,106 @@ export class ChatReadServerTool implements IAgentTool {
         configuredChannels: channels
       }, null, 2)
     };
+  }
+}
+
+export class ChatListThreadsTool implements IAgentTool {
+  readonly name = 'chat_list_threads';
+  readonly parallelSafe = true;
+  readonly description = 'List threads under a configured channel (active threads plus archived public/private threads). Defaults to this conversation\'s parent/workspace channel; pass channel_id to list another configured channel\'s threads.';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      channel_id: { type: 'string', description: 'Optional parent channel id; defaults to this conversation\'s parent or workspace channel.' },
+      include_archived: { type: 'boolean', description: 'Include archived public and private threads (default true).' }
+    },
+    required: [],
+    additionalProperties: false
+  };
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const includeArchived = input['include_archived'] === undefined ? true : input['include_archived'];
+    if (typeof includeArchived !== 'boolean') {
+      return { ok: false, content: 'The include_archived parameter must be a boolean.' };
+    }
+
+    let channelId: string;
+    if (input['channel_id'] !== undefined) {
+      channelId = safeString(input['channel_id']).trim();
+      if (channelId.length === 0) {
+        return { ok: false, content: 'The channel_id parameter must be a non-empty string.' };
+      }
+    } else {
+      channelId = context.workspaceChannelId ?? context.channelId;
+    }
+
+    const resolved = await resolveReadableChannel(context, channelId);
+    if (resolved.channel === undefined) {
+      return { ok: false, content: resolved.error ?? 'This channel is outside the bot\'s configured channels.' };
+    }
+
+    const threadsSurface = (resolved.channel as {
+      threads?: {
+        fetchActive?: () => Promise<{ threads: Map<string, unknown> }>;
+        fetchArchived?: (options: { type: 'public' | 'private'; limit?: number }) =>
+          Promise<{ threads: Map<string, unknown> }>;
+      };
+    }).threads;
+    if (threadsSurface === undefined || typeof threadsSurface.fetchActive !== 'function') {
+      return { ok: false, content: 'Threads are not available for this channel.' };
+    }
+
+    type ThreadSummary = {
+      id: string;
+      name: string | null;
+      parentId: string | null;
+      archived: boolean;
+      locked: boolean;
+    };
+    const byId = new Map<string, ThreadSummary>();
+    const addThread = (thread: unknown): void => {
+      const record = thread as {
+        id?: unknown;
+        name?: unknown;
+        parentId?: unknown;
+        archived?: unknown;
+        locked?: unknown;
+      };
+      if (typeof record.id !== 'string') {
+        return;
+      }
+      byId.set(record.id, {
+        id: record.id,
+        name: typeof record.name === 'string' ? record.name : null,
+        parentId: typeof record.parentId === 'string' ? record.parentId : null,
+        archived: record.archived === true,
+        locked: record.locked === true
+      });
+    };
+
+    try {
+      const active = await threadsSurface.fetchActive();
+      for (const thread of active.threads.values()) {
+        addThread(thread);
+      }
+
+      if (includeArchived && typeof threadsSurface.fetchArchived === 'function') {
+        for (const type of ['public', 'private'] as const) {
+          try {
+            const archived = await threadsSurface.fetchArchived({ type, limit: 100 });
+            for (const thread of archived.threads.values()) {
+              addThread(thread);
+            }
+          } catch {
+            // A channel may have no archived threads of a given type.
+          }
+        }
+      }
+    } catch (error) {
+      return { ok: false, content: `Could not list threads: ${(error as Error).message}` };
+    }
+
+    return { ok: true, content: JSON.stringify(Array.from(byId.values()), null, 2) };
   }
 }
 
