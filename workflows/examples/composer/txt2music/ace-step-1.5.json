@@ -5,7 +5,8 @@
         "ACE-Step 1.5 Turbo 2B text-to-song workflow with LM planner and turbo DiT; fast full-song, instrumental, cover, repaint, and LoRA generation at 48 kHz stereo.",
         "Official docs: duration 10-600 s at 48 kHz stereo; Turbo DiT CFG is fixed/auto-corrected to 1.0, while the cfgScale input drives the separate planner LM CFG (default 2.0, range 1.0-3.0).",
         "Steps range 1-20 with recommended default 8; official template uses euler/simple; native methods also include ode/sde.",
-        "Sources: https://github.com/ACE-Step/ACE-Step-1.5 , https://huggingface.co/ACE-Step/Ace-Step1.5 , https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_step_1_5_split.json"
+        "Sources: https://github.com/ACE-Step/ACE-Step-1.5 , https://huggingface.co/ACE-Step/Ace-Step1.5 , https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_step_1_5_split.json",
+        "Prompting guide: read the skill pack 'ace-step-1.5' with skill_read (name: ace-step-1.5)."
       ],
       "bestFor": [
         "fast iteration and daily song generation",

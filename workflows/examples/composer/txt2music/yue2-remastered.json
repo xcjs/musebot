@@ -6,7 +6,8 @@
         "Native release budget is 360 s maximum (9000 semantic tokens at 25 tokens/s); the ComfyUI YuE2 node accepts 0.04-900 s and auto-reduces requests to fit model context. Typical defaults: 120 s text-to-music template, 360 s node/cover default.",
         "Official template uses semantic CFG 1.0 (1.01 for off; 1.2 experimental only, ABC mode has no CFG), 32 midpoint synthesis steps, dpm_2/sgm_uniform; workflow graph hardcodes CFG 1.0 so metadata cfgScale alone does not tune it.",
         "Sources: https://huggingface.co/m-a-p/YuE2-3B and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_yue2_text2music.json",
-        "Remastered variant uses the same YuE2 checkpoint plus an AudioSR post-pass."
+        "Remastered variant uses the same YuE2 checkpoint plus an AudioSR post-pass.",
+        "Prompting guide: read the skill pack 'yue2' with skill_read (name: yue2)."
       ],
       "bestFor": [
         "full songs with vocals",

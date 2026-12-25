@@ -6,7 +6,8 @@
         "Official model card: complete songs up to five minutes (300 s), typical/default duration 60 s; no official minimum duration is documented; output is 32 kHz 16-bit stereo.",
         "Official ComfyUI template uses CFG 1.7, 30 steps, euler/simple; no broader CFG range is documented (SGLang Omni serving accepts steps 1-100 with default 30 as a framework bound).",
         "Keep max_duration and duration requests at or below 300 s; workflow template values above 300 s exceed the documented scope.",
-        "Sources: https://huggingface.co/MiniMaxAI/MiniMax-Music3 and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_minimax_music_3.json"
+        "Sources: https://huggingface.co/MiniMaxAI/MiniMax-Music3 and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_minimax_music_3.json",
+        "Prompting guide: read the skill pack 'minimax-music-3' with skill_read (name: minimax-music-3)."
       ],
       "bestFor": [
         "full-length songs with vocals",

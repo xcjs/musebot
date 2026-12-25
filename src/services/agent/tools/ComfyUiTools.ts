@@ -39,12 +39,11 @@ import { guessContentType, resolveContentType } from './MediaContentType.js';
 // the agent knows held media reaches the user only through chat_reply.
 const MEDIA_DELIVERY_HINT = 'Rendered media is stored in this channel\'s media store: it reaches the user only when chat_reply includes its media id(s); it persists until media_release removes it.';
 
-// Read-only marker file namespace: per-file X-companion holds the marker
-// (Decision 44 mechanics): a JSON file next to the artifact whose name is
-// '.<filename>.readonly' with empty content. Bundled examples directories
-// are readonly by convention (Decisions 38, 43). Workflows present at startup
-// are also readonly (Decision 128): only workflows created by
-// comfyui_create_workflow during the active run may be updated or deleted.
+// Read-only files are locked through the filesystem's read-only attribute
+// (fs.chmod 0o444; Decisions 38, 43, 44). Bundled examples directories are
+// readonly by convention. Workflows present at startup are also readonly
+// (Decision 128): only workflows created by comfyui_create_workflow during
+// the active run may be updated or deleted.
 const BASE_PATH = './workflows';
 
 // Per-WorkflowService set of workflow files created by the agent during this
@@ -90,7 +89,7 @@ function getWorkflowBasePath(botId: string | null): string {
 }
 
 export function getSkillsBasePath(botId: string | null): string {
-  return botId ? `${BASE_PATH}/${botId}/skills` : `${BASE_PATH}/skills`;
+  return botId ? `${BASE_PATH}/${botId}/txt2txt/skills` : `${BASE_PATH}/txt2txt/skills`;
 }
 
 // Resolves a catalog-relative or bare workflow name to a validated absolute
@@ -194,11 +193,9 @@ async function isReadonly(filePath: string): Promise<boolean> {
     return true;
   }
 
-  const dir = path.dirname(filePath);
-  const base = path.basename(filePath);
   try {
-    await fs.access(path.join(dir, `.${base}.readonly`));
-    return true;
+    const stats = await fs.stat(filePath);
+    return (stats.mode & 0o222) === 0;
   } catch {
     return false;
   }
@@ -370,7 +367,7 @@ export class ComfyUiReadWorkflowTool implements IAgentTool {
     // Media mode attaches prompting guides as sidecar `.md` files beside each
     // workflow, but agent tool calls source skills exclusively from the
     // instance skills tree (`skill_list` / `skill_read` over
-    // `workflows/<botId>/skills`) — sidecar content never enters agent tool
+    // `workflows/<botId>/txt2txt/skills`) — sidecar content never enters agent tool
     // output.
     const baseName = workflow.name.split(/[\\/]/).pop() ?? 'workflow';
     const filename = baseName.endsWith('.json') ? baseName : `${baseName}.json`;
@@ -1726,7 +1723,7 @@ export class FileMarkReadonlyTool implements IAgentTool {
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      path: { type: 'string', description: 'Workflow or skill path (workflows/... or workflows/.../skills/...).' }
+      path: { type: 'string', description: 'Workflow or skill path (workflows/... or workflows/.../txt2txt/skills/...).' }
     },
     required: ['path'],
     additionalProperties: false
@@ -1763,8 +1760,7 @@ export class FileMarkReadonlyTool implements IAgentTool {
         return { ok: false, content: `Workflow '${target}' has never run successfully. Validation (a successful run) is required before locking.` };
       }
 
-      const markerPath = path.join(path.dirname(filePath), `.${path.basename(filePath)}.readonly`);
-      await fs.writeFile(markerPath, '', 'utf8');
+      await fs.chmod(filePath, 0o444);
       return { ok: true, content: `Workflow ${target} locked readonly (one-way).` };
     }
 
@@ -1781,11 +1777,11 @@ export class FileMarkReadonlyTool implements IAgentTool {
         return { ok: false, content: 'Invalid skill path.' };
       }
 
-      // Skill packs are directories holding SKILL.md; the marker guards that
-      // file so the readonly check (which runs against SKILL.md) engages.
+      // Skill packs are directories holding SKILL.md; lock that file
+      // read-only so the readonly check (which runs against SKILL.md)
+      // engages.
       const skillFilePath = path.join(resolved, 'SKILL.md');
-      const markerPath = path.join(resolved, `.${path.basename(skillFilePath)}.readonly`);
-      await fs.writeFile(markerPath, '', 'utf8');
+      await fs.chmod(skillFilePath, 0o444);
       return { ok: true, content: `Skill ${target} locked readonly (one-way).` };
     }
 

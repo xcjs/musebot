@@ -139,10 +139,26 @@ arrives — renders are still queue-native task segments.
   agent-side consent toggle. Note text passes through the templating pass, so
   notes containing literal `{{` braces need the escapes (per-tag `\{{` or
   `parse_references: false` on the call — see Templating below).
-- **Skills** — markdown instruction packs under `workflows/<botId>/skills/`.
-  The agent can list, read, search, create, update, and delete packs; bundled
-  and locked packs are protected. No skill content enters the prompt unless
+- **Skills** — markdown instruction packs under `workflows/<botId>/txt2txt/skills/`.
+  The agent can list, read, search, create, update, and delete packs; packs
+  locked read-only (filesystem read-only attribute on `SKILL.md`, set by
+  `file_mark_readonly`) are rejected. No skill content enters the prompt unless
   the agent reads it by tool (progressive disclosure).
+
+  **Media bots vs agentic bots** — the two modes consume prompting guides
+  differently. A media-mode txt2music bot reads the sidecar `<workflow>.md`
+  prompt guide sitting beside the workflow JSON (`WorkflowService` loads it as
+  the workflow's `skillString`, and `MessageToMusicMutator` appends it to the
+  song-prompt metadata request) — no skill tools involved. An agentic bot never
+  receives sidecar content: `comfyui_list_workflows` only shows a one-line
+  `skill:` summary derived from that sidecar, and the agent must open the skill
+  pack under `workflows/<botId>/txt2txt/skills/<pack>/SKILL.md` with
+  `skill_list` / `skill_search` / `skill_read`. Workflows that need a prompting
+  guide name the skill pack in their `$musebotDefaults.metadata.description`
+  (e.g. "Prompting guide: read the skill pack ... with skill_read (name: ...)").
+  The bundled examples mirror this layout under
+  `workflows/examples/composer/txt2txt/skills/`, and the test copies carry the
+  same pointers.
 - **ComfyUI** — when hosts + workflows are configured: list/read/create/
   update/delete/validate workflows. Workflows that exist at startup and bundled
   examples are readonly; the agent can only update or delete workflows it

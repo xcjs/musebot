@@ -5,7 +5,8 @@
         "ACE-Step 1.5 XL SFT 4B text-to-song workflow tuned for higher audio quality and CFG-based prompt-adherence control, generating 10-600 s songs at 48 kHz stereo.",
         "Official model card: DiT CFG allowed 1.0-15.0 (typical 5.0-9.0, default 7.0; official template CFG 7); recommended 50 steps (typical overrides 30-60; official template 50), shift 3.0, euler/simple, duration 10-600 s.",
         "Workflow wiring: cfgScale drives the KSampler DiT CFG (allowed 1.0-15.0, official default 7; shipped default 7), while the planner LM cfg_scale is fixed at 2 per the official template; shipped sampling defaults are 50 steps, euler/simple.",
-        "Sources: https://huggingface.co/ACE-Step/acestep-v15-xl-sft and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_step1_5_xl_sft.json"
+        "Sources: https://huggingface.co/ACE-Step/acestep-v15-xl-sft and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_step1_5_xl_sft.json",
+        "Prompting guide: read the skill pack 'ace-step-1.5' with skill_read (name: ace-step-1.5)."
       ],
       "bestFor": [
         "highest-quality songs",

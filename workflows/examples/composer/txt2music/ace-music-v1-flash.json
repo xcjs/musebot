@@ -4,7 +4,8 @@
       "description": [
         "ACE Music V1 Flash local-inference text-to-song workflow: looping Qwen3.5 2B planner, 2B flow-matching DiT, and convolutional decoder; generates complete songs up to 10 minutes at 48 kHz stereo.",
         "Official model card: 0.08-600 s duration (auto-plan minimum 30 s when omitted; official template default max 60 s), 48 kHz stereo; official ComfyUI template uses CFG 1.0 and 15 steps; no broader CFG or step range is documented; API also documents an euler16 solver.",
-        "Sources: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_music_flash.json"
+        "Sources: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_music_flash.json",
+        "Prompting guide: read the skill pack 'ace-music-v1-flash' with skill_read (name: ace-music-v1-flash)."
       ],
       "bestFor": [
         "full songs from captions and lyrics",

@@ -1,7 +1,8 @@
 // Skill pack tools (Decisions 8, 14, 18-19, 26, 37-38, 41): markdown data,
-// tool-only access, progressive disclosure. Tree: workflows/<botId>/skills/
-// (instance-scoped; `workflows/skills/` only when no botId is configured).
-// Bundled packs and .readonly-marked packs are protected from delete/update.
+// tool-only access, progressive disclosure. Tree: workflows/<botId>/txt2txt/skills/
+// (instance-scoped; `workflows/txt2txt/skills/` only when no botId is configured).
+// Bundled packs and read-only packs (filesystem read-only attribute on
+// SKILL.md) are protected from delete/update.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -17,15 +18,15 @@ function asString(value: unknown): string {
 const MAX_SKILL_BYTES = 512 * 1024;
 
 export function resolveSkillsBasePath(botId: string | null): string {
-  return botId ? path.resolve('./workflows', botId, 'skills') : path.resolve('./workflows', 'skills');
+  return botId
+    ? path.resolve('./workflows', botId, 'txt2txt', 'skills')
+    : path.resolve('./workflows', 'txt2txt', 'skills');
 }
 
 async function isReadonly(filePath: string): Promise<boolean> {
-  const dir = path.dirname(filePath);
-  const base = path.basename(filePath);
   try {
-    await fs.access(path.join(dir, `.${base}.readonly`));
-    return true;
+    const stats = await fs.stat(filePath);
+    return (stats.mode & 0o222) === 0;
   } catch {
     return false;
   }
@@ -42,8 +43,8 @@ interface ISkillIndexEntry {
 // directories). Empty-tolerant (Decision 19).
 export async function indexSkills(botId: string | null): Promise<ISkillIndexEntry[]> {
   // Decision 14 (amended): the skills tree is instance-scoped — exactly one
-  // root applies. The per-bot `workflows/<botId>/skills/` tree when botId is
-  // configured; the botId-less `workflows/skills/` root otherwise (mirroring
+  // root applies. The per-bot `workflows/<botId>/txt2txt/skills/` tree when
+  // botId is configured; the botId-less `workflows/txt2txt/skills/` root otherwise (mirroring
   // the workflow folder fallback convention). The botId-less tree is never
   // co-indexed when a per-bot tree exists.
   return await indexSkillsTree(resolveSkillsBasePath(botId));
@@ -344,15 +345,10 @@ export class SkillDeleteTool implements IAgentTool {
       return { ok: false, content: 'This pack is readonly and cannot be deleted.' };
     }
 
-    // Remove the SKILL.md and its .readonly marker; if the pack dir is empty
+    // Remove the SKILL.md; if the pack dir is empty
     // after, prune it. Siblings (extra files) stay — the tree is
     // user-authorable.
     await fs.rm(entry.filePath);
-    try {
-      await fs.rm(`${entry.filePath}.readonly`);
-    } catch {
-      // No marker present.
-    }
 
     try {
       const remaining = await fs.readdir(entry.dir);

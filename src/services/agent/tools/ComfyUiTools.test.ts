@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync,rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -53,7 +53,7 @@ describe('FileMarkReadonlyTool', () => {
     // No run yet: rejected.
     const blocked = await tool.execute({ path: 'txt2img/test.json' }, makeContext());
     expect(blocked.ok).toBe(false);
-    expect(existsSync(join(dir, '.test.json.readonly'))).toBe(false);
+    expect(statSync(join(dir, 'test.json')).mode & 0o222).not.toBe(0);
 
     // Ledger a successful run for the catalog name.
     const { estimateLedger } = await import('./ComfyUiTools.js');
@@ -61,7 +61,8 @@ describe('FileMarkReadonlyTool', () => {
 
     const result = await tool.execute({ path: 'txt2img/test.json' }, makeContext());
     expect(result.ok).toBe(true);
-    expect(existsSync(join(dir, '.test.json.readonly'))).toBe(true);
+    expect(statSync(join(dir, 'test.json')).mode & 0o222).toBe(0);
+    chmodSync(join(dir, 'test.json'), 0o666);
   });
 
   it('rejects unknown paths and files outside the tree', async () => {
@@ -90,7 +91,7 @@ describe('readonly guards (create/update/delete)', () => {
     rmSync(workspace, { recursive: true, force: true });
   });
 
-  it('rejects updating or deleting a workflow with a readonly marker', async () => {
+  it('rejects updating or deleting a readonly workflow', async () => {
     const botId = 'bot-1';
     const services = {
       ...createMockServiceContainer(),
@@ -101,7 +102,7 @@ describe('readonly guards (create/update/delete)', () => {
     const dir = join(workspace, 'workflows', botId, 'txt2img');
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'locked.json'), '{"a":1}');
-    writeFileSync(join(dir, '.locked.json.readonly'), '');
+    chmodSync(join(dir, 'locked.json'), 0o444);
 
     const update = await new (await import('./ComfyUiTools.js')).ComfyUiUpdateWorkflowTool(services)
       .execute({ name: `txt2img/locked.json`, content: '{"b":2}' }, makeContext());
@@ -112,6 +113,7 @@ describe('readonly guards (create/update/delete)', () => {
       .execute({ name: `txt2img/locked.json` }, makeContext());
     expect(remove.ok).toBe(false);
     expect(existsSync(join(dir, 'locked.json'))).toBe(true);
+    chmodSync(join(dir, 'locked.json'), 0o666);
   });
 
   it('accepts the listed catalog name for update and delete after agent creation', async () => {
@@ -226,11 +228,12 @@ describe('readonly guards (create/update/delete)', () => {
     const lock = await new FileMarkReadonlyTool(services)
       .execute({ path: 'skills/my-pack' }, makeContext());
     expect(lock.ok).toBe(true);
-    expect(existsSync(join(packDir, '.SKILL.md.readonly'))).toBe(true);
+    expect(statSync(join(packDir, 'SKILL.md')).mode & 0o222).toBe(0);
 
     const remove = await new SkillDeleteTool(services).execute({ name: 'my-pack' }, makeContext());
     expect(remove.ok).toBe(false);
     expect(existsSync(join(packDir, 'SKILL.md'))).toBe(true);
+    chmodSync(join(packDir, 'SKILL.md'), 0o666);
   });
 });
 
