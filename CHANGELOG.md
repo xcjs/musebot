@@ -2,6 +2,12 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [11.0.3] — 2026-12-25
+
+### Fixed
+
+- **Encoding tools accept byte arrays as input.** `encoding_base64`, `encoding_hex`, `encoding_url`, and `encoding_json` now accept `text` as either UTF-8 text or a byte array such as `{{ mediaStore.<id>.uint8array }}`, so held media like images can be base64- or hex-encoded directly. With `store: true`, large binary encodings bypass the 30,000-character inline limit and are stored in the channel media store.
+
 ## [11.0.2] — 2026-12-25
 
 ### Documentation
