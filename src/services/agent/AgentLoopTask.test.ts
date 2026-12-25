@@ -1714,6 +1714,56 @@ describe('AgentLoopTask', () => {
     expect(sentReplies).toEqual([]);
   }, 30000);
 
+  it('delivers a job-event turn into the requesting thread while keying workspace state by the parent channel', async (): Promise<void> => {
+    const threadSend = jest.fn((_payload: { content?: string }): Promise<unknown> => Promise.resolve({ id: 'thread-msg-3' }));
+    const message = {
+      author: { id: 'user-1', username: 'tester', displayName: 'Tester' },
+      channel: {
+        id: 'thread-1',
+        parentId: 'channel-1',
+        isThread: () => true,
+        isTextBased: () => true,
+        isDMBased: () => false,
+        send: threadSend
+      },
+      guildId: 'guild-1',
+      guild: { members: { fetch: jest.fn() } },
+      content: '<@bot> make an image',
+      id: 'msg-2',
+      channelId: 'thread-1',
+      attachments: new Map(),
+      mentions: { users: new Map() }
+    } as unknown as DiscordMessage;
+    const services = makeServices({}, makeDeliveryChannelStub());
+    services.agentMediaStore.appendJobEvent('channel-1', {
+      jobId: 'job-1',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: ['1'],
+      originMessageId: 'msg-2',
+      originChannelId: 'thread-1',
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-1',
+        userId: 'user-1',
+        username: 'tester'
+      }
+    });
+    scriptedResponses = [{ choices: [{ message: { content: 'Your image is ready.' } }] }];
+
+    spyAttachmentDownload();
+    const handleSpy = jest.spyOn(services.agentMediaStore, 'getChannelHandle');
+    const scratchpadSpy = jest.spyOn(services.agentMediaStore, 'getChannelScratchpad');
+    const task = new AgentLoopTask(services, message, { eventTurn: true });
+    await task.process();
+
+    expect(handleSpy).toHaveBeenCalledWith('channel-1');
+    expect(scratchpadSpy).toHaveBeenCalledWith('channel-1');
+    expect(services.agentMediaStore.peekJobEvents('channel-1')).toEqual([]);
+    expect(threadSend).toHaveBeenCalledWith({ content: 'Your image is ready.' });
+    expect(sentReplies).toEqual([]);
+  }, 30000);
+
   it('streams the final answer into the created thread', async (): Promise<void> => {
     const threadSend = jest.fn((_payload: { content?: string }): Promise<unknown> => Promise.resolve({ id: 'thread-msg-3' }));
     const threadStub = { id: 'thread-1', send: threadSend };
