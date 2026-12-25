@@ -2,24 +2,18 @@
 
 All notable changes to Musebot are documented in this file.
 
-## [11.0.3] — 2026-12-25
-
-### Fixed
-
-- **Encoding tools accept byte arrays as input.** `encoding_base64`, `encoding_hex`, `encoding_url`, and `encoding_json` now accept `text` as either UTF-8 text or a byte array such as `{{ mediaStore.<id>.uint8array }}`, so held media like images can be base64- or hex-encoded directly. With `store: true`, large binary encodings bypass the 30,000-character inline limit and are stored in the channel media store.
-
-## [11.0.2] — 2026-12-25
-
-### Documentation
-
-- **Agent Mode is now linked and advertised in the documentation.** Added an Agent navbar entry, a landing-page feature card and action link, introduction and configuration reference coverage (including a new Agent Mode Settings section), and links from the user guide pages.
-
-## [11.0.1] — 2026-12-25
+## [11.0.4] — 2026-12-25
 
 ### Fixed
 
 - **User requests are prioritized over background memory fills.** Memory embedding tasks now run at background priority (`TaskPriority.Background`), and the task queue starts on a promise microtask so tasks added in the same tick are sorted by priority before any is marked busy — chat/agent turns now run ahead of queued memory-fill tasks.
 - **Job-settled events are delivered to the thread the request was made in.** Job owners now record the requesting conversation's channel id (`originChannelId`), and settled-job events are dispatched into that channel (the originating thread) instead of failing to fetch the origin message from the parent channel and falling through to a later turn's new thread.
+- **Encoding tools accept byte arrays as input.** `encoding_base64`, `encoding_hex`, `encoding_url`, and `encoding_json` now accept `text` as either UTF-8 text or a byte array such as `{{ mediaStore.<id>.uint8array }}`, so held media like images can be base64- or hex-encoded directly. With `store: true`, large binary encodings bypass the 30,000-character inline limit and are stored in the channel media store.
+
+### Documentation
+
+- **Agent Mode is now linked and advertised in the documentation.** Added an Agent navbar entry, a landing-page feature card and action link, introduction and configuration reference coverage (including a new Agent Mode Settings section), and links from the user guide pages.
+- **Agent Mode documentation was restructured.** All headings are now in title case, configuration keys are documented in concise tables, and the capability prose was cut back to cross-cutting behavior so the alphabetical 69-tool reference table is the single source of truth for individual tools.
 
 ## [11.0.0] — 2026-12-25
 
