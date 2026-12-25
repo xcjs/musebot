@@ -2,6 +2,12 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [11.0.2] — 2026-12-25
+
+### Documentation
+
+- **Agent Mode is now linked and advertised in the documentation.** Added an Agent navbar entry, a landing-page feature card and action link, introduction and configuration reference coverage (including a new Agent Mode Settings section), and links from the user guide pages.
+
 ## [11.0.1] — 2026-12-25
 
 ### Fixed
