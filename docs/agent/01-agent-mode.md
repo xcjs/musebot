@@ -160,7 +160,12 @@ arrives — renders are still queue-native task segments.
   release date format, and the source URL. `comfyui_list_workflows` and
   `comfyui_read_workflow` expose metadata, `comfyui_workflow_metadata` returns a
   workflow's guidance block, new scaffolds include a metadata template, and
-  `comfyui_validate_workflow` reports `Metadata: ...` problems.
+  `comfyui_validate_workflow` reports `Metadata: ...` problems. Workflow
+  selection honors metadata scope constraints: for example, the FLUX.1
+  upscale/refine workflow is marked explicit-request only, and ordinary
+  high-resolution text-to-image requests use a standard text-to-image workflow
+  at a resolution within its metadata bounds instead of an upscale/refine
+  workflow.
   `comfyui_list_models` / `comfyui_list_nodes` / `comfyui_queue_status` /
   `comfyui_fetch_results` / `comfyui_system_stats` / `comfyui_estimate`.
   Large workflow templates and model/node listings (over 30,000 characters) are
