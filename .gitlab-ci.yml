@@ -54,6 +54,9 @@ Test:
   needs: ["Install Linux Dependencies"]
   tags:
     - docker
+  # Serialize full Jest runs across overlapping pipelines; concurrent runs
+  # saturate the shared runner host and can take the CI server offline.
+  resource_group: musebot-tests
   script:
     - npm test
   artifacts:
