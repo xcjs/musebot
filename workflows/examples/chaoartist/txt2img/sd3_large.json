@@ -42,7 +42,7 @@
     "seed": -1,
     "width": 1024,
     "height": 1024,
-    "sampler": "dpmpp_2m",
+    "sampler": "euler",
     "scheduler": "sgm_uniform",
     "cfgScale": 3.5,
     "steps": 28,

@@ -37,7 +37,7 @@
     "seed": -1,
     "width": 1024,
     "height": 1024,
-    "sampler": "dpmpp_2m_sde",
+    "sampler": "dpmpp_2m",
     "scheduler": "karras",
     "cfgScale": 3,
     "steps": 30,

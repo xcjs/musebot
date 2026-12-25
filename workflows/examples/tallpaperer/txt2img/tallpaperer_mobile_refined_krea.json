@@ -43,12 +43,12 @@
     "promptNegative": "",
     "model": "",
     "seed": -1,
-    "width": 1712,
-    "height": 1712,
+    "width": 1024,
+    "height": 1280,
     "sampler": "euler",
     "scheduler": "simple",
     "cfgScale": 3.5,
-    "steps": 20,
+    "steps": 28,
     "num": 1
   },
   "4": {

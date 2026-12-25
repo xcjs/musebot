@@ -7,7 +7,8 @@
         "Steps guidance is at least 50 for best results (default 50); maximum is not published, so maxSteps is omitted.",
         "Resolution guidance recommends 1M, 1.5M, or 2M total pixels; model extrapolates from 0.25M (512x512) to 4M (2K), supports arbitrary aspect ratios, and requires positive multiples of 16. No per-axis numeric bounds are published, so width/height fields are omitted.",
         "Negative-branch skip layer 22 is recommended by default; negative prompt default is empty; recommended negative tags include nsfw, worst quality, bad anatomy, watermark, jpeg artifact.",
-        "Base is text-to-image only with no native reference-image editing; Apache 2.0."
+        "Base is text-to-image only with no native reference-image editing; Apache 2.0.",
+        "Official ComfyUI README runs MOSS-Image with euler + sgm_uniform at 50 steps and CFG 3 (shift 5, negative-branch skip layer 22); this workflow ships those official settings rather than the ComfyUI tutorial template er_sde/simple 25-step CFG 2.5 preset."
       ],
       "bestFor": [
         "Long Chinese/English text rendering in images",
@@ -31,8 +32,8 @@
       "minSteps": 50,
       "samplerSettings": [
         {
-          "sampler": "Flow-matching Euler",
-          "scheduler": "shift 5 (scheduler not separately named)"
+          "sampler": "euler",
+          "scheduler": "sgm_uniform"
         }
       ]
     },
@@ -42,10 +43,10 @@
     "seed": -1,
     "width": 1024,
     "height": 1024,
-    "sampler": "er_sde",
-    "scheduler": "simple",
-    "cfgScale": 2.5,
-    "steps": 25,
+    "sampler": "euler",
+    "scheduler": "sgm_uniform",
+    "cfgScale": 3,
+    "steps": 50,
     "num": 1
   },
   "13": {

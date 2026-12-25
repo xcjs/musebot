@@ -35,8 +35,7 @@
       "maxHeight": 8192,
       "samplerSettings": [
         {
-          "sampler": "V4_6_TURBO_12",
-          "scheduler": "LogitNormalSchedule (mu 1.25, std 2.25, alpha 0.25)"
+          "sampler": "euler"
         }
       ]
     },

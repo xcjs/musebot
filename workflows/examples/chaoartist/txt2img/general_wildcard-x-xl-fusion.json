@@ -52,10 +52,10 @@
     "seed": -1,
     "width": 1024,
     "height": 1024,
-    "sampler": "dpmpp_2m_sde",
+    "sampler": "dpmpp_2m",
     "scheduler": "karras",
     "cfgScale": 7,
-    "steps": 150,
+    "steps": 32,
     "num": 1
   },
   "4": {

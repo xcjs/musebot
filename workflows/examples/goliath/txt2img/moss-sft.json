@@ -6,7 +6,8 @@
         "SFT is derived from MOSS-Image-Base on curated data and shares the same architecture and inference pipeline; no separate SFT-specific CFG/step ranges were published.",
         "Base/SFT sampling defaults: CFG 3.0 with recommended range 3.0-6.0, at least 50 steps (default 50; maximum not published), flow-matching Euler sampler, shift 5, negative-branch skip layer 22.",
         "Resolution guidance recommends 1M, 1.5M, or 2M total pixels; model extrapolates from 0.25M (512x512) to 4M (2K), supports arbitrary aspect ratios, and requires positive multiples of 16. No per-axis numeric bounds are published, so width/height fields are omitted.",
-        "SFT is text-to-image only with no native reference-image editing; Apache 2.0."
+        "SFT is text-to-image only with no native reference-image editing; Apache 2.0.",
+        "Official ComfyUI README runs MOSS-Image with euler + sgm_uniform at 50 steps and CFG 3 (shift 5, negative-branch skip layer 22); this workflow ships those official settings rather than the ComfyUI tutorial template er_sde/simple 25-step CFG 2.5 preset."
       ],
       "bestFor": [
         "Clearer text grouping and more organized layouts than Base",
@@ -30,8 +31,8 @@
       "minSteps": 50,
       "samplerSettings": [
         {
-          "sampler": "Flow-matching Euler",
-          "scheduler": "shift 5 (scheduler not separately named)"
+          "sampler": "euler",
+          "scheduler": "sgm_uniform"
         }
       ]
     },
@@ -41,10 +42,10 @@
     "seed": -1,
     "width": 1024,
     "height": 1024,
-    "sampler": "er_sde",
-    "scheduler": "simple",
-    "cfgScale": 2.5,
-    "steps": 25,
+    "sampler": "euler",
+    "scheduler": "sgm_uniform",
+    "cfgScale": 3,
+    "steps": 50,
     "num": 1
   },
   "13": {

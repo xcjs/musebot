@@ -45,7 +45,7 @@
     "sampler": "euler_ancestral",
     "scheduler": "sgm_uniform",
     "cfgScale": 9,
-    "steps": 30,
+    "steps": 50,
     "num": 1
   },
   "4": {

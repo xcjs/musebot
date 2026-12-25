@@ -7,7 +7,7 @@
         "Released checkpoints are CFG-distilled; official ComfyUI BasicGuider uses CFG 1 with no negative branch. No other CFG range is published, so CFG fields are omitted.",
         "Official ComfyUI defaults: 20 steps (turbo off); 8 steps with turbo for T2V/I2V, 4 for R2V/Multiframe/Fun ControlNet. Content guidance suggests 12-16 steps for simple shots, up to about 50 for high-frequency detail, and about 25 for tight reference matching; no formal min/max is published, so numeric step fields are omitted.",
         "Open H3-Base targets about 1 MP with a 768 px short edge and native output up to 768x1344; the fl2va checkpoint supports zero, one, or two input images (text-to-video, first/last-frame I2V, first-and-last-frame I2V); input image sides 256-5760 px and aspect ratio 2:5-5:2 per API spec; 24 fps; API/Hosted supports 768P/2K.",
-        "Duration: API/Hugging Face spec 4-15 seconds; open H3-Base is trained around 124-362 frames (about 5-15 s); template default 5 s converts to 124 frames (5.17 s).",
+        "Duration: the duration field is a frame count at 24 fps; open H3-Base is trained on a 17k+5 grid around 124-362 frames (about 5.2-15.1 s), so metadata minDuration/maxDuration use frame-count units. API/Hugging Face spec 4-15 seconds corresponds to about 96-360 frames, and template default 5 s converts to 124 frames (5.17 s).",
         "Default sampler/scheduler is res_multistep + simple with shifts shift=12 and audio_shift=3; FastH3 templates use shift_video=10 and audio_shift=3."
       ],
       "bestFor": [
@@ -25,8 +25,8 @@
       ],
       "modelReleaseDate": "2026-07-31",
       "sourceUrl": "https://huggingface.co/MiniMaxAI/MiniMax-H3",
-      "minDuration": 4,
-      "maxDuration": 15,
+      "minDuration": 124,
+      "maxDuration": 362,
       "samplerSettings": [
         {
           "sampler": "res_multistep",

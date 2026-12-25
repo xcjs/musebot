@@ -30,8 +30,7 @@
       "minHeight": 64,
       "samplerSettings": [
         {
-          "sampler": "euler",
-          "scheduler": "Flux2Scheduler"
+          "sampler": "euler"
         }
       ]
     },

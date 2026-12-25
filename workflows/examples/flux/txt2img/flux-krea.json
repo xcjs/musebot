@@ -45,7 +45,7 @@
     "sampler": "euler",
     "scheduler": "simple",
     "cfgScale": 3.5,
-    "steps": 20,
+    "steps": 28,
     "num": 1
   },
   "4": {

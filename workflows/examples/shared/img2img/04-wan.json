@@ -46,7 +46,7 @@
     "seed": -1,
     "width": 0,
     "height": 0,
-    "sampler": "euler",
+    "sampler": "uni_pc",
     "scheduler": "simple",
     "cfgScale": 6,
     "steps": 20,

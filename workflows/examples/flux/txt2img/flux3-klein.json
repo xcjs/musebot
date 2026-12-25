@@ -37,7 +37,7 @@
     "seed": -1,
     "width": 1024,
     "height": 1024,
-    "sampler": "er_sde",
+    "sampler": "euler",
     "scheduler": "simple",
     "cfgScale": 1,
     "steps": 15,

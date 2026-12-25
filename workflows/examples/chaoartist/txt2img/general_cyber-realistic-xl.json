@@ -42,7 +42,7 @@
     "promptNegative": "",
     "model": "",
     "seed": -1,
-    "width": 1152,
+    "width": 896,
     "height": 1152,
     "sampler": "dpmpp_2m_sde",
     "scheduler": "karras",
