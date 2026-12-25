@@ -171,6 +171,98 @@ describe('EncodingJsonTool', () => {
   });
 });
 
+describe('encoding tools byte array input', () => {
+  it('encodes raw byte arrays to base64 and base64url', async () => {
+    const bytes = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00];
+    const standard = await new EncodingBase64Tool().execute({ mode: 'encode', text: bytes }, makeContext());
+    expect(standard).toEqual({ ok: true, content: Buffer.from(bytes).toString('base64') });
+
+    const urlSafe = await new EncodingBase64Tool().execute(
+      { mode: 'encode', text: Uint8Array.from(bytes), url_safe: true },
+      makeContext()
+    );
+    expect(urlSafe).toEqual({ ok: true, content: Buffer.from(bytes).toString('base64url') });
+  });
+
+  it('encodes raw byte arrays to lowercase hex', async () => {
+    const bytes = new Uint8Array([0x00, 0x0a, 0xfe, 0xff]);
+    const hex = await new EncodingHexTool().execute({ mode: 'encode', text: bytes }, makeContext());
+    expect(hex).toEqual({ ok: true, content: '000afeff' });
+
+    const asArray = await new EncodingHexTool().execute({ mode: 'encode', text: [0xde, 0xad, 0xbe, 0xef] }, makeContext());
+    expect(asArray).toEqual({ ok: true, content: 'deadbeef' });
+  });
+
+  it('decodes and text transforms accept UTF-8 byte arrays', async () => {
+    expect(await new EncodingBase64Tool().execute(
+      { mode: 'decode', text: Array.from(Buffer.from('aGk=', 'utf8')) },
+      makeContext()
+    )).toEqual({ ok: true, content: 'hi' });
+
+    expect(await new EncodingHexTool().execute(
+      { mode: 'decode', text: new Uint8Array(Buffer.from('0x48 69', 'utf8')) },
+      makeContext()
+    )).toEqual({ ok: true, content: 'Hi' });
+
+    expect(await new EncodingUrlTool().execute(
+      { mode: 'encode', text: Array.from(Buffer.from('a b', 'utf8')) },
+      makeContext()
+    )).toEqual({ ok: true, content: 'a%20b' });
+
+    expect(await new EncodingJsonTool().execute(
+      { mode: 'encode', text: Array.from(Buffer.from('hi', 'utf8')) },
+      makeContext()
+    )).toEqual({ ok: true, content: '"hi"' });
+  });
+
+  it('rejects empty, invalid, and non-UTF-8 byte arrays', async () => {
+    const tool = new EncodingBase64Tool();
+    expect(await tool.execute({ mode: 'encode', text: [] }, makeContext()))
+      .toEqual({ ok: false, content: 'The text parameter is required.' });
+
+    for (const bad of [[256], [-1], [1.5], ['x']]) {
+      const result = await tool.execute({ mode: 'encode', text: bad }, makeContext());
+      expect(result.ok).toBe(false);
+      expect(result.content).toContain('byte values');
+    }
+
+    const notUtf8 = await new EncodingUrlTool().execute({ mode: 'encode', text: [0xff] }, makeContext());
+    expect(notUtf8.ok).toBe(false);
+    expect(notUtf8.content).toContain('not valid UTF-8');
+  });
+
+  it('enforces the media object byte cap on byte array inputs', async () => {
+    const cappedContext: IToolContext = {
+      ...makeContext(),
+      services: {
+        configurationService: { agentMediaStoreMaxObjectBytes: 4 }
+      } as never
+    };
+    const result = await new EncodingBase64Tool().execute({ mode: 'encode', text: [1, 2, 3, 4, 5] }, cappedContext);
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('too large');
+  });
+
+  it('stores large byte-array encodings instead of enforcing the inline output cap', async () => {
+    const bytes = Array.from({ length: Math.floor(MAX_ENCODING_OUTPUT_CHARS * 0.75) + 1 }, (_, index) => index % 256);
+    const expectedBase64 = Buffer.from(bytes).toString('base64');
+    expect(expectedBase64.length).toBeGreaterThan(MAX_ENCODING_OUTPUT_CHARS);
+
+    const inline = await new EncodingBase64Tool().execute({ mode: 'encode', text: bytes }, makeContext());
+    expect(inline.ok).toBe(false);
+    expect(inline.content).toContain('encoded result is too long');
+
+    const stored = await new EncodingBase64Tool().execute(
+      { mode: 'encode', text: bytes, store: true, filename: 'image.b64.txt' },
+      makeContext()
+    );
+    expect(stored.ok).toBe(true);
+    expect(stored.content).toContain('media id: ');
+    expect(stored.content).toContain('filename: image.b64.txt');
+    expect(stored.media?.[0]?.bytes.toString('utf8')).toBe(expectedBase64);
+  });
+});
+
 describe('encoding tools media store output', () => {
   it('leaves output inline when store is omitted or false', async () => {
     const result = await new EncodingUrlTool().execute({ mode: 'encode', text: 'a b', store: false }, makeContext());

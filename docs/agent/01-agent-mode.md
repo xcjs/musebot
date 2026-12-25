@@ -225,16 +225,22 @@ arrives — renders are still queue-native task segments.
   copy; `math_roll` rolls dice notation such as `2d6+3` or `d20`.
 - **Time** — `time_now` reports the current UTC timestamp, Unix epoch, and the
   local wall clock for an optional IANA timezone (default UTC).
-- **Encoding** — zero-dependency text transforms, each with
+- **Encoding** — zero-dependency transforms, each with
   `mode: "encode" | "decode"`: `encoding_base64` (standard base64 or unpadded
   base64url with `url_safe: true`; decoding accepts both and ignores
   whitespace), `encoding_hex` (lowercase hex; decoding ignores whitespace and
   an optional `0x` prefix), `encoding_url` (percent-encoding with
   `encodeURIComponent` semantics; `+` stays a literal plus), and `encoding_json`
-  (JSON string literal escape/unescape). Decoding rejects malformed input and
-  non-UTF-8 bytes. Output is returned inline by default; pass `store: true`
+  (JSON string literal escape/unescape). `text` accepts UTF-8 text or a byte
+  array (`Uint8Array` or integer array `0-255`) such as a
+  `{{ mediaStore.<id>.uint8array }}` reference; `encoding_base64` and
+  `encoding_hex` encode raw bytes directly (so images can be base64- or
+  hex-encoded), while `encoding_url` and `encoding_json` require valid UTF-8
+  bytes. Decoding rejects malformed input and non-UTF-8 bytes. Output is
+  returned inline by default (max 30,000 characters); pass `store: true`
   (with an optional `filename`, max 200 characters) to store the result in the
-  channel media store and get back a media id and `{{ mediaStore.<id>.text }}`
+  channel media store — including larger binary-input encodings beyond the
+  inline limit — and get back a media id and `{{ mediaStore.<id>.text }}`
   reference instead.
 - **Scratchpad** — channel-scoped in-memory notes (`scratchpad_write`,
   `scratchpad_read`, `scratchpad_clear`) the agent can use for plans and
@@ -276,10 +282,10 @@ any tool can be hidden by name with `bots[].agent.excludedTools`.
 | `comfyui_update_workflow` | Overwrite a catalog workflow's JSON template; requires ComfyUI. |
 | `comfyui_validate_workflow` | Validate a workflow's syntax and node links, with optional deep checks against the host; requires ComfyUI. |
 | `comfyui_workflow_metadata` | Read a workflow's `$musebotDefaults.metadata` guidance block; requires ComfyUI. |
-| `encoding_base64` | Encode UTF-8 text to base64 or decode it back; optional `url_safe` and `store`. |
-| `encoding_hex` | Encode UTF-8 text to lowercase hex or decode it back; optional `store`. |
-| `encoding_json` | Encode plain text as a JSON string literal or decode it back; optional `store`. |
-| `encoding_url` | Percent-encode or decode UTF-8 with `encodeURIComponent` semantics; optional `store`. |
+| `encoding_base64` | Encode text or raw bytes (e.g. a media store `uint8array`) to base64, or decode it back to UTF-8 text; optional `url_safe` and `store`. |
+| `encoding_hex` | Encode text or raw bytes (e.g. a media store `uint8array`) to lowercase hex, or decode it back to UTF-8 text; optional `store`. |
+| `encoding_json` | Encode plain text or UTF-8 bytes as a JSON string literal, or decode it back; optional `store`. |
+| `encoding_url` | Percent-encode or decode UTF-8 text or bytes with `encodeURIComponent` semantics; optional `store`. |
 | `file_mark_readonly` | One-way lock on an agent-authored workflow or skill file; workflows need at least one successful run first. |
 | `json_build` | Build or merge compact JSON object text and store it in the media store, returning a media id. |
 | `json_check` | Validate a JSON string, reporting root type, summary, and positioned syntax errors. |
