@@ -1,4 +1,6 @@
-﻿import { Prompt, SystemStatsResponse } from 'comfy-ui-client';
+﻿import { randomUUID } from 'node:crypto';
+
+import { Prompt, SystemStatsResponse } from 'comfy-ui-client';
 
 import { PromisedSettledResultStatus } from '../../../../enums/PromisedSettledResultStatus.js';
 import { getRandomArrayEntry } from '../../../../utilities/random-utilities.js';
@@ -43,57 +45,63 @@ export class ComfyUiClient {
     }
 
     this.#client = new ExtendedComfyUIClient(comfyHost,
-      `${this.#configurationService.applicationName}_${this.#chatClient.name}`);
+      `${this.#configurationService.applicationName}_${this.#chatClient.name}_${randomUUID()}`);
 
     this.#logger.info(`Selected host: ${this.#host}`);
   }
 
   async render(prompts: Prompt[], onPromptId?: (promptId: string) => void): Promise<MediaCollectionResponse> {
-    await this.#client.connect();
-
     const timeoutMs = this.#configurationService.comfyUiTimeoutMinutes * 60 * 1000;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
 
     const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => {
+      timeoutHandle = setTimeout(() => {
         reject(new Error(`ComfyUI render timed out after ${this.#configurationService.comfyUiTimeoutMinutes} minute(s).`));
       }, timeoutMs);
-    });
-
-    const mediaCollectionResponsePromises: Promise<MediaCollectionResponse>[] = [];
-    const mediaCollectionResponses: MediaCollectionResponse[] = [];
-
-    prompts.forEach((prompt) => {
-      this.#logger.info('Sending workflow to ComfyUI:', prompt);
-      delete prompt.$musebotDefaults;
-      mediaCollectionResponsePromises.push(this.#client.getMultiMedia(prompt, onPromptId));
-    });
-
-    const renderPromise = Promise.allSettled(mediaCollectionResponsePromises).then(async (results) => {
-      await this.#client.disconnect();
-
-      results.forEach(result => {
-        if (result.status === PromisedSettledResultStatus.Fulfilled.toString()) {
-          mediaCollectionResponses.push((result as PromiseFulfilledResult<MediaCollectionResponse>).value);
-        } else {
-          this.#logger.error('Error rendering prompt:', prompts, result);
-        }
-      });
-
-      const multiMediaResponse = this.#flattenMultipleMediaResponses(mediaCollectionResponses);
-
-      if (Object.keys(multiMediaResponse).length === 0) {
-        throw new Error('The render failed but was not reported as a failure by the Comfy UI client.');
-      }
-
-      return multiMediaResponse;
+      timeoutHandle.unref?.();
     });
 
     try {
+      await Promise.race([this.#client.connect(), timeoutPromise]);
+
+      const mediaCollectionResponsePromises: Promise<MediaCollectionResponse>[] = [];
+      const mediaCollectionResponses: MediaCollectionResponse[] = [];
+
+      prompts.forEach((prompt) => {
+        this.#logger.info('Sending workflow to ComfyUI:', prompt);
+        delete prompt.$musebotDefaults;
+        mediaCollectionResponsePromises.push(this.#client.getMultiMedia(prompt, onPromptId));
+      });
+
+      const renderPromise = Promise.allSettled(mediaCollectionResponsePromises).then(async (results) => {
+        await this.#client.disconnect();
+
+        results.forEach(result => {
+          if (result.status === PromisedSettledResultStatus.Fulfilled.toString()) {
+            mediaCollectionResponses.push((result as PromiseFulfilledResult<MediaCollectionResponse>).value);
+          } else {
+            this.#logger.error('Error rendering prompt:', prompts, result);
+          }
+        });
+
+        const multiMediaResponse = this.#flattenMultipleMediaResponses(mediaCollectionResponses);
+
+        if (Object.keys(multiMediaResponse).length === 0) {
+          throw new Error('The render failed but was not reported as a failure by the Comfy UI client.');
+        }
+
+        return multiMediaResponse;
+      });
+
       return await Promise.race([renderPromise, timeoutPromise]);
     } catch (error) {
       this.#logger.error('Aborting ComfyUI render due to error or timeout:', error);
       await this.disconnect();
       throw error;
+    } finally {
+      if (timeoutHandle !== undefined) {
+        clearTimeout(timeoutHandle);
+      }
     }
   }
 

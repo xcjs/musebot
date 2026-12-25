@@ -205,4 +205,17 @@ describe('ComfyUiClient', () => {
       expect(mockExtendedClient.getSystemStats).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('constructor', () => {
+    it('should use a unique ComfyUI client id for each client instance', (): void => {
+      const calls = (ExtendedComfyUIClient as unknown as jest.Mock).mock.calls as [string, string][];
+
+      new ComfyUiClient(createMockServices(mockConfig, mockLogger));
+
+      expect(calls).toHaveLength(2);
+      expect(calls[0][1]).toMatch(/^Musebot_TestBot_/);
+      expect(calls[1][1]).toMatch(/^Musebot_TestBot_/);
+      expect(calls[0][1]).not.toBe(calls[1][1]);
+    });
+  });
 });
