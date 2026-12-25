@@ -1,4 +1,4 @@
-﻿import { Attachment, ButtonInteraction, Client as DiscordClient, Events, Message as DiscordMessage, MessageReaction } from 'discord.js';
+﻿import { Attachment, ButtonInteraction, ChatInputCommandInteraction, Client as DiscordClient, Events, Message as DiscordMessage, MessageReaction } from 'discord.js';
 
 import { BotInteraction } from '../../../../enums/BotInteraction.js';
 import { IConfigurationService } from '../../../environment-settings/IConfigurationService.js';
@@ -11,6 +11,7 @@ import { IWorkflowService } from '../../media/comfy-ui/services/IWorkflowService
 import { IReplyService } from '../IReplyService.js';
 import { ITypingService } from '../ITypingService.js';
 import { BaseDiscordClient } from './BaseDiscordClient.js';
+import { RestartCommandHandler } from './commands/RestartCommandHandler.js';
 
 export class GenerativeMediaChatClient extends BaseDiscordClient {
   #services: IBotServiceContainer;
@@ -57,7 +58,12 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
     this.#taskQueue.add(this.#services.getMessageTask(message) as BaseTask<void>);
   }
 
-  async #onInteraction(interaction: ButtonInteraction): Promise<void> {
+  async #onInteraction(interaction: ButtonInteraction | ChatInputCommandInteraction): Promise<void> {
+    if (interaction.isChatInputCommand()) {
+      await this.#onSlashCommand(interaction);
+      return;
+    }
+
     this.logger.info('Beginning interaction response to custom action:', interaction);
 
     try {
@@ -74,6 +80,24 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
     }
 
     await this.#typingService.startTyping(interaction);
+  }
+
+  async #onSlashCommand(interaction: ChatInputCommandInteraction): Promise<void> {
+    this.logger.info('Beginning slash command response:', interaction.commandName);
+
+    try {
+      await interaction.deferReply();
+    } catch (error) {
+      this.logger.error('An error occurred while deferring a slash command reply:', error);
+    }
+
+    if (interaction.commandName === 'restart') {
+      await new RestartCommandHandler(this.#services).handle(interaction);
+      return;
+    }
+
+    this.logger.warn('An unknown slash command was passed:', interaction.commandName);
+    await interaction.editReply('Unknown command.');
   }
 
   async #onCustomInteraction(interaction: ButtonInteraction): Promise<void> {

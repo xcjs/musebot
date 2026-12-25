@@ -72,6 +72,10 @@ Yes, when the admin has enabled the right capabilities:
 
 See [Chatting](./02-chat.md).
 
+## How do I restart the bot?
+
+Server owners and administrators can run `/restart` in a Discord channel to restart Musebot. The bot replies before exiting, so it will come back automatically when it runs under a restart policy (such as the provided Docker Compose configuration) or a process manager.
+
 ## Related Pages
 
 - [Getting Started](./01-getting-started.md) — getting the bot's attention and where it replies.
