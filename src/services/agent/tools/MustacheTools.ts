@@ -24,7 +24,7 @@ function reservedLookup(context: IToolContext): ReturnType<typeof createReserved
   let store = context.mediaStore;
   if (store === undefined) {
     try {
-      store = context.services?.agentMediaStore?.getChannelHandle(context.channelId);
+      store = context.services?.agentMediaStore?.getChannelHandle(context.workspaceChannelId ?? context.channelId);
     } catch {
       store = undefined;
     }

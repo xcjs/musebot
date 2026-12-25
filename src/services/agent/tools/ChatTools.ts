@@ -80,6 +80,22 @@ function isConfiguredChannel(services: IBotServiceContainer, channelId: string):
   return true;
 }
 
+// A thread's channel id differs from the parent channel id it lives under. The
+// allow/disallow lists name parent channels, so a conversation running in a
+// thread is configured when either its own channel or its parent workspace
+// channel is allowed.
+function isConfiguredConversation(context: IToolContext): boolean {
+  if (isConfiguredChannel(context.services, context.channelId)) {
+    return true;
+  }
+
+  const workspaceChannelId = context.workspaceChannelId;
+
+  return workspaceChannelId !== undefined
+    && workspaceChannelId !== context.channelId
+    && isConfiguredChannel(context.services, workspaceChannelId);
+}
+
 function formatMessage(message: DiscordMessage): string {
   const attachments = Array.from(message.attachments.values())
     .map(attachment => `[attachment: ${attachment.name} (${attachment.contentType ?? 'unknown'}, ${attachment.size}B) ${attachment.url}]`)
@@ -112,7 +128,7 @@ export class ChatChannelSearchTool implements IAgentTool {
     const maxResults = Math.min(Math.max(Number(input['max_results'] ?? 20), 1), 50);
     const discordClient = context.services.discordClient;
 
-    if (!isConfiguredChannel(context.services, context.channelId)) {
+    if (!isConfiguredConversation(context)) {
       return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
     }
 
@@ -145,7 +161,7 @@ export class ChatReadRecentTool implements IAgentTool {
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
     const count = Math.min(Math.max(Number(input['count'] ?? 10), 1), 50);
 
-    if (!isConfiguredChannel(context.services, context.channelId)) {
+    if (!isConfiguredConversation(context)) {
       return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
     }
 
@@ -188,7 +204,7 @@ export class ChatReadSinceTool implements IAgentTool {
       return { ok: false, content: 'Duration is capped at 7 days.' };
     }
 
-    if (!isConfiguredChannel(context.services, context.channelId)) {
+    if (!isConfiguredConversation(context)) {
       return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
     }
 
@@ -223,7 +239,7 @@ export class ChatReadMessageTool implements IAgentTool {
       return { ok: false, content: 'No message id provided and no origin message is bound to this turn.' };
     }
 
-    if (!isConfiguredChannel(context.services, context.channelId)) {
+    if (!isConfiguredConversation(context)) {
       return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
     }
 
@@ -326,7 +342,8 @@ export class ChatReadChannelTool implements IAgentTool {
     const channelId = input['channel_id'] !== undefined ? safeString(input['channel_id']) : context.channelId;
 
     if (!isConfiguredChannel(context.services, channelId)
-      && channelId !== context.channelId) {
+      && channelId !== context.channelId
+      && channelId !== context.workspaceChannelId) {
       return { ok: false, content: 'That channel is outside the bot\'s configured channels.' };
     }
 
@@ -661,7 +678,7 @@ export class ChatEditMessageTool implements IAgentTool {
       return { ok: false, content: 'The text parameter is required.' };
     }
 
-    if (!isConfiguredChannel(context.services, context.channelId)) {
+    if (!isConfiguredConversation(context)) {
       return { ok: false, content: 'This channel is outside the bot\'s configured channels.' };
     }
 

@@ -30,12 +30,14 @@
 
 import {
   Attachment,
+  BaseMessageOptions,
   Message as DiscordMessage,
   MessageReaction
 } from 'discord.js';
 
 import { endsWithWhitespace, hasOnly, isOnlyWhitespace } from '../../utilities/string-utilities.js';
 import { DiscordConstants } from '../clients/chat/discord/enums/DiscordConstants.js';
+import { IReplyTarget } from '../clients/chat/discord/llm/DiscordChatMessageFactory.js';
 import { DiscordAttachmentService } from '../clients/chat/discord/services/DiscordAttachmentService.js';
 import { IReplyService } from '../clients/chat/IReplyService.js';
 import { LlmRole } from '../clients/llm/enums/LlmRole.js';
@@ -59,6 +61,19 @@ import { buildToolReplayMessages, buildToolWireDefinitions, createStreamedToolCa
 const RETRYABLE_STATUS_MIN = 500;
 const RATE_LIMIT_STATUS = 429;
 const TURN_RETRY_BASE_DELAY_MS = 3000;
+
+// Discord thread names are capped at 100 characters. The thread is anchored on
+// the triggering message and named from its text; an empty message falls back
+// to a generic name.
+const THREAD_NAME_MAX_LENGTH = 100;
+const DEFAULT_THREAD_NAME = 'Agent reply';
+
+// Structural view of a Discord thread: replies are sent into the thread via
+// send(), and the thread id becomes the conversation channel for tool calls.
+interface IAgentThreadChannel {
+  id: string;
+  send(payload: BaseMessageOptions): Promise<DiscordMessage>;
+}
 
 interface LlmTurnBody {
   model: string;
@@ -89,6 +104,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #onEventDeliveryFailed?: (eventIds: string[]) => void;
   #pendingEventIds: string[] = [];
   #callerRolesPromise: Promise<Set<string>> | null = null;
+  // Workspace channel id: media store, scratchpad, job inbox, and the channel
+  // lock follow the PARENT channel when the turn runs inside a thread, so a
+  // per-turn thread shares its parent's workspace.
+  readonly #workspaceChannelId: string;
+  #threadChannel: IAgentThreadChannel | null = null;
+  #replyTarget: IReplyTarget;
 
   // Streaming availability for this task session (Decision 83): a stream
   // request that fails before anything rendered flips this off, and the
@@ -104,13 +125,91 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     this.#onEventDeliveryFailed = options?.onEventDeliveryFailed;
     this.#replyService = services.getReplyService();
     this.#attachmentService = new DiscordAttachmentService();
-    this.#mediaStoreHandle = services.agentMediaStore.getChannelHandle(message.channelId);
+    this.#workspaceChannelId = this.#resolveWorkspaceChannelId(message);
+    this.#mediaStoreHandle = services.agentMediaStore.getChannelHandle(this.#workspaceChannelId);
     this.#mediaRegistry = this.#mediaStoreHandle.map;
-    this.#scratchpad = services.agentMediaStore.getChannelScratchpad(message.channelId);
+    this.#scratchpad = services.agentMediaStore.getChannelScratchpad(this.#workspaceChannelId);
+    this.#replyTarget = message;
+  }
+
+  #resolveWorkspaceChannelId(message: DiscordMessage): string {
+    const channel = message.channel as unknown as { isThread?: () => boolean; parentId?: string | null };
+    if (typeof channel.isThread === 'function' && channel.isThread() && typeof channel.parentId === 'string') {
+      return channel.parentId;
+    }
+    return message.channelId;
+  }
+
+  // Per-response threads (Decision 136): in agent mode a guild turn gets its
+  // own public thread anchored on the triggering user message, and every reply
+  // surface (streamed answer, tool status, final answer) posts there. A turn
+  // already inside a thread reuses it; event turns reuse the origin message's
+  // thread when one exists rather than starting a second thread on the same
+  // message; DMs and non-threadable channels reply inline. Thread creation
+  // failure (missing permissions, etc.) logs and falls back to inline replies.
+  async #acquireThread(): Promise<void> {
+    const channel = this.#message.channel as unknown as {
+      id?: string;
+      isThread?: () => boolean;
+      isTextBased?: () => boolean;
+      isDMBased?: () => boolean;
+      send?: (payload: BaseMessageOptions) => Promise<DiscordMessage>;
+    };
+
+    if (typeof channel.isThread === 'function' && channel.isThread() === true
+      && typeof channel.id === 'string' && typeof channel.send === 'function') {
+      const thread = channel as { id: string; send: (payload: BaseMessageOptions) => Promise<DiscordMessage> };
+      this.#setThreadTarget(thread);
+      return;
+    }
+
+    const origin = this.#message as unknown as {
+      startThread?: (options: { name: string }) => Promise<{ id: string; send: (payload: BaseMessageOptions) => Promise<DiscordMessage> }>;
+      hasThread?: boolean;
+      thread?: { id: string; send: (payload: BaseMessageOptions) => Promise<DiscordMessage> } | null;
+    };
+
+    if (this.#eventTurn) {
+      if (origin.hasThread === true && origin.thread !== null && origin.thread !== undefined) {
+        this.#setThreadTarget(origin.thread);
+      }
+      return;
+    }
+
+    if (this.#message.guildId === null) {
+      return;
+    }
+    if (typeof channel.isTextBased === 'function' && !channel.isTextBased()) {
+      return;
+    }
+    if (typeof channel.isDMBased === 'function' && channel.isDMBased()) {
+      return;
+    }
+    if (typeof origin.startThread !== 'function') {
+      return;
+    }
+
+    try {
+      const thread = await origin.startThread({ name: this.#deriveThreadName() });
+      this.#setThreadTarget(thread);
+    } catch (error) {
+      this.logger.warn(`Could not start a reply thread; replying inline instead: ${(error as Error).message}`);
+    }
+  }
+
+  #setThreadTarget(thread: IAgentThreadChannel): void {
+    const send = (payload: BaseMessageOptions): Promise<DiscordMessage> => thread.send(payload);
+    this.#threadChannel = { id: thread.id, send };
+    this.#replyTarget = { id: thread.id, reply: send };
+  }
+
+  #deriveThreadName(): string {
+    const text = this.#replyService.getMessageWithoutBotMentions(this.#message).replace(/\s+/g, ' ').trim();
+    return text.length > 0 ? text.slice(0, THREAD_NAME_MAX_LENGTH) : DEFAULT_THREAD_NAME;
   }
 
   override async process(): Promise<void> {
-    await this.#services.agentMediaStore.runExclusive(this.#message.channelId, async () => {
+    await this.#services.agentMediaStore.runExclusive(this.#workspaceChannelId, async () => {
       try {
         await this.#processLocked();
       } catch (error) {
@@ -125,11 +224,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   async #processLocked(): Promise<void> {
     await super.process();
 
-    const pendingEvents = this.#services.agentMediaStore.peekJobEvents(this.#message.channelId);
+    const pendingEvents = this.#services.agentMediaStore.peekJobEvents(this.#workspaceChannelId);
     if (this.#eventTurn && pendingEvents.length === 0) {
       return;
     }
     this.#pendingEventIds = pendingEvents.map(event => event.id);
+    await this.#acquireThread();
 
     const registry = new AgentToolRegistry(this.#services);
     const tools = registry.buildTools();
@@ -137,7 +237,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
     const toolContext: IToolContext = {
       services: this.#services,
-      channelId: this.#message.channelId,
+      channelId: this.#threadChannel?.id ?? this.#message.channelId,
+      workspaceChannelId: this.#workspaceChannelId,
       guildId: this.#message.guildId,
       userId: this.#message.author.id,
       username: this.#message.author.username,
@@ -331,7 +432,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     // next turn/retry (Decision 131).
     if (finalReplyDelivered) {
       this.#services.agentMediaStore.ackJobEvents(
-        this.#message.channelId,
+        this.#workspaceChannelId,
         pendingEvents.map(event => event.id)
       );
     } else if (pendingEvents.length > 0) {
@@ -617,7 +718,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
             continue;
           }
 
-          await this.llmStreamingReplyService.reply(this.#message, responseBatch, response.done);
+          await this.llmStreamingReplyService.reply(this.#replyTarget, responseBatch, response.done);
           visible = true;
           responseBatch = '';
 
@@ -770,7 +871,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   async #showToolStatus(toolCalls: IToolCallRecord[]): Promise<void> {
     const names = [...new Set(toolCalls.map(call => call.name))];
 
-    await this.llmStreamingReplyService.showStatus(this.#message,
+    await this.llmStreamingReplyService.showStatus(this.#replyTarget,
       `🛠️ *Running ${names.join(', ')}…*`);
   }
 
@@ -794,7 +895,11 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       const replies = await breakIntoFinalReplies(text);
 
       for (const reply of replies) {
-        await this.#replyService.reply(this.#message, { content: reply }, false);
+        if (this.#threadChannel !== null) {
+          await this.#threadChannel.send({ content: reply });
+        } else {
+          await this.#replyService.reply(this.#message, { content: reply }, false);
+        }
       }
       return true;
     } catch (error) {

@@ -64,21 +64,29 @@ export class DiscordReplyFilter {
         return false;
       }
 
-      if (message.guild !== null
-        && (this.#configurationService.botRequiresMention
-          && !message.mentions.members?.find(x => x.id === this.#discordClient.user?.id))) {
-        const botRole = message.guild.members?.resolve(this.#discordClient.user).roles.botRole;
+      const threadParentChannelId = this.#threadParentChannelId(message);
+      const mentioned = this.#isBotMentioned(message);
+      const repliedToBot = message.type === MessageType.Reply
+        && message.mentions.repliedUser?.id === this.#discordClient.user?.id;
 
-        if (message.mentions.roles.find(x => x.id === botRole?.id) === undefined) {
-          this.#logger.info('Not replying to a message that doesn\'t mention or react to this bot or its role.');
-          return false;
-        }
+      if (threadParentChannelId !== null && !mentioned && !repliedToBot) {
+        this.#logger.info('Not replying to a thread message that neither mentions nor replies to this bot.');
+        return false;
+      }
+
+      if (threadParentChannelId === null
+        && message.guild !== null
+        && this.#configurationService.botRequiresMention
+        && !mentioned) {
+        this.#logger.info('Not replying to a message that doesn\'t mention or react to this bot or its role.');
+        return false;
       }
 
       const generatedResponseRate = getRandomInt(1, 100);
 
-      if ((!this.#configurationService.botRequiresMention
-        && generatedResponseRate > this.#configurationService.botResponseRate)
+      if (threadParentChannelId === null
+        && (!this.#configurationService.botRequiresMention
+          && generatedResponseRate > this.#configurationService.botResponseRate)
         && !message.mentions.members?.find(x => x.id === this.#discordClient.user?.id)) {
         this.#logger.info(`Not replying to a message outside the response rate` +
           ` (${generatedResponseRate} > ${this.#configurationService.botResponseRate}).`);
@@ -87,14 +95,14 @@ export class DiscordReplyFilter {
 
       if (message.guild !== null
         && this.#configurationService.discordChannels.length > 0
-        && !this.#configurationService.discordChannels.includes(message.channel.id)) {
+        && !this.#configurationService.discordChannels.includes(threadParentChannelId ?? message.channel.id)) {
         this.#logger.info('Not replying to a message in a channel outside this bot\'s allowed channels.');
         return false;
       }
 
       if (message.guild !== null
         && this.#configurationService.discordChannelsDisallowed.length > 0
-        && this.#configurationService.discordChannelsDisallowed.includes(message.channel.id)) {
+        && this.#configurationService.discordChannelsDisallowed.includes(threadParentChannelId ?? message.channel.id)) {
         this.#logger.info('Not replying to a message in a disallowed channel.');
         return false;
       }
@@ -111,6 +119,26 @@ export class DiscordReplyFilter {
     }
 
     return true;
+  }
+
+  #threadParentChannelId(message: Message): string | null {
+    const channel = message.channel as unknown as { isThread?: () => boolean; parentId?: string | null };
+
+    if (typeof channel.isThread !== 'function' || channel.isThread() !== true) {
+      return null;
+    }
+
+    return typeof channel.parentId === 'string' ? channel.parentId : null;
+  }
+
+  #isBotMentioned(message: Message): boolean {
+    if (message.mentions.members?.find(x => x.id === this.#discordClient.user?.id)) {
+      return true;
+    }
+
+    const botRole = message.guild?.members?.resolve(this.#discordClient.user)?.roles.botRole;
+
+    return message.mentions.roles.find(x => x.id === botRole?.id) !== undefined;
   }
 
   #getImageAttachments(message: Message): unknown[] {

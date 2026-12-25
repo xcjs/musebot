@@ -18,7 +18,7 @@ import { LlmListModelsTool } from './LlmTools.js';
 function ownerFor(context: IToolContext, services: IBotServiceContainer): ITaskJobOwner {
   return {
     botId: services.configurationService.botId,
-    channelId: context.channelId,
+    channelId: context.workspaceChannelId ?? context.channelId,
     userId: context.userId,
     username: context.username,
     originMessageId: context.originMessageId
@@ -64,7 +64,7 @@ export class TaskQueueListTool implements IAgentTool {
     const botId = this.#services.configurationService.botId;
     const jobs = queue.listJobs({
       botId,
-      channelId: context.channelId,
+      channelId: context.workspaceChannelId ?? context.channelId,
       ...(status !== undefined ? { status: status as TaskQueueJobStatus } : {}),
       limit
     });
@@ -267,7 +267,7 @@ export class TaskQueueEnqueueTool implements IAgentTool {
   }
 
   #referencedGraphIds(graphText: string, context: IToolContext): Set<string> {
-    const handle = context.mediaStore ?? this.#services.agentMediaStore.getChannelHandle(context.channelId);
+    const handle = context.mediaStore ?? this.#services.agentMediaStore.getChannelHandle(context.workspaceChannelId ?? context.channelId);
     const ids = new Set<string>([
       ...(context.referencedMediaIds ?? []),
       ...collectMediaStoreReferences(graphText)
@@ -298,7 +298,7 @@ export class TaskQueueEnqueueTool implements IAgentTool {
     if (ids.length === 0) {
       return null;
     }
-    const handle = context.mediaStore ?? this.#services.agentMediaStore.getChannelHandle(context.channelId);
+    const handle = context.mediaStore ?? this.#services.agentMediaStore.getChannelHandle(context.workspaceChannelId ?? context.channelId);
     for (const id of ids) {
       const pinError = handle.pin(id, jobId);
       if (pinError !== null) {
@@ -316,7 +316,7 @@ export class TaskQueueEnqueueTool implements IAgentTool {
     if (!graphText.includes('{{')) {
       return graphText;
     }
-    const handle = context.mediaStore ?? this.#services.agentMediaStore.getChannelHandle(context.channelId);
+    const handle = context.mediaStore ?? this.#services.agentMediaStore.getChannelHandle(context.workspaceChannelId ?? context.channelId);
     const reserved = createReservedLookup(handle, context.scratchpad, { errorOnMissing: true });
     // Unknown roots are workflow template placeholders (Handlebars
     // {{{ prompt }}} etc.): leave them verbatim for renderWorkflow, while

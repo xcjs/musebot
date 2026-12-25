@@ -207,7 +207,7 @@ describe('AgentLoopTask', () => {
   }, 30000);
 
   it('dispatches a real registered tool (skill_list) and replays its result before the final answer', async () => {
-    // skill_list walks the instance skills tree (workflows/<botId>/skills)
+    // skill_list walks the instance skills tree (workflows/<botId>/txt2txt/skills)
     // relative to the process CWD.
     // Skills installed in a developer's environment must not leak into this
     // test, so pin the CWD to an ephemeral workspace with no skills tree.
@@ -1606,5 +1606,167 @@ describe('AgentLoopTask', () => {
     ]);
     expect(sentReplies.join('\n')).toContain('Iteration cap');
     expect(streamBatches).toEqual(['__begin_turn__']);
+  }, 30000);
+
+  it('creates a thread on the user message and sends the final answer into it', async (): Promise<void> => {
+    const threadSend = jest.fn((_payload: { content?: string }): Promise<unknown> => Promise.resolve({ id: 'thread-msg-1' }));
+    const threadStub = { id: 'thread-1', send: threadSend };
+    const startThread = jest.fn((_options: { name: string }): Promise<unknown> => Promise.resolve(threadStub));
+    const message = {
+      author: { id: 'user-1', username: 'tester', displayName: 'Tester' },
+      channel: {
+        id: 'channel-1',
+        isTextBased: () => true,
+        isDMBased: () => false,
+        send: jest.fn(() => Promise.resolve(undefined))
+      },
+      guildId: 'guild-1',
+      guild: { members: { fetch: jest.fn() } },
+      content: '<@bot> expand my prompt',
+      id: 'msg-1',
+      channelId: 'channel-1',
+      attachments: new Map(),
+      mentions: { users: new Map() },
+      startThread
+    } as unknown as DiscordMessage;
+    scriptedResponses = [
+      { choices: [{ message: { content: 'All done in the thread.' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const task = new AgentLoopTask(services, message);
+    await task.process();
+
+    expect(startThread).toHaveBeenCalledTimes(1);
+    const startOptions = startThread.mock.calls[0]?.[0];
+    expect(typeof startOptions?.name).toBe('string');
+    expect(threadSend).toHaveBeenCalledWith({ content: 'All done in the thread.' });
+    expect(sentReplies).toEqual([]);
+  }, 30000);
+
+  it('replies inline when thread creation fails', async (): Promise<void> => {
+    const startThread = jest.fn((_options: { name: string }): Promise<unknown> => Promise.reject(new Error('Missing Permissions')));
+    const message = {
+      author: { id: 'user-1', username: 'tester', displayName: 'Tester' },
+      channel: {
+        id: 'channel-1',
+        isTextBased: () => true,
+        isDMBased: () => false,
+        send: jest.fn(() => Promise.resolve(undefined))
+      },
+      guildId: 'guild-1',
+      guild: { members: { fetch: jest.fn() } },
+      content: '<@bot> expand my prompt',
+      id: 'msg-1',
+      channelId: 'channel-1',
+      attachments: new Map(),
+      mentions: { users: new Map() },
+      startThread
+    } as unknown as DiscordMessage;
+    scriptedResponses = [
+      { choices: [{ message: { content: 'Inline answer.' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const task = new AgentLoopTask(services, message);
+    await task.process();
+
+    expect(startThread).toHaveBeenCalledTimes(1);
+    expect(sentReplies).toEqual(['Inline answer.']);
+  }, 30000);
+
+  it('replies inside an existing thread and keys workspace state by the parent channel', async (): Promise<void> => {
+    const channelSend = jest.fn((_payload: { content?: string }): Promise<unknown> => Promise.resolve({ id: 'thread-msg-2' }));
+    const message = {
+      author: { id: 'user-1', username: 'tester', displayName: 'Tester' },
+      channel: {
+        id: 'thread-1',
+        parentId: 'channel-1',
+        isThread: () => true,
+        isTextBased: () => true,
+        isDMBased: () => false,
+        send: channelSend
+      },
+      guildId: 'guild-1',
+      guild: { members: { fetch: jest.fn() } },
+      content: '<@bot> follow up',
+      id: 'msg-2',
+      channelId: 'thread-1',
+      attachments: new Map(),
+      mentions: { users: new Map() }
+    } as unknown as DiscordMessage;
+    scriptedResponses = [
+      { choices: [{ message: { content: 'Thread follow-up answer.' } }] }
+    ];
+
+    spyAttachmentDownload();
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const handleSpy = jest.spyOn(services.agentMediaStore, 'getChannelHandle');
+    const scratchpadSpy = jest.spyOn(services.agentMediaStore, 'getChannelScratchpad');
+    const task = new AgentLoopTask(services, message);
+    await task.process();
+
+    expect(handleSpy).toHaveBeenCalledWith('channel-1');
+    expect(scratchpadSpy).toHaveBeenCalledWith('channel-1');
+    expect(channelSend).toHaveBeenCalledWith({ content: 'Thread follow-up answer.' });
+    expect(sentReplies).toEqual([]);
+  }, 30000);
+
+  it('streams the final answer into the created thread', async (): Promise<void> => {
+    const threadSend = jest.fn((_payload: { content?: string }): Promise<unknown> => Promise.resolve({ id: 'thread-msg-3' }));
+    const threadStub = { id: 'thread-1', send: threadSend };
+    const startThread = jest.fn((_options: { name: string }): Promise<unknown> => Promise.resolve(threadStub));
+    const message = {
+      author: { id: 'user-1', username: 'tester', displayName: 'Tester' },
+      channel: {
+        id: 'channel-1',
+        isTextBased: () => true,
+        isDMBased: () => false,
+        send: jest.fn(() => Promise.resolve(undefined))
+      },
+      guildId: 'guild-1',
+      guild: { members: { fetch: jest.fn() } },
+      content: '<@bot> expand my prompt',
+      id: 'msg-1',
+      channelId: 'channel-1',
+      attachments: new Map(),
+      mentions: { users: new Map() },
+      startThread
+    } as unknown as DiscordMessage;
+    scriptedResponses = [{ choices: [{ message: { content: 'non-streamed fallback' } }] }];
+    const streamChatTurn = jest.fn((): unknown => makeStreamedExchange([
+      { chunk: contentChunk('Hello thread.') },
+      { chunk: doneChunk() }
+    ]));
+    const replyMock = jest.fn((target: { id: string; reply: (payload: { content: string }) => Promise<unknown> }, batch: string, done: boolean): Promise<unknown[]> => {
+      if (!done || batch.length === 0) {
+        return Promise.resolve([]);
+      }
+      return target.reply({ content: batch }).then(() => []);
+    });
+    const streamingService = {
+      reply: replyMock,
+      showStatus: jest.fn((): Promise<void> => Promise.resolve()),
+      beginTurn: jest.fn((): void => undefined),
+      resetAccumulation: jest.fn((): void => undefined),
+      clearState: jest.fn((): void => undefined)
+    };
+    const services = makeServices(
+      { llmStreamsResponse: true },
+      {
+        llmStreamingReplyService: streamingService,
+        llmClient: { host: new URL(baseUrl), hostToken: null, model: 'test-model', streamChatTurn }
+      }
+    );
+    const task = new AgentLoopTask(services, message);
+    await task.process();
+
+    expect(replyMock).toHaveBeenCalled();
+    expect(replyMock.mock.calls[0]?.[0].id).toBe('thread-1');
+    expect(threadSend).toHaveBeenCalled();
+    const payload = threadSend.mock.calls[0]?.[0];
+    expect(payload?.content).toContain('Hello thread.');
   }, 30000);
 });

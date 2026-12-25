@@ -159,6 +159,18 @@ arrives — renders are still queue-native task segments.
   The bundled examples mirror this layout under
   `workflows/examples/composer/txt2txt/skills/`, and the test copies carry the
   same pointers.
+
+  **Per-response threads (agent mode only)** — each agent-mode response runs in
+  its own thread started on the triggering user message (`startThread`) in
+  guild channels. Every reply surface posts inside that thread: the streamed
+  final answer, the non-streamed final answer, and `chat_reply`. A turn that
+  already happens inside a thread reuses that thread. Workspace state — media
+  store, scratchpad, and job inbox — stays keyed by the parent channel id, so
+  the thread shares the channel's workspace. Inside a thread the bot answers
+  only when mentioned (or via its role) or when replying to one of its own
+  messages. DMs and channels that cannot host threads fall back to inline
+  replies; if thread creation fails, the turn logs a warning and replies
+  inline. Event turns reuse the origin message's thread when one exists.
 - **ComfyUI** — when hosts + workflows are configured: list/read/create/
   update/delete/validate workflows. Workflows that exist at startup and bundled
   examples are readonly; the agent can only update or delete workflows it

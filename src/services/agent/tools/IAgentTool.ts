@@ -133,6 +133,9 @@ export interface IAgentJobRecord {
 export interface IToolContext {
   services: import('../../IBotServiceContainer.js').IBotServiceContainer;
   channelId: string;
+  // Parent channel id when the conversation runs inside a thread; channel-scoped
+  // workspace state (media store, scratchpad, jobs) is keyed by it.
+  workspaceChannelId?: string;
   guildId: string | null;
   userId: string;
   username: string;

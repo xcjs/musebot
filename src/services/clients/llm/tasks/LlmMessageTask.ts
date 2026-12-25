@@ -251,7 +251,7 @@ export class LlmMessageTask extends LlmBaseTask<void> {
           await this.llmStreamingReplyService.showReasoning(this.#message, finalView);
         }
 
-        replies = await this.llmStreamingReplyService.reply(this.#message, responseBatch, response.done);
+        replies = await this.llmStreamingReplyService.reply(this.#message, responseBatch, response.done) as unknown as DiscordMessage[];
         responseBatch = '';
       }
 

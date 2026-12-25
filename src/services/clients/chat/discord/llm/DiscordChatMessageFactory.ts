@@ -1,4 +1,4 @@
-import { AttachmentBuilder, Message } from 'discord.js';
+import { AttachmentBuilder, BaseMessageOptions, Message } from 'discord.js';
 
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ILogger } from '../../../../ILogger.js';
@@ -9,7 +9,15 @@ import { IChatMessageFactory } from '../../IChatMessageFactory.js';
 import { ChatActionRow } from '../components/buttonRows/ChatActionRow.js';
 import { DiscordConstants } from '../enums/DiscordConstants.js';
 
-export class DiscordChatMessageFactory implements IChatMessageFactory<Message> {
+// Minimal reply surface for the streaming renderer: a Discord message replies
+// to itself; a thread adapter forwards replies to thread.send so an agent turn
+// can render into its per-turn thread without widening the chat pipeline.
+export interface IReplyTarget {
+  id: string;
+  reply(payload: BaseMessageOptions): Promise<Message>;
+}
+
+export class DiscordChatMessageFactory implements IChatMessageFactory<IReplyTarget> {
   readonly #services: IBotServiceContainer;
   readonly #logger: ILogger;
 
@@ -18,7 +26,7 @@ export class DiscordChatMessageFactory implements IChatMessageFactory<Message> {
     this.#logger = services.getLogger('DiscordChatMessageFactory');
   }
 
-  async createMessages(target: Message, messages: IChatMessage[]): Promise<Message[]> {
+  async createMessages(target: IReplyTarget, messages: IChatMessage[]): Promise<Message[]> {
     const replies: Message[] = [];
 
     for (let i = 0; i < messages.length; i++) {
@@ -28,7 +36,7 @@ export class DiscordChatMessageFactory implements IChatMessageFactory<Message> {
     return replies;
   }
 
-  async updateMessages(target: Message, messages: Message[], chatMessages: IChatMessage[]): Promise<Message[]> {
+  async updateMessages(target: IReplyTarget, messages: Message[], chatMessages: IChatMessage[]): Promise<Message[]> {
     const updated: Message[] = [];
 
     for (let i = 0; i < chatMessages.length; i++) {
@@ -59,7 +67,7 @@ export class DiscordChatMessageFactory implements IChatMessageFactory<Message> {
   // Retrying the owning task would only produce another terminal failure, so
   // the error is rethrown as a TerminalTaskError that the task queue honors
   // by marking the task dead instead of scheduling another attempt.
-  async #replyOrEdit(target: Message,
+  async #replyOrEdit(target: IReplyTarget,
     existing: Message | undefined,
     chatMessage: IChatMessage,
     isLast: boolean): Promise<Message> {
