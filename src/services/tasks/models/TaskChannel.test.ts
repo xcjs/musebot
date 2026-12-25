@@ -3,6 +3,7 @@
 import { createMockLogger, createMockPostProcessor, createMockServiceContainer, MockContainer } from '../../../test-utils/mockBotServiceContainer.js';
 import type { ILogger } from '../../ILogger.js';
 import type { ITaskChannelPostProcessor } from '../../parallelization/ITaskChannelPostProcessor.js';
+import { TaskPriority } from '../enums/TaskPriority.js';
 import { TaskStatus } from '../enums/TaskStatus.js';
 import { BaseTask } from './BaseTask.js';
 import { TaskChannel } from './TaskChannel.js';
@@ -234,6 +235,22 @@ describe('TaskChannel', () => {
 
       expect(channel.queue[0]).toBe(task2);
       expect(channel.queue[1]).toBe(task1);
+    });
+
+    it('should sort higher-priority tasks before background tasks', () => {
+      const channel = new TaskChannel(mockServices, 'testChannel');
+      const backgroundTask = new MockTask(mockServices, 'testChannel');
+      const normalTask = new MockTask(mockServices, 'testChannel');
+
+      Object.defineProperty(backgroundTask, 'taskPriority', { value: TaskPriority.Background });
+      Object.defineProperty(backgroundTask, 'createdTime', { value: new Date('2024-01-01') });
+      Object.defineProperty(normalTask, 'createdTime', { value: new Date('2024-01-02') });
+
+      channel.queue.push(backgroundTask, normalTask);
+      channel.cleanQueue();
+
+      expect(channel.queue[0]).toBe(normalTask);
+      expect(channel.queue[1]).toBe(backgroundTask);
     });
 
     it('should log when cleaning queue', () => {

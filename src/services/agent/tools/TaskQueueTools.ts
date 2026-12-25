@@ -19,6 +19,7 @@ function ownerFor(context: IToolContext, services: IBotServiceContainer): ITaskJ
   return {
     botId: services.configurationService.botId,
     channelId: context.workspaceChannelId ?? context.channelId,
+    originChannelId: context.channelId,
     userId: context.userId,
     username: context.username,
     originMessageId: context.originMessageId

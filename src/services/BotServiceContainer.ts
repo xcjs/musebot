@@ -419,6 +419,7 @@ export class BotServiceContainer implements IBotServiceContainer {
         label: job.label,
         status: job.status,
         originMessageId: owner.originMessageId ?? null,
+        originChannelId: owner.originChannelId ?? owner.channelId,
         resultStoreIds: job.resultStoreIds,
         ...(job.error !== undefined ? { error: job.error } : {}),
         ...(overflow ? { cleanupHint: handle.cleanupNudge() } : {}),
@@ -476,19 +477,20 @@ export class BotServiceContainer implements IBotServiceContainer {
     await this.#dispatchAgentEventTurn(
       latest.jobId,
       channelId,
+      latest.originChannelId ?? channelId,
       latest.originMessageId ?? null,
       pending.map(event => event.id)
     );
   }
 
-  async #dispatchAgentEventTurn(jobId: string, channelId: string, originMessageId: string | null, eventIds: string[]): Promise<void> {
+  async #dispatchAgentEventTurn(jobId: string, channelId: string, originChannelId: string, originMessageId: string | null, eventIds: string[]): Promise<void> {
     if (originMessageId === null) {
       this.#handleAgentEventDeliveryFailure(channelId, eventIds);
       return;
     }
 
     try {
-      const channel = await this.#discordClient.channels.fetch(channelId);
+      const channel = await this.#discordClient.channels.fetch(originChannelId);
       if (channel === null) {
         this.#handleAgentEventDeliveryFailure(channelId, eventIds);
         return;

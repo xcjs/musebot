@@ -52,5 +52,6 @@ conversations, see [Memory & Privacy](./04-memory-and-privacy.md).
 
 - [Getting Started](./01-getting-started.md) — getting the bot's attention and where it replies.
 - [Generating Media](./03-media.md) — rendering images, video, music, and audio.
+- [Agent Mode](../agent/01-agent-mode.md) — the tool-calling agent and its per-response threads.
 - [Memory & Privacy](./04-memory-and-privacy.md) — what the bot remembers and how to opt out.
 - [FAQ](./05-faq.md) — quick troubleshooting answers.

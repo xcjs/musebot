@@ -35,6 +35,13 @@ export default defineUserConfig({
     ]
       },
       {
+    text: 'Agent',
+    prefix: 'agent',
+    children: [
+          '01-agent-mode.md'
+    ]
+      },
+      {
     text: 'Chat',
     prefix: 'chat',
     children: [

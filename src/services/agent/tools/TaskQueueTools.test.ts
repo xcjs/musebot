@@ -278,7 +278,8 @@ const expectedOwner = (): ITaskJobOwner => ({
   channelId: 'channel-1',
   userId: 'user-1',
   username: 'tester',
-  originMessageId: 'message-1'
+  originMessageId: 'message-1',
+  originChannelId: 'channel-1'
 });
 
 describe('TaskQueueListTool', () => {

@@ -49,4 +49,5 @@ the [long-term memory administration guide](../chat/02-long-term-memory.md).
 - [Getting Started](./01-getting-started.md) — getting the bot's attention and where it replies.
 - [Chatting](./02-chat.md) — conversations, vision, web links, and chat buttons.
 - [Generating Media](./03-media.md) — rendering images, video, music, and audio.
+- [Agent Mode](../agent/01-agent-mode.md) — the tool-calling agent and its per-response threads.
 - [FAQ](./05-faq.md) — quick troubleshooting answers.

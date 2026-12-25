@@ -1,6 +1,7 @@
 import { SupportedFeature } from '../../../features/enum/SupportedFeature.js';
 import { IFeatureService } from '../../../features/IFeatureService.js';
 import { IBotServiceContainer } from '../../../IBotServiceContainer.js';
+import { TaskPriority } from '../../../tasks/enums/TaskPriority.js';
 import { TaskStatus } from '../../../tasks/enums/TaskStatus.js';
 import { LlmChatMessage } from '../models/LlmChatMessage.js';
 import { LlmChatMessageAttachment } from '../models/LlmChatMessageAttachment.js';
@@ -9,6 +10,10 @@ import { WebContentService } from '../services/web/WebContentService.js';
 import { LlmBaseTask } from './LlmBaseTask.js';
 
 export class LlmEmbedTask extends LlmBaseTask<void> {
+  override get taskPriority(): TaskPriority {
+    return TaskPriority.Background;
+  }
+
   override set onSuccess(callback: () => void) {
     this.#onSuccess = callback;
   }
