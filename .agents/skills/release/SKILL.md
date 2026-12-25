@@ -62,6 +62,13 @@ docs-only release) and keep one git command per invocation.
 8. Only after the merge **and** the green `main` pipeline, extract the
    `## [X.Y.Z]` section from `CHANGELOG.md` into a notes file (slice from
    `## [X.Y.Z]` up to the next `## [`).
+   The version-bump commit must be a descendant of the changelog commit.
+   Before creating the release, verify the tag target itself contains the
+   entry: `git show <version-bump-commit-hash>:CHANGELOG.md | Select-String '^## \[X\.Y\.Z\]'`.
+   If the changelog commit landed after the version-bump commit, the tag
+   pipeline will fail with `No changelog entry found for version "X.Y.Z"`.
+   Move the tag to a commit that contains the entry (see Rollback) only after
+   the entry is merged to `main`, then retry the tag pipeline.
 9. Create the GitLab release using the **bare** version tag (no `v`), named
    the same, pointing at the version-bump commit:
 
@@ -121,3 +128,11 @@ publish** — do this before deleting the release, tag, or refixing the commit:
 5. If commits are wrong, prefer new corrective commits over rewriting shared
    history. For commit-order fixes, unstage and recommit rather than resetting
    pushed commits.
+6. If a tag pipeline failed with `No changelog entry found for version "X.Y.Z"`
+   because the tag points at a commit before the changelog entry was merged,
+   cancel any running pipelines for that tag, confirm the changelog entry is
+   on `main`, then (with explicit approval for rewriting a remote tag)
+   force-move the tag to a main commit that contains it and retry the tag
+   pipeline:
+   `git tag -f X.Y.Z <commit-hash>` then
+   `git push --force origin refs/tags/X.Y.Z`.
