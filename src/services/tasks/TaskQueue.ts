@@ -69,7 +69,11 @@ export class TaskQueue implements ITaskQueue {
       }
     }
 
-    void this.#processQueue();
+    // Start on a microtask so tasks queued in the same tick are sorted by
+    // priority before any of them is marked busy. Use a plain promise
+    // microtask instead of queueMicrotask so fake timers in tests do not
+    // hold the queue start back.
+    void Promise.resolve().then(() => this.#processQueue());
   }
 
   listChannels(): string[] {

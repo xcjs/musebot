@@ -5,6 +5,7 @@ import { ILogger } from '../../ILogger.js';
 import { getCompanionChannelNames } from '../../parallelization/companion-channel-utilities.js';
 import { IParallelizationStrategy } from '../../parallelization/IParallelizationStrategy.js';
 import { ResourceType } from '../../parallelization/ResourceType.js';
+import { TaskPriority } from '../enums/TaskPriority.js';
 import { TaskStatus } from '../enums/TaskStatus.js';
 import { ITaskQueue } from '../ITaskQueue.js';
 
@@ -14,6 +15,7 @@ export interface ITaskJobOwner {
   userId?: string;
   username?: string;
   originMessageId?: string | null;
+  originChannelId?: string;
 }
 
 export abstract class BaseTask<T> {
@@ -57,6 +59,10 @@ export abstract class BaseTask<T> {
 
   get resourceType(): ResourceType {
     return ResourceType.None;
+  }
+
+  get taskPriority(): TaskPriority {
+    return TaskPriority.Normal;
   }
 
   #isChild = false;

@@ -59,12 +59,20 @@ export class TaskChannel {
       }
     });
 
-    incompleteTasks.sort((a, b) => this.#compareByDate(a, b));
+    incompleteTasks.sort((a, b) => this.#compareTasks(a, b));
     this.#queue = incompleteTasks;
 
     if(!this.hasTasks && this.#postProcessor !== null) {
       void this.#postProcessor.postProcess();
     }
+  }
+
+  #compareTasks(a: BaseTask<unknown>, b: BaseTask<unknown>): number {
+    if (a.taskPriority !== b.taskPriority) {
+      return b.taskPriority - a.taskPriority;
+    }
+
+    return this.#compareByDate(a, b);
   }
 
   #compareByDate(a: BaseTask<unknown>, b: BaseTask<unknown>): number {

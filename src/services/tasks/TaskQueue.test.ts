@@ -4,6 +4,7 @@ import { createMockGlobalContainer, createMockLogger, createMockPostProcessor, c
 import type { ILogger } from '../ILogger.js';
 import type { ITaskChannelPostProcessor } from '../parallelization/ITaskChannelPostProcessor.js';
 import { ResourceType } from '../parallelization/ResourceType.js';
+import { TaskPriority } from './enums/TaskPriority.js';
 import { TaskStatus } from './enums/TaskStatus.js';
 import { BaseTask } from './models/BaseTask.js';
 import { TaskQueue } from './TaskQueue.js';
@@ -50,6 +51,12 @@ class MockTask extends BaseTask<unknown> {
 
   override postProcess(): Promise<void> {
     return this.#postProcessMock();
+  }
+}
+
+class BackgroundMockTask extends MockTask {
+  override get taskPriority(): TaskPriority {
+    return TaskPriority.Background;
   }
 }
 
@@ -130,11 +137,13 @@ describe('TaskQueue', () => {
       expect(queue.hasChannelTasks('testChannel')).toBe(false);
     });
 
-    it('should return true when a task is queued', function (this: void): void {
+    it('should return true when a task is queued', async function (this: void): Promise<void> {
       const queue = new TaskQueue(mockGlobalServices);
-      const task = new MockTask(mockBotServices, 'testChannel');
+      const processMock = (): Promise<void> => new Promise<void>(() => {});
+      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock);
 
       queue.add(task);
+      await drainMicrotasks();
 
       expect(task.taskStatus).toBe(TaskStatus.Busy);
       expect(queue.hasChannelTasks('testChannel')).toBe(true);
@@ -160,11 +169,13 @@ describe('TaskQueue', () => {
       expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.None)).toBe(false);
     });
 
-    it('should return true only for queued tasks whose resource type satisfies the predicate', function (this: void): void {
+    it('should return true only for queued tasks whose resource type satisfies the predicate', async function (this: void): Promise<void> {
       const queue = new TaskQueue(mockGlobalServices);
-      const task = new MockTask(mockBotServices, 'testChannel', undefined, undefined, undefined, ResourceType.Media);
+      const processMock = (): Promise<void> => new Promise<void>(() => {});
+      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock, undefined, ResourceType.Media);
 
       queue.add(task);
+      await drainMicrotasks();
 
       expect(task.taskStatus).toBe(TaskStatus.Busy);
       expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.Media)).toBe(true);
@@ -278,6 +289,28 @@ describe('TaskQueue', () => {
   });
 
   describe('task processing', () => {
+    it('should run normal-priority tasks before background tasks added in the same tick', async function (this: void): Promise<void> {
+      const order: string[] = [];
+      const backgroundProcessMock = (): Promise<void> => {
+        order.push('background');
+        return Promise.resolve();
+      };
+      const normalProcessMock = (): Promise<void> => {
+        order.push('normal');
+        return Promise.resolve();
+      };
+      const queue = new TaskQueue(mockGlobalServices);
+      const backgroundTask = new BackgroundMockTask(mockBotServices, 'testChannel', undefined, backgroundProcessMock);
+      const normalTask = new MockTask(mockBotServices, 'testChannel', undefined, normalProcessMock);
+
+      queue.add(backgroundTask);
+      queue.add(normalTask);
+
+      await jest.runAllTimersAsync();
+
+      expect(order).toEqual(['normal', 'background']);
+    });
+
     it('should process a task successfully', async function (this: void): Promise<void> {
       let processCalled = false;
       const processMock = (): Promise<void> => {
