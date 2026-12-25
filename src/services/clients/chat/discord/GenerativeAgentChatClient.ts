@@ -22,6 +22,7 @@ import { IReplyService } from '../IReplyService.js';
 import { ITypingService } from '../ITypingService.js';
 import { BaseDiscordClient } from './BaseDiscordClient.js';
 import { MemoryCommandHandler } from './commands/MemoryCommandHandler.js';
+import { RestartCommandHandler } from './commands/RestartCommandHandler.js';
 import { DiscordAttachmentService } from './services/DiscordAttachmentService.js';
 
 export class GenerativeAgentChatClient extends BaseDiscordClient {
@@ -143,6 +144,11 @@ export class GenerativeAgentChatClient extends BaseDiscordClient {
 
     if (interaction.commandName === 'memory') {
       await new MemoryCommandHandler(this.#services).handle(interaction);
+      return;
+    }
+
+    if (interaction.commandName === 'restart') {
+      await new RestartCommandHandler(this.#services).handle(interaction);
       return;
     }
 

@@ -1,4 +1,4 @@
-import { REST, Routes, SlashCommandBuilder, SlashCommandSubcommandsOnlyBuilder } from 'discord.js';
+import { PermissionFlagsBits, REST, Routes, SlashCommandBuilder, SlashCommandSubcommandsOnlyBuilder } from 'discord.js';
 
 import { IConfigurationService } from '../../../../environment-settings/IConfigurationService.js';
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
@@ -37,6 +37,14 @@ export class DiscordSlashCommandRegistrar {
 
       commands.push(memoryCommand);
     }
+
+    const restartCommand = new SlashCommandBuilder()
+      .setName('restart')
+      .setDescription('Restart Musebot')
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+      .setDMPermission(false);
+
+    commands.push(restartCommand);
 
     const rest = new REST().setToken(this.#configurationService.discordToken);
 

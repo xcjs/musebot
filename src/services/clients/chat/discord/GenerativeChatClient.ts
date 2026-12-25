@@ -16,6 +16,7 @@ import { IReplyService } from '../IReplyService.js';
 import { ITypingService } from '../ITypingService.js';
 import { BaseDiscordClient } from './BaseDiscordClient.js';
 import { MemoryCommandHandler } from './commands/MemoryCommandHandler.js';
+import { RestartCommandHandler } from './commands/RestartCommandHandler.js';
 import { ChatConfirmClearActionRow } from './components/buttonRows/ChatConfirmClearActionRow.js';
 import { DiscordAttachmentService } from './services/DiscordAttachmentService.js';
 
@@ -146,6 +147,9 @@ export class GenerativeChatClient extends BaseDiscordClient {
     switch(interaction.commandName) {
       case 'memory':
         await new MemoryCommandHandler(this.#services).handle(interaction);
+        break;
+      case 'restart':
+        await new RestartCommandHandler(this.#services).handle(interaction);
         break;
       default:
         this.logger.warn('An unknown slash command was passed:', interaction.commandName);
