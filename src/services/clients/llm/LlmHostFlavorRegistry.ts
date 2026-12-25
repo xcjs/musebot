@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises';
 
+import { joinUrl } from '../../../utilities/url-utilities.js';
 import { ILogger } from '../../ILogger.js';
 import { LlmHostFlavor } from './enums/LlmHostFlavor.js';
 import { ILlmHost } from './models/ILlmHost.js';
@@ -58,12 +59,15 @@ export class LlmHostFlavorRegistry {
           headers['Authorization'] = `Bearer ${host.token}`;
         }
 
-        const response = await fetch(new URL(probe.path, host.url), {
+        const response = await fetch(joinUrl(host.url, probe.path), {
           headers,
           signal: AbortSignal.timeout(probeTimeoutMs)
         });
 
-        if (response.ok) {
+        // require-json: reverse proxies (e.g. Open WebUI's SPA catch-all)
+        // answer unknown routes with 200 text/html, which would otherwise
+        // impersonate the first probe in the list.
+        if (response.ok && response.headers.get('content-type')?.includes('json')) {
           return probe.flavor;
         }
       } catch {

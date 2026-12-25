@@ -41,8 +41,28 @@ export interface IConfigurationService {
 
   get llmContextWindow(): number | null;
   get llmContextCompressionThreshold(): number;
-  get llmEmbeddingInputLimit(): number;
+  get llmEmbeddingInputLimitChars(): number;
   get llmReasoningViewLines(): number;
+  get llmAgentMaxIterations(): number;
+  get llmAgentTurnTimeoutSeconds(): number;
+  get llmAgentTurnRetries(): number;
+
+  agentMediaStoreMaxObjectBytes: number;
+  agentMediaStoreMaxChannelBytes: number;
+  agentMediaStoreMaxEntriesPerChannel: number;
+  agentMediaStoreMaxTotalBytes: number;
+  agentMediaStoreIdleTtlMinutes: number;
+  agentScratchpadMaxValueChars: number;
+  agentScratchpadMaxEntries: number;
+  agentScratchpadMaxTotalChars: number;
+  agentJobMaxHistoryPerChannel: number;
+  agentJobEventMaxDeliveryAttempts: number;
+  agentJobEventRetryDelaySeconds: number;
+  agentRecentChannelMessages: number;
+  agentContextCharBudget: number;
+  agentDestructiveToolRoleIds: string[];
+  agentWriteToolRoleIds: string[];
+  agentExcludedTools: string[];
 
   applicationName: string;
   isProduction: boolean;

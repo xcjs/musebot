@@ -1,0 +1,273 @@
+{
+  "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "FLUX.2 [dev] contextual image-editing workflow using the 32B rectified-flow transformer for single-reference and multi-reference edits, combinations, and text-guided changes.",
+        "Model-card Diffusers example uses guidance_scale 4 and 50 steps, with 28 steps described as a good trade-off; no official min/max for FLUX.2 [dev] is published, so CFG and step numeric fields are omitted. BFL's 1.5-10 guidance range applies to FLUX.2 [flex], not [dev].",
+        "Resolution guidance: minimum 64x64, maximum 4 MP total (e.g. 2048x2048), dimensions multiples of 16, recommended up to about 2 MP for most uses; no single per-axis maximum is documented, so maxWidth/maxHeight are omitted.",
+        "Recommended maximum about 6 reference images; sampler euler + Flux2Scheduler is the official ComfyUI docs/grid pair.",
+        "Strong typography and text rendering support."
+      ],
+      "bestFor": [
+        "Single-reference and multi-reference image editing",
+        "Character, object, and style consistency without fine-tuning",
+        "Product mockups and precise text-guided edits"
+      ],
+      "tags": [
+        "image-editing",
+        "contextual-img2img",
+        "FLUX.2-dev",
+        "32B",
+        "multi-reference",
+        "rectified-flow",
+        "open-weights",
+        "typography",
+        "text-rendering"
+      ],
+      "modelReleaseDate": "2025-11-25",
+      "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.2-dev",
+      "minWidth": 64,
+      "minHeight": 64,
+      "samplerSettings": [
+        {
+          "sampler": "euler"
+        }
+      ]
+    },
+    "seed": -1,
+    "steps": 20,
+    "cfgScale": 4,
+    "sampler": "euler",
+    "scheduler": "simple"
+  },
+  "191": {
+    "inputs": {
+      "image": "{{{ image }}}"
+    },
+    "class_type": "ETN_LoadImageBase64",
+    "_meta": {
+      "title": "Load Image (Base64)"
+    }
+  },
+  "42": {
+    "inputs": {
+      "image": [
+        "191",
+        0
+      ],
+      "megapixels": 1,
+      "resolution_steps": 1,
+      "upscale_method": "area"
+    },
+    "class_type": "ImageScaleToTotalPixels",
+    "_meta": {
+      "title": "Scale Image to 1 MP"
+    }
+  },
+  "150": {
+    "inputs": {
+      "image": [
+        "42",
+        0
+      ]
+    },
+    "class_type": "GetImageSize",
+    "_meta": {
+      "title": "Image Size (for scheduler)"
+    }
+  },
+  "124": {
+    "inputs": {
+      "pixels": [
+        "42",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "VAEEncode",
+    "_meta": {
+      "title": "VAE Encode (reference)"
+    }
+  },
+  "6": {
+    "inputs": {
+      "text": "{{{ prompt }}}",
+      "clip": [
+        "70",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (edit instruction)"
+    }
+  },
+  "26": {
+    "inputs": {
+      "guidance": "{{{ cfgScale }}}",
+      "conditioning": [
+        "6",
+        0
+      ]
+    },
+    "class_type": "FluxGuidance",
+    "_meta": {
+      "title": "Flux Guidance"
+    }
+  },
+  "177": {
+    "inputs": {
+      "conditioning": [
+        "26",
+        0
+      ],
+      "latent": [
+        "124",
+        0
+      ]
+    },
+    "class_type": "ReferenceLatent",
+    "_meta": {
+      "title": "Reference Latent (Kontext-style edit)"
+    }
+  },
+  "70": {
+    "inputs": {
+      "clip_name": "Flux.2/Mistral-Small-3.2-24B-Instruct-2506-Q4_K_S.gguf",
+      "type": "flux2"
+    },
+    "class_type": "CLIPLoaderGGUF",
+    "_meta": {
+      "title": "CLIPLoader (FLUX.2 Mistral)"
+    }
+  },
+  "67": {
+    "inputs": {
+      "unet_name": "Flux.2/Dev/flux2-dev-Q8_0.gguf"
+    },
+    "class_type": "UnetLoaderGGUF",
+    "_meta": {
+      "title": "Unet Loader (FLUX.2 Q8)"
+    }
+  },
+  "39": {
+    "inputs": {
+      "vae_name": "Flux/Flux.2/flux2-vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE (FLUX.2)"
+    }
+  },
+  "22": {
+    "inputs": {
+      "model": [
+        "67",
+        0
+      ],
+      "conditioning": [
+        "177",
+        0
+      ]
+    },
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Basic Guider"
+    }
+  },
+  "25": {
+    "inputs": {
+      "noise_seed": "{{{ seed }}}"
+    },
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "Random Noise"
+    }
+  },
+  "16": {
+    "inputs": {
+      "sampler_name": "{{{ sampler }}}"
+    },
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "Sampler Select"
+    }
+  },
+  "48": {
+    "inputs": {
+      "steps": "{{{ steps }}}",
+      "width": [
+        "150",
+        0
+      ],
+      "height": [
+        "150",
+        1
+      ]
+    },
+    "class_type": "Flux2Scheduler",
+    "_meta": {
+      "title": "FLUX.2 Scheduler"
+    }
+  },
+  "13": {
+    "inputs": {
+      "noise": [
+        "25",
+        0
+      ],
+      "guider": [
+        "22",
+        0
+      ],
+      "sampler": [
+        "16",
+        0
+      ],
+      "sigmas": [
+        "48",
+        0
+      ],
+      "latent_image": [
+        "124",
+        0
+      ]
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "Sampler"
+    }
+  },
+  "8": {
+    "inputs": {
+      "samples": [
+        "13",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "136": {
+    "inputs": {
+      "filename_prefix": "Musebot_Contextual_Flux2",
+      "images": [
+        "8",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  }
+}

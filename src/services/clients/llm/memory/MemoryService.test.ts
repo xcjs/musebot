@@ -37,7 +37,7 @@ describe('MemoryService', () => {
   let originalCwd: string;
   let llmClient: { embed: jest.Mock; embedBatch: jest.Mock };
 
-  function buildServices(embeddingModel: string, embeddingInputLimit = 2000): IBotServiceContainer {
+  function buildServices(embeddingModel: string, embeddingInputLimitChars = 2000): IBotServiceContainer {
     llmClient = {
       embed: jest.fn((): Promise<number[]> => Promise.resolve(EMBEDDING)),
       embedBatch: jest.fn((inputs: string[]): Promise<number[][]> => Promise.resolve(inputs.map(() => EMBEDDING))),
@@ -46,7 +46,7 @@ describe('MemoryService', () => {
     return {
       configurationService: {
         llmEmbeddingModel: embeddingModel,
-        llmEmbeddingInputLimit: embeddingInputLimit,
+        llmEmbeddingInputLimitChars: embeddingInputLimitChars,
         llmTopK: 5,
         botId: 'bot-1',
       },
@@ -137,7 +137,7 @@ describe('MemoryService', () => {
     }
   });
 
-  it('uses llm.embeddingInputLimit as the chunk size', async (): Promise<void> => {
+  it('uses llm.embeddingInputLimitChars as the chunk size', async (): Promise<void> => {
     const service = new MemoryService(buildServices('model-a', 150));
     await service.setConsent('user-1');
 

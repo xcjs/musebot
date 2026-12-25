@@ -1,5 +1,41 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "DucHaiten-AIart-SDXL v3.3.5.1.5: all-in-one SDXL model covering anime, photorealistic, 2D/3D, and realism styles; v3 bug-fix release.",
+        "Model description lists standard-model recommendations at the end: Steps 50, Sampler Euler a, CFG scale 9, Size 1024. Scheduler is not specified.",
+        "Separate Lightning-variant settings in the same description (Euler a, 13 steps, CFG 1.5) are for the Lightning version and do not apply to this standard v3.3.5.1.5 file."
+      ],
+      "bestFor": [
+        "all-in-one anime and photorealistic images",
+        "2D and 3D style imagery"
+      ],
+      "tags": [
+        "anime",
+        "base model",
+        "photorealistic",
+        "3d",
+        "all in one",
+        "realism",
+        "2d"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/118756?modelVersionId=339195",
+      "minCfgScale": 9,
+      "maxCfgScale": 9,
+      "minSteps": 50,
+      "maxSteps": 50,
+      "minWidth": 1024,
+      "maxWidth": 1024,
+      "minHeight": 1024,
+      "maxHeight": 1024,
+      "samplerSettings": [
+        {
+          "sampler": "euler_ancestral",
+          "scheduler": null
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",
@@ -9,7 +45,7 @@
     "sampler": "euler_ancestral",
     "scheduler": "sgm_uniform",
     "cfgScale": 9,
-    "steps": 30,
+    "steps": 50,
     "num": 1
   },
   "4": {

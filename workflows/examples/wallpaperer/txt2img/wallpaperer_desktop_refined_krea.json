@@ -1,15 +1,54 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "FLUX.1 Krea [dev] desktop wallpaper text-to-image workflow using the 12B CFG-distilled rectified-flow model for a natural, photographic aesthetic.",
+        "Krea GitHub recommends CFG 3.5-5.0, 28-32 steps, and resolution 1024-1280 px; reference inference.py defaults are 1024x1024, 28 steps, guidance 4.5.",
+        "Official ComfyUI Krea template uses euler + simple but ships KSampler defaults of 20 steps and cfg 1, which differ from the Krea GitHub recommendations; Krea README does not explicitly name a scheduler.",
+        "The wallpaperer path indicates a desktop wallpaper variant."
+      ],
+      "bestFor": [
+        "Desktop wallpaper generation",
+        "Photorealistic text-to-image generation",
+        "Natural-looking images without an oversaturated AI look"
+      ],
+      "tags": [
+        "text-to-image",
+        "FLUX.1-Krea-dev",
+        "12B",
+        "CFG-distilled",
+        "photorealism",
+        "wallpaperer",
+        "desktop-wallpaper",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2025-07-31",
+      "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.1-Krea-dev",
+      "minCfgScale": 3.5,
+      "maxCfgScale": 5,
+      "minSteps": 28,
+      "maxSteps": 32,
+      "minWidth": 1024,
+      "maxWidth": 1280,
+      "minHeight": 1024,
+      "maxHeight": 1280,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",
     "seed": -1,
-    "width": 1376,
-    "height": 768,
+    "width": 1280,
+    "height": 1024,
     "sampler": "euler",
     "scheduler": "simple",
     "cfgScale": 3.5,
-    "steps": 20,
+    "steps": 28,
     "num": 1
   },
   "4": {

@@ -2,6 +2,32 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [11.0.0] — 2026-12-25
+
+### Breaking Changes
+
+- **`bots[].llm.embeddingInputLimit` was renamed to `bots[].llm.embeddingInputLimitChars`.** The embedding chunk-size option (in characters; default 2000) now carries its unit in the key name. The old `embeddingInputLimit` key is no longer read.
+
+### Added
+
+- **Agent mode (`bots[].mode: "agent"`).** Musebot can run as a tool-calling agent over any OpenAI-compatible LLM host. The loop streams turns through the shared Discord reply pipeline, enforces per-turn timeouts and retries (`bots[].agent.turnTimeoutSeconds`, `bots[].agent.turnRetries`), caps iterations (`bots[].agent.maxIterations`), compacts long context deterministically (`bots[].agent.maxContextChars`), injects recent channel messages (`bots[].agent.recentChannelMessages`), serializes turns per channel, and delivers settled background-job events as follow-up turns with dead-lettering (`bots[].agent.jobEvents.maxDeliveryAttempts`, `bots[].agent.jobEvents.retryDelaySeconds`). Failed LLM turns are reported back to the agent internally with a `turn_error` envelope so the loop can recover within the iteration cap instead of dropping the task silently.
+- **Agent tool catalogue.** Chat tools (read, search, reply, edit, react, lookup — replies longer than Discord's 2000-character limit are split into consecutive messages and report every message id, attachments ride the final chunk, markdown tables are rendered into aligned text blocks before chunking, and oversized edits change the target message with the first part and send the remainder as new messages), consent-gated long-term memory tools, a channel-scoped scratchpad, a per-channel media store (`media_list`, `media_read`, `media_import`, `media_release`) that also holds oversized tool outputs, Mustache template tools, encoding and JSON tools, math and time helpers, ComfyUI workflow and render tools (the catalog names printed by `comfyui_list_workflows` resolve across the workflow tools with feature-relative and unique bare aliases tolerated, ambiguous matches list their candidate names, `comfyui_create_workflow` rejects path-like names and reloads the catalog, and `comfyui_validate_workflow` reports dangling non-output nodes and unknown catalog names), explicit task queue tools (`taskqueue_list`, `taskqueue_enqueue`, `taskqueue_remove`), skill pack tools, web fetch, crawl, and search with SSRF-guarded fetching and binary downloads, `llm_analyze_media` for audio, video, and image understanding, `llm_subagent`, and `file_mark_readonly` (locks a workflow JSON or skill pack read-only through the filesystem read-only attribute, `fs.chmod 0o444`, rather than `.readonly` marker files).
+- **Per-response threads (agent mode).** Each agent-mode response runs in its own thread started on the triggering user message in guild channels. Streamed final answers, non-streamed final answers, and `chat_reply` all post inside the thread; workspace state stays keyed by the parent channel; follow-up turns in a thread reuse it; and threads are answered only when the bot is mentioned or replied to. DMs and channels that cannot host threads fall back to inline replies. Typing indicators also work inside threads, and unsupported channel types no longer loop the "Cannot stop a typing indicator while the task queue is active." warning.
+- **Skill packs under `workflows/<botId>/txt2txt/skills/`.** Agent skill tools list, search, read, create, update, and delete markdown skill packs from the instance skills tree (fallback `workflows/txt2txt/skills/`). Skill packs are locked read-only through the filesystem read-only attribute on `SKILL.md` (set by `file_mark_readonly`). Music workflows name their skill pack in `$musebotDefaults.metadata.description`, and the bundled examples mirror the layout under `workflows/examples/composer/txt2txt/skills/`.
+- **Workflow guidance metadata.** Workflow JSON files may carry a `$musebotDefaults.metadata` block (`description` string array, `bestFor`, `tags`, min/max ranges for cfg scale, steps, size, duration, and bpm, `samplerSettings`, `modelReleaseDate`, `sourceUrl`). `comfyui_list_workflows`, `comfyui_read_workflow`, `comfyui_workflow_metadata`, `comfyui_create_workflow`, and `comfyui_validate_workflow` expose and validate it. The bundled example workflows were refreshed with metadata, new music and video workflows, and an explicit-request-only FLUX.1 upscale/refine workflow.
+- **Per-call Mustache escape (`parse_references`).** Every templated tool accepts a reserved `parse_references` boolean: setting it to `false` passes all arguments verbatim (no template expansion, and no unknown-reference errors from prose that contains braces), and the engine strips the flag before the tool runs. The existing per-tag backslash-double-brace escape and tool-level raw parameters remain.
+- **New agent configuration.** `bots[].agent.*` now covers `maxIterations`, `turnTimeoutSeconds`, `turnRetries`, `recentChannelMessages`, `maxContextChars`, `destructiveToolRoleIds`, `writeToolRoleIds`, `excludedTools`, `mediaStore` limits (`maxObjectMegabytes`, `maxChannelMegabytes`, `maxEntriesPerChannel`, `maxTotalMegabytes`, `idleTtlMinutes`), `scratchpad` limits, `jobs.maxHistoryPerChannel`, and `jobEvents` retry settings.
+
+### Fixed
+
+- **Streamed reply views no longer hit the silent length clamp.** Oversized reasoning views split across the reply chain, status views are bounded to one message, and stale reply-chain messages are deleted when the chain shrinks; the factory clamp remains only as a safety net.
+
+### Changed
+
+- **Thread permissions documented.** `docs/musebot/01-discord.md` now lists `Create Public Threads` in the Bot Permissions checklist and explains that it and `Send Messages in Threads` are used by agent-mode per-response threads.
+- **Bundled workflow example updates.** The Goliath preset's Ideogram text-to-image workflow was renamed `ideogram-4.6.json` (dropping the `1440p` suffix) with matching wording cleanup in its metadata description and latent node title.
+- **Media vs agentic skill documentation.** `docs/agent/01-agent-mode.md` now contrasts how media-mode txt2music bots read sidecar `.md` prompt guides next to workflow files and how agentic bots read skill packs from the `txt2txt/skills` tree.
+
 ## [10.2.2] — 2026-12-06
 
 ### Fixed

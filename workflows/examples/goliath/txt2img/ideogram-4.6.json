@@ -1,0 +1,210 @@
+{
+  "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Ideogram 4.6 Dev text-to-image and instruction-editing workflow for high-resolution output.",
+        "Model family Ideogram 4.6 released 2026-11-19; open-weight Ideogram 4.6 Dev released 2026-12-09. modelReleaseDate records the base family release date.",
+        "Runs without classifier-free guidance (one transformer pass per step) in 12 steps; only preset is V4_6_TURBO_12 with steps 12, mu 1.25, std 2.25, alpha 0.25; no CFG fields apply.",
+        "Per-axis output sides are 256-8192 px and multiples of 16, but total area must be at most 4096x4096 (4K) and aspect ratio at most 6:1 or 1:6. With reference images the output defaults to first-reference size; references are resized to multiples of 32, max 4096x4096 area, and max 20,480 reference tokens; prompt limit is 2,048 text tokens.",
+        "The official Dev model supports arbitrary resolutions on the documented 16-pixel grid up to 4K.",
+        "Strong in-image typography, text rendering, and layout control."
+      ],
+      "bestFor": [
+        "Precise, focused image edits with minimal drift outside the changed region",
+        "Text-to-image with strong in-image typography and layout control",
+        "Multi-turn editing and product/character consistency"
+      ],
+      "tags": [
+        "text-to-image",
+        "image-editing",
+        "Ideogram-4.6-Dev",
+        "9.3B",
+        "flow-matching",
+        "4K-capable",
+        "open-weights",
+        "typography",
+        "text-rendering"
+      ],
+      "modelReleaseDate": "2026-11-19",
+      "sourceUrl": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev",
+      "minSteps": 12,
+      "maxSteps": 12,
+      "minWidth": 256,
+      "maxWidth": 8192,
+      "minHeight": 256,
+      "maxHeight": 8192,
+      "samplerSettings": [
+        {
+          "sampler": "euler"
+        }
+      ]
+    },
+    "prompt": "",
+    "promptNegative": "",
+    "model": "",
+    "seed": -1,
+    "width": 2560,
+    "height": 2560,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "cfgScale": 1,
+    "steps": 12,
+    "num": 1
+  },
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "Ideogram/ideogram_4.6_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Ideogram 4.6 Dev DiT (bf16 — the 80GB-card build, 96GB card)"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_8b_bf16.safetensors",
+      "type": "ideogram4",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "Ideogram 4.6 Text Encoder (Qwen3-VL 8B bf16, type ideogram4)"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "Ideogram/flux2-vae.safetensors"
+    },
+    "_meta": {
+      "title": "Ideogram 4.6 VAE (Flux.2)"
+    }
+  },
+  "4": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": ["1", 0],
+      "clip": ["2", 0],
+      "lora_name": "Ideogram/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "strength_model": 0,
+      "strength_clip": 1
+    },
+    "_meta": {
+      "title": "Magic Prompt LoRA (text encoder only: model 0 / clip 1)"
+    }
+  },
+  "5": {
+    "class_type": "Ideogram46MagicPrompt",
+    "inputs": {
+      "clip": ["4", 1],
+      "prompt": "{{{ prompt }}}",
+      "seed": "{{{ seed }}}",
+      "max_length": 8192,
+      "temperature": 0.7,
+      "top_k": 20,
+      "top_p": 0.8,
+      "width": "{{{ width }}}",
+      "height": "{{{ height }}}"
+    },
+    "_meta": {
+      "title": "Magic Prompt rewriter (Qwen3-VL-8B + LoRA → JSON caption)"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": ["5", 0],
+      "clip": ["2", 0]
+    },
+    "_meta": {
+      "title": "Encode Caption (no-LoRA clip branch — official pattern)"
+    }
+  },
+  "7": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": "{{{ width }}}",
+      "height": "{{{ height }}}",
+      "batch_size": "{{{ num }}}"
+    },
+    "_meta": {
+      "title": "Empty Latent (2560x2560 default)"
+    }
+  },
+  "8": {
+    "class_type": "Ideogram4Scheduler",
+    "inputs": {
+      "steps": "{{{ steps }}}",
+      "width": "{{{ width }}}",
+      "height": "{{{ height }}}",
+      "mu": 1.25,
+      "std": 2.25,
+      "alpha": 0.25
+    },
+    "_meta": {
+      "title": "Ideogram 4.6 Sigma Profile (official: mu 1.25, std 2.25, alpha 0.25)"
+    }
+  },
+  "9": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": "{{{ seed }}}"
+    },
+    "_meta": {
+      "title": "Noise Seed"
+    }
+  },
+  "10": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "{{{ sampler }}}"
+    },
+    "_meta": {
+      "title": "Sampler (official recommendation: euler)"
+    }
+  },
+  "11": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "model": ["1", 0],
+      "conditioning": ["6", 0]
+    },
+    "_meta": {
+      "title": "Guide (CFG 1 distilled — no negative branch)"
+    }
+  },
+  "12": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": ["9", 0],
+      "guider": ["11", 0],
+      "sampler": ["10", 0],
+      "sigmas": ["8", 0],
+      "latent_image": ["7", 0]
+    },
+    "_meta": {
+      "title": "Sample (12 steps default)"
+    }
+  },
+  "13": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["12", 0],
+      "vae": ["3", 0]
+    },
+    "_meta": {
+      "title": "Decode"
+    }
+  },
+  "14": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["13", 0],
+      "filename_prefix": "Musebot_Goliath_Ideogram46"
+    },
+    "_meta": {
+      "title": "Save Image"
+    }
+  }
+}

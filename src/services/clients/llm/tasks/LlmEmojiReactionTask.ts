@@ -102,7 +102,7 @@ export class LlmEmojiReactionTask extends LlmBaseTask<void> {
         / DiscordConstants.MaxStreamingEditsPerSecond || response.done) {
         this.logger.info('Flushing response batch.');
 
-        replies = await this.llmStreamingReplyService.reply(this.#reaction.message as DiscordMessage, responseBatch, !!response.done);
+        replies = await this.llmStreamingReplyService.reply(this.#reaction.message as DiscordMessage, responseBatch, !!response.done) as unknown as DiscordMessage[];
         startTime = performance.now();
 
         fullResponse += responseBatch;

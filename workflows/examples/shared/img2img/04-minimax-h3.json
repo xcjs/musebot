@@ -1,0 +1,205 @@
+{
+  "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "MiniMax H3 image-to-video workflow using the open-weights omni-modal system with first-frame and optional last-frame conditioning to generate video with native stereo audio.",
+        "MiniMax H3 launched 2026-07-31; open weights released 2026-08-03. modelReleaseDate records the model-family launch date.",
+        "Released checkpoints are CFG-distilled; official ComfyUI BasicGuider uses CFG 1 with no negative branch. No other CFG range is published, so CFG fields are omitted.",
+        "Official ComfyUI defaults: 20 steps (turbo off); 8 steps with turbo for T2V/I2V, 4 for R2V/Multiframe/Fun ControlNet. Content guidance suggests 12-16 steps for simple shots, up to about 50 for high-frequency detail, and about 25 for tight reference matching; no formal min/max is published, so numeric step fields are omitted.",
+        "Open H3-Base targets about 1 MP with a 768 px short edge and native output up to 768x1344; the fl2va checkpoint supports zero, one, or two input images (text-to-video, first/last-frame I2V, first-and-last-frame I2V); input image sides 256-5760 px and aspect ratio 2:5-5:2 per API spec; 24 fps; API/Hosted supports 768P/2K.",
+        "Duration: the duration field is a frame count at 24 fps; open H3-Base is trained on a 17k+5 grid around 124-362 frames (about 5.2-15.1 s), so metadata minDuration/maxDuration use frame-count units. API/Hugging Face spec 4-15 seconds corresponds to about 96-360 frames, and template default 5 s converts to 124 frames (5.17 s).",
+        "Default sampler/scheduler is res_multistep + simple with shifts shift=12 and audio_shift=3; FastH3 templates use shift_video=10 and audio_shift=3."
+      ],
+      "bestFor": [
+        "Animating a source image with synchronized stereo audio",
+        "First-frame or first-and-last-frame image-to-video",
+        "Multi-shot video with accurate text and brand rendering"
+      ],
+      "tags": [
+        "image-to-video",
+        "audio-video",
+        "MiniMax-H3",
+        "omni-modal",
+        "first-last-frame",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2026-07-31",
+      "sourceUrl": "https://huggingface.co/MiniMaxAI/MiniMax-H3",
+      "minDuration": 124,
+      "maxDuration": 362,
+      "samplerSettings": [
+        {
+          "sampler": "res_multistep",
+          "scheduler": "simple"
+        }
+      ]
+    },
+    "label": "🎬",
+    "title": "MiniMax H3 Video",
+    "helpText": "Turn an image into a short animated video using the MiniMax H3 model.",
+    "prompt": "",
+    "seed": -1,
+    "sampler": "res_multistep",
+    "scheduler": "simple",
+    "cfgScale": 1,
+    "steps": 20,
+    "num": 1,
+    "duration": 124
+  },
+  "191": {
+    "inputs": {
+      "image": "{{{ image }}}"
+    },
+    "class_type": "ETN_LoadImageBase64",
+    "_meta": {
+      "title": "Load Image (Base64)"
+    }
+  },
+  "150": {
+    "inputs": {
+      "image": ["191", 0],
+      "width": 1344,
+      "height": 768,
+      "upscale_method": "lanczos",
+      "keep_proportion": "resize",
+      "pad_color": "0,0,0",
+      "crop_position": "center",
+      "divisible_by": 32
+    },
+    "class_type": "ImageResizeKJv2",
+    "_meta": {
+      "title": "Fit Image to H3 Canvas (aspect-safe, 32px grid)"
+    }
+  },
+  "5": {
+    "inputs": {
+      "value": "{{{ duration }}}"
+    },
+    "class_type": "INTConstant",
+    "_meta": {
+      "title": "Frame Count (24 fps, 17k+5 grid: 124 ~ 5s, 243 ~ 10s, 362 ~ 15s)"
+    }
+  },
+  "1": {
+    "inputs": {
+      "unet_name": "MiniMaxH3/minimax_h3_fl2va_pruned_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "MiniMax H3 FL2VA DiT (bf16)"
+    }
+  },
+  "2": {
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "MiniMax H3 Text Encoder (Qwen3-VL 32B int8)"
+    }
+  },
+  "3": {
+    "inputs": {
+      "vae_name": "MiniMaxH3/minimax_h3_video_vae_fp16.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "MiniMax H3 Video VAE"
+    }
+  },
+  "6": {
+    "inputs": {
+      "clip": ["2", 0],
+      "vae": ["3", 0],
+      "prompt": "{{{ prompt }}}",
+      "width": ["150", 1],
+      "height": ["150", 2],
+      "length": ["5", 0],
+      "first_frame": ["150", 0]
+    },
+    "class_type": "MiniMaxH3ImageToVideo",
+    "_meta": {
+      "title": "MiniMax H3 Image-to-Video (first-frame keyframe)"
+    }
+  },
+  "7": {
+    "inputs": {
+      "noise_seed": "{{{ seed }}}"
+    },
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "Noise Seed"
+    }
+  },
+  "8": {
+    "inputs": {
+      "model": ["1", 0],
+      "conditioning": ["6", 0]
+    },
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Guide (CFG 1 — no negative branch in H3)"
+    }
+  },
+  "9": {
+    "inputs": {
+      "model": ["1", 0],
+      "scheduler": "{{{ scheduler }}}",
+      "steps": "{{{ steps }}}",
+      "denoise": 1
+    },
+    "class_type": "BasicScheduler",
+    "_meta": {
+      "title": "Sigmas"
+    }
+  },
+  "10": {
+    "inputs": {
+      "sampler_name": "{{{ sampler }}}"
+    },
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "Sampler"
+    }
+  },
+  "11": {
+    "inputs": {
+      "noise": ["7", 0],
+      "guider": ["8", 0],
+      "sampler": ["10", 0],
+      "sigmas": ["9", 0],
+      "latent_image": ["6", 1]
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "Sample"
+    }
+  },
+  "12": {
+    "inputs": {
+      "samples": ["11", 0],
+      "vae": ["3", 0]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "Decode Video Frames"
+    }
+  },
+  "13": {
+    "inputs": {
+      "images": ["12", 0],
+      "filename_prefix": "MiniMax-H3-I2V",
+      "fps": 24,
+      "lossless": false,
+      "quality": 90,
+      "method": "default"
+    },
+    "class_type": "SaveAnimatedWEBP",
+    "_meta": {
+      "title": "Save Animated WebP (silent, 24 fps)"
+    }
+  }
+}

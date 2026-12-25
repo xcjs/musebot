@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { LlmModality } from '../enums/LlmModality.js';
 import { ILlmHost } from '../models/ILlmHost.js';
 import { LlamaCppSingleLifecycleStrategy } from './LlamaCppSingleLifecycleStrategy.js';
 
@@ -55,8 +56,15 @@ describe('LlamaCppSingleLifecycleStrategy', () => {
     expect(await strategy.getContextWindow()).toBeNull();
   });
 
-  it('hasVisionCapability() always false without any fetch call', async (): Promise<void> => {
-    expect(await strategy.hasVisionCapability('test-model')).toBe(false);
+  it('hasInputModality() always false for every modality without any fetch call', async (): Promise<void> => {
+    for (const modality of [LlmModality.Text, LlmModality.Image, LlmModality.Audio, LlmModality.Video]) {
+      expect(await strategy.hasInputModality('test-model', modality)).toBe(false);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('freeModel() returns false without any fetch call', async (): Promise<void> => {
+    expect(await strategy.freeModel('other-model')).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

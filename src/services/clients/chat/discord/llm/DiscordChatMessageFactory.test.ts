@@ -79,6 +79,49 @@ describe('DiscordChatMessageFactory', () => {
       }
     });
 
+    it('deletes surplus reply targets when the chat message list shrinks', async (): Promise<void> => {
+      const existing = createMessageStub('reply-1', jest.fn());
+      const staleTwo = {
+        id: 'reply-2',
+        edit: jest.fn(),
+        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined)
+      } as unknown as Message;
+      const staleThree = {
+        id: 'reply-3',
+        edit: jest.fn(),
+        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined)
+      } as unknown as Message;
+      const target = createReplyStub('target-1', jest.fn());
+
+      const updated = await factory.updateMessages(target, [existing, staleTwo, staleThree], [chatMessage]);
+
+      expect(staleTwo.delete).toHaveBeenCalledTimes(1);
+      expect(staleThree.delete).toHaveBeenCalledTimes(1);
+      expect(existing.edit).toHaveBeenCalledTimes(1);
+      expect(updated).toHaveLength(1);
+    });
+
+    it('keeps shrinking when a stale reply delete fails', async (): Promise<void> => {
+      const existing = createMessageStub('reply-1', jest.fn());
+      const staleTwo = {
+        id: 'reply-2',
+        edit: jest.fn(),
+        delete: jest.fn<() => Promise<unknown>>().mockRejectedValue(new Error('boom'))
+      } as unknown as Message;
+      const staleThree = {
+        id: 'reply-3',
+        edit: jest.fn(),
+        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined)
+      } as unknown as Message;
+      const target = createReplyStub('target-1', jest.fn());
+
+      const updated = await factory.updateMessages(target, [existing, staleTwo, staleThree], [chatMessage]);
+
+      expect(mockLogger.warn).toHaveBeenCalled();
+      expect(staleThree.delete).toHaveBeenCalledTimes(1);
+      expect(updated).toHaveLength(1);
+    });
+
     it('throws a TerminalTaskError when creating a reply finds the target message deleted', async (): Promise<void> => {
       const reply = jest.fn<(payload: unknown) => Promise<unknown>>().mockRejectedValue(createCodedError());
       const target = createReplyStub('target-1', reply);

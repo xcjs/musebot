@@ -1,10 +1,47 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Juggernaut XL Ragnarok: improved photorealism, digital painting, poses, hands, and feet; final SDXL Juggernaut release, usable directly or as part of a pipeline; VAE baked in.",
+        "Model page recommends resolution 832x1216 for portrait (any SDXL resolution works), sampler DPM++ 2M SDE, steps 30-40, CFG 3-6 (less is a bit more realistic), and baked VAE.",
+        "Scheduler is not specified for DPM++ 2M SDE, so scheduler is null. Negative prompt: start with none, then add unwanted concepts.",
+        "HiRes guidance: 4xNMKD-Siax_200k, 15 steps, 0.3 denoise, 1.5 upscale."
+      ],
+      "bestFor": [
+        "photorealism",
+        "digital painting",
+        "cinematic character imagery"
+      ],
+      "tags": [
+        "characters",
+        "photo",
+        "base model",
+        "cinematic",
+        "photorealistic",
+        "nsfw"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/133005?modelVersionId=1759168",
+      "minCfgScale": 3,
+      "maxCfgScale": 6,
+      "minSteps": 30,
+      "maxSteps": 40,
+      "minWidth": 832,
+      "maxWidth": 832,
+      "minHeight": 1216,
+      "maxHeight": 1216,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_2m_sde",
+          "scheduler": null
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",
     "seed": -1,
-    "width": 1216,
+    "width": 832,
     "height": 1216,
     "sampler": "dpmpp_2m_sde",
     "scheduler": "sgm_uniform",

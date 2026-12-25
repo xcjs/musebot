@@ -1,0 +1,165 @@
+{
+  "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "MOSS-Image SFT text-to-image workflow for the supervised fine-tuned 5B single-stream DiT model with long bilingual text rendering and native JSON Layout control.",
+        "SFT is derived from MOSS-Image-Base on curated data and shares the same architecture and inference pipeline; no separate SFT-specific CFG/step ranges were published.",
+        "Base/SFT sampling defaults: CFG 3.0 with recommended range 3.0-6.0, at least 50 steps (default 50; maximum not published), flow-matching Euler sampler, shift 5, negative-branch skip layer 22.",
+        "Resolution guidance recommends 1M, 1.5M, or 2M total pixels; model extrapolates from 0.25M (512x512) to 4M (2K), supports arbitrary aspect ratios, and requires positive multiples of 16. No per-axis numeric bounds are published, so width/height fields are omitted.",
+        "SFT is text-to-image only with no native reference-image editing; Apache 2.0.",
+        "Official ComfyUI README runs MOSS-Image with euler + sgm_uniform at 50 steps and CFG 3 (shift 5, negative-branch skip layer 22); this workflow ships those official settings rather than the ComfyUI tutorial template er_sde/simple 25-step CFG 2.5 preset."
+      ],
+      "bestFor": [
+        "Clearer text grouping and more organized layouts than Base",
+        "Posters, infographics, comics, UI mockups, and teaching materials",
+        "Easier default entry for MOSS-Image generation"
+      ],
+      "tags": [
+        "text-to-image",
+        "MOSS-Image-SFT",
+        "5B",
+        "DiT",
+        "layout-control",
+        "text-rendering",
+        "bilingual",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2026-10-16",
+      "sourceUrl": "https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT",
+      "minCfgScale": 3,
+      "maxCfgScale": 6,
+      "minSteps": 50,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "sgm_uniform"
+        }
+      ]
+    },
+    "prompt": "",
+    "promptNegative": "",
+    "model": "",
+    "seed": -1,
+    "width": 1024,
+    "height": 1024,
+    "sampler": "euler",
+    "scheduler": "sgm_uniform",
+    "cfgScale": 3,
+    "steps": 50,
+    "num": 1
+  },
+  "13": {
+    "inputs": {
+      "clip": ["20", 0],
+      "text": "{{{ prompt }}}"
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Prompt"
+    }
+  },
+  "16": {
+    "inputs": {
+      "clip": ["20", 0],
+      "text": "{{{ promptNegative }}}"
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Negative"
+    }
+  },
+  "18": {
+    "inputs": {
+      "unet_name": "MOSS-Image/moss_image_sft_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "MOSS SFT"
+    }
+  },
+  "20": {
+    "inputs": {
+      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+      "type": "moss_image",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Qwen3.5 9B"
+    }
+  },
+  "22": {
+    "inputs": {
+      "vae_name": "Flux/flux2-vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Flux 2 VAE"
+    }
+  },
+  "24": {
+    "inputs": {
+      "model": ["18", 0],
+      "positive": ["13", 0],
+      "negative": ["16", 0],
+      "latent_image": ["27", 0],
+      "noise_seed": "{{{ seed }}}",
+      "steps": "{{{ steps }}}",
+      "cfg": "{{{ cfgScale }}}",
+      "sampler_name": "{{{ sampler }}}",
+      "scheduler": "{{{ scheduler }}}",
+      "start_at_step": 0,
+      "end_at_step": 10000,
+      "add_noise": "enable",
+      "return_with_leftover_noise": "enable",
+      "previews": "default",
+      "tile_sample": false,
+      "tile_size": 1024,
+      "var_seed": 0,
+      "var_seed_strength": 0.0,
+      "sigma_min": -1,
+      "sigma_max": -1,
+      "rho": 7.0
+    },
+    "class_type": "SwarmKSampler",
+    "_meta": {
+      "title": "Sample"
+    }
+  },
+  "27": {
+    "inputs": {
+      "batch_size": "{{{ num }}}",
+      "width": "{{{ width }}}",
+      "height": "{{{ height }}}"
+    },
+    "class_type": "EmptyFlux2LatentImage",
+    "_meta": {
+      "title": "Latent"
+    }
+  },
+  "32": {
+    "inputs": {
+      "samples": ["24", 0],
+      "vae": ["22", 0],
+      "tile_size": 1024,
+      "overlap": 32,
+      "temporal_size": 32,
+      "temporal_overlap": 4
+    },
+    "class_type": "VAEDecodeTiled",
+    "_meta": {
+      "title": "Decode"
+    }
+  },
+  "33": {
+    "inputs": {
+      "images": ["32", 0],
+      "filename_prefix": "Musebot_Goliath_Moss-SFT"
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { LlmModality } from '../enums/LlmModality.js';
 import { ILlmHost } from '../models/ILlmHost.js';
 import { OllamaLifecycleStrategy } from './OllamaLifecycleStrategy.js';
 
@@ -52,6 +53,17 @@ describe('OllamaLifecycleStrategy', () => {
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
+  it('freeModel() posts the requested model with keep_alive: 0 to /api/generate', async (): Promise<void> => {
+    fetchMock.mockResolvedValue(mockResponse(200, {}));
+
+    const result = await strategy.freeModel('other-model');
+
+    expect(result).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url as string)).toBe('http://localhost:11434/api/generate');
+    expect(JSON.parse(init.body as string)).toEqual({ model: 'other-model', keep_alive: 0 });
+  });
+
   it('sends Authorization header only when token present', async (): Promise<void> => {
     const authed = new OllamaLifecycleStrategy(
       makeHost('http://localhost:11434', 'secret-token'),
@@ -93,10 +105,16 @@ describe('OllamaLifecycleStrategy', () => {
     expect(await strategy.getContextWindow()).toBe(100000);
   });
 
-  it('hasVisionCapability() true when capabilities includes vision', async (): Promise<void> => {
+  it('hasInputModality() true for image when capabilities includes vision', async (): Promise<void> => {
     fetchMock.mockResolvedValue(mockResponse(200, { capabilities: ['vision'] }));
 
-    expect(await strategy.hasVisionCapability('test-model')).toBe(true);
+    expect(await strategy.hasInputModality('test-model', LlmModality.Image)).toBe(true);
+  });
+
+  it('hasInputModality() returns false for audio and video without any fetch call', async (): Promise<void> => {
+    expect(await strategy.hasInputModality('test-model', LlmModality.Audio)).toBe(false);
+    expect(await strategy.hasInputModality('test-model', LlmModality.Video)).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('every request carries an undici dispatcher resolved from timeoutMinutes (0 = disabled)', async (): Promise<void> => {

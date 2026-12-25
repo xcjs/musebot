@@ -3,9 +3,13 @@ import { IChatMessage } from '../../IChatMessage.js';
 import { IOutputChatMessageFilter } from '../../IOutputChatMessageFilter.js';
 import { DiscordConstants } from '../enums/DiscordConstants.js';
 
+// The plain code fence (```). Exported so consumers can derive the cost of
+// fence repair from the fence itself instead of duplicating magic numbers.
+export const CODE_FENCE = '```';
+
 export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
-  readonly #codeFence = '```';
-  readonly #codeFenceLength = 3;
+  readonly #codeFence = CODE_FENCE;
+  readonly #codeFenceLength = CODE_FENCE.length;
 
   process(messages: IChatMessage[]): Promise<IChatMessage[]> {
     if (messages.length === 0) {

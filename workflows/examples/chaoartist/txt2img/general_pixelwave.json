@@ -1,5 +1,46 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "PixelWave SDXL 11: general-purpose fine-tuned SDXL model good for both art and photo styles; trained with 190k new images and outer-block merging to reduce the overcooked look.",
+        "Author guidance: 20 steps with DPM++ SDE and CFG 4-6, or 40 steps with 2M SDE Karras. The scheduler for the 20-step DPM++ SDE option is not specified.",
+        "Accelerated version: 5+ steps, DPM++ SDE Karras, CFG 2.5; that faster setting is listed separately from the standard CFG 4-6 range.",
+        "No refiner needed; no explicit resolution recommendation published."
+      ],
+      "bestFor": [
+        "general art and photo styles",
+        "digital and traditional illustration",
+        "diverse subjects without a refiner"
+      ],
+      "tags": [
+        "anime",
+        "digital art",
+        "traditional art",
+        "photography",
+        "base model",
+        "3d animation"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/141592?modelVersionId=716090",
+      "minCfgScale": 4,
+      "maxCfgScale": 6,
+      "minSteps": 20,
+      "maxSteps": 40,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_sde",
+          "scheduler": null
+        },
+        {
+          "sampler": "dpmpp_2m_sde",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "dpmpp_sde",
+          "scheduler": "karras"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

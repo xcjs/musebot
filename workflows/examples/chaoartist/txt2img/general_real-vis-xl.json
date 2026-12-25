@@ -1,12 +1,48 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "RealVisXL V5.0 (BakedVAE): photorealistic SDXL model capable of SFW and NSFW images of decent quality.",
+        "Model card recommends DPM++ SDE Karras with 30+ sampling steps, or DPM++ 2M Karras with 50+ sampling steps; no CFG recommendation is published for the standard V5.0 model, so CFG is omitted.",
+        "Hires Fix guidance: 4x-NMKD-Superscale-SP_178000_G or 4x-UltraSharp, denoise 0.1-0.3, upscale 1.1-1.5; Hugging Face card lists hires sampler DPM++ 2M Karras and 25+ hires steps.",
+        "No explicit resolution recommendation is published; width/height fields are omitted."
+      ],
+      "bestFor": [
+        "photorealism",
+        "portraits and people",
+        "SFW and NSFW realistic imagery"
+      ],
+      "tags": [
+        "woman",
+        "sfw",
+        "man",
+        "nsfw",
+        "base model",
+        "photorealistic",
+        "realistic",
+        "semi-realistic"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/139562?modelVersionId=789646",
+      "minSteps": 30,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_sde",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "dpmpp_2m",
+          "scheduler": "karras"
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",
     "seed": -1,
     "width": 1024,
     "height": 1024,
-    "sampler": "dpmpp_2m_sde",
+    "sampler": "dpmpp_sde",
     "scheduler": "karras",
     "cfgScale": 7,
     "steps": 30,

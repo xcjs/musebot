@@ -8,6 +8,14 @@ import { ResourceType } from '../../parallelization/ResourceType.js';
 import { TaskStatus } from '../enums/TaskStatus.js';
 import { ITaskQueue } from '../ITaskQueue.js';
 
+export interface ITaskJobOwner {
+  botId: string;
+  channelId: string;
+  userId?: string;
+  username?: string;
+  originMessageId?: string | null;
+}
+
 export abstract class BaseTask<T> {
   get id(): UUID {
     return this.#id;
@@ -58,6 +66,61 @@ export abstract class BaseTask<T> {
 
   set isChild(isChild: boolean) {
     this.#isChild = isChild;
+  }
+
+  // Optional agent job metadata (Decision 109). Tasks without a jobKind are
+  // ordinary internal tasks and are not surfaced by TaskQueue job listing.
+  #jobKind: string | null = null;
+  get jobKind(): string | null {
+    return this.#jobKind;
+  }
+  set jobKind(kind: string | null) {
+    this.#jobKind = kind;
+  }
+
+  #jobLabel: string | null = null;
+  get jobLabel(): string | null {
+    return this.#jobLabel;
+  }
+  set jobLabel(label: string | null) {
+    this.#jobLabel = label;
+  }
+
+  #jobOwner: ITaskJobOwner | null = null;
+  get jobOwner(): ITaskJobOwner | null {
+    return this.#jobOwner;
+  }
+  set jobOwner(owner: ITaskJobOwner | null) {
+    this.#jobOwner = owner;
+  }
+
+  readonly jobResultStoreIds: string[] = [];
+
+  readonly #abortController = new AbortController();
+  #cancelRequested = false;
+
+  get abortSignal(): AbortSignal {
+    return this.#abortController.signal;
+  }
+
+  get isCancelRequested(): boolean {
+    return this.#cancelRequested;
+  }
+
+  // Cooperative cancellation (Decision 112): signals AbortSignal and invokes
+  // the optional cancel callback; tasks should reject/settle promptly.
+  cancel(): void {
+    if (this.#cancelRequested) {
+      return;
+    }
+    this.#cancelRequested = true;
+    this.#abortController.abort(new Error('Task cancelled by owner.'));
+    this.#onCancel?.();
+  }
+
+  #onCancel: (() => void) | null = null;
+  set onCancel(callback: (() => void) | null) {
+    this.#onCancel = callback;
   }
 
   #onSuccess: ((payload: T) => void) | null = null;

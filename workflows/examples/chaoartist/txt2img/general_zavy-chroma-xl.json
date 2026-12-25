@@ -1,5 +1,56 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "ZavyChromaXL v10.0: merges magic and realism with stylized/photorealistic/fantasy imagery, good texture, tonality, people, and saturation; SDXL VAE baked in.",
+        "Model page recommends DPM++ 3M SDE Exponential, DPM++ SDE Karras, DPM++ 2M SDE Karras, DPM++ 2M Karras, or Euler A; steps 20-40 (lower for DPM, higher for Euler); CFG 4-10 preferably around 6-7.",
+        "Size guidance is two alternative caps rather than one range: limit generated image size to a maximum of 1024x1024 or 640x1536 (or vice versa), with higher resolutions via Hires fix/img2img; numeric width/height fields are omitted.",
+        "Author prefers DPM++ 3M SDE Exponential for most styles and DPM++ SDE Karras for photorealistic. Euler A scheduler is not specified; VAE baked in; no refiner."
+      ],
+      "bestFor": [
+        "stylized photorealism",
+        "fantasy imagery",
+        "people and portraits with rich saturation"
+      ],
+      "tags": [
+        "photography",
+        "xl",
+        "photorealism",
+        "fantasy",
+        "basemodel",
+        "sdxl",
+        "artstyle",
+        "base model"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/119229?modelVersionId=916744",
+      "minCfgScale": 4,
+      "maxCfgScale": 10,
+      "minSteps": 20,
+      "maxSteps": 40,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_3m_sde",
+          "scheduler": "exponential"
+        },
+        {
+          "sampler": "dpmpp_sde",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "dpmpp_2m_sde",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "dpmpp_2m",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "euler_ancestral",
+          "scheduler": null
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

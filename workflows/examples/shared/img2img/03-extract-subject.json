@@ -1,5 +1,31 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "Subject extraction/background removal workflow using BRIA Background Removal v1.4 (RMBG-1.4) through the unofficial ZHO ComfyUI node pack, outputting an RGBA cutout.",
+        "Workflow nodes: ETN_LoadImageBase64 -> BRIA_RMBG_ModelLoader_Zho (BRIA RMBG Model Loader) -> BRIA_RMBG_Zho (BRIA RMBG) -> SaveAnimatedWEBP (lossless, quality 100, fps 0.01).",
+        "Uses BRIA RMBG-1.4 loaded by the unofficial ZHO-ZHO-ZHO/ComfyUI-BRIA_AI-RMBG node pack, which hardcodes RMBG-1.4/model.pth; it is not RMBG-2.0 or RMBG-3.0.",
+        "BRIA RMBG-1.4 HF repo createdAt is 2023-12-12; the custom-node repo changelog begins 2024-02-07. RMBG-1.4 is IS-Net-based, about 44.1M parameters, trained on 12,000+ professionally labeled images; license is bria-rmbg-1.4 (non-commercial; commercial use requires a BRIA agreement).",
+        "Node resizes input to 1024x1024 for inference and restores the mask to original size; outputs RGBA image and mask. CFG, step, resolution-range, and sampler fields are omitted because segmentation has no CFG/steps/sampler.",
+        "Public workflow file is at workflows/examples/shared/img2img/03-extract-subject.json; the workflows/shared/... path does not exist in the public repository."
+      ],
+      "bestFor": [
+        "Extracting a subject from an image with transparency",
+        "Background removal for product, portrait, and general images",
+        "Producing an RGBA cutout and a reusable mask"
+      ],
+      "tags": [
+        "background-removal",
+        "subject-extraction",
+        "segmentation",
+        "RGBA",
+        "mask",
+        "BRIA",
+        "RMBG-1.4"
+      ],
+      "modelReleaseDate": "2023-12-12",
+      "sourceUrl": "https://huggingface.co/briaai/RMBG-1.4"
+    },
     "label": "✂️",
     "title": "Extract Subject",
     "helpText": "Use machine learning to attempt extracting the subject of the image (with transparency)."

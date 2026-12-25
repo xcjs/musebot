@@ -1,5 +1,5 @@
 ﻿import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { BaseGuildTextChannel, ButtonInteraction, DMChannel, Message } from 'discord.js';
+import { BaseGuildTextChannel, ButtonInteraction, DMChannel, Message, ThreadChannel } from 'discord.js';
 
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ILogger } from '../../../../ILogger.js';
@@ -37,6 +37,17 @@ function createMockDMChannel(): DMChannel & MockChannel {
   return channel as unknown as DMChannel & MockChannel;
 }
 
+/**
+ * Helper function to create a mock thread channel that passes instanceof checks
+ */
+function createMockThreadChannel(): ThreadChannel & MockChannel {
+  const channel: MockChannel = {
+    sendTyping: jest.fn<() => Promise<void>>().mockResolvedValue(undefined)
+  };
+  Object.setPrototypeOf(channel, ThreadChannel.prototype);
+  return channel as unknown as ThreadChannel & MockChannel;
+}
+
 describe('TypingService', () => {
   let mockTaskQueue: ITaskQueue;
   let mockLogger: {
@@ -58,7 +69,13 @@ describe('TypingService', () => {
       isChannelActive: jest.fn<(_channelName: string) => boolean>().mockReturnValue(false),
       hasChannelTasks: jest.fn<(_channelName: string) => boolean>().mockReturnValue(false),
       hasChannelTaskMatching: jest.fn<(_channelName: string, _predicate: (task: BaseTask<unknown>) => boolean) => boolean>().mockReturnValue(false),
-      add: jest.fn()
+      add: jest.fn(),
+      listChannels: jest.fn<() => string[]>().mockReturnValue([]),
+      listJobs: jest.fn<() => never[]>().mockReturnValue([]),
+      getJob: jest.fn<() => null>().mockReturnValue(null),
+      removeJob: jest.fn<() => { ok: boolean; error?: string }>().mockReturnValue({ ok: false }),
+      reportJobResult: jest.fn(),
+      addJobSettledHandler: jest.fn()
     };
 
     mockLogger = {
@@ -382,6 +399,60 @@ describe('TypingService', () => {
       expect(mockLogger.info).toHaveBeenCalledWith(
         'Registered typing interval as interval:',
         expect.any(Number)
+      );
+    });
+  });
+
+  describe('thread channels', () => {
+    let mockThreadChannel: ThreadChannel & MockChannel;
+    let mockThreadMessage: Message;
+
+    beforeEach(() => {
+      mockThreadChannel = createMockThreadChannel();
+
+      mockThreadMessage = {
+        channelId: 'thread-channel-id',
+        channel: mockThreadChannel
+      } as unknown as Message;
+    });
+
+    it('should send typing indicators for thread channels without warning spam', async () => {
+      mockTaskQueue.isActive = true;
+
+      await typingService.startTyping(mockThreadMessage);
+
+      expect(mockThreadChannel.sendTyping).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1000);
+      await Promise.resolve();
+
+      expect(mockThreadChannel.sendTyping).toHaveBeenCalledTimes(2);
+
+      expect(mockLogger.warn).not.toHaveBeenCalledWith(
+        'Cannot stop a typing indicator while the task queue is active.'
+      );
+    });
+
+    it('should not start an interval or warn for unsupported channel types while the task queue is active', async () => {
+      const mockUnsupportedChannel = {
+        sendTyping: jest.fn<() => Promise<void>>().mockResolvedValue(undefined)
+      };
+
+      const mockUnsupportedMessage = {
+        channelId: 'unsupported-channel-id',
+        channel: mockUnsupportedChannel
+      } as unknown as Message;
+
+      mockTaskQueue.isActive = true;
+
+      await typingService.startTyping(mockUnsupportedMessage);
+
+      jest.advanceTimersByTime(3000);
+      await Promise.resolve();
+
+      expect(mockUnsupportedChannel.sendTyping).not.toHaveBeenCalled();
+      expect(mockLogger.warn).not.toHaveBeenCalledWith(
+        'Cannot stop a typing indicator while the task queue is active.'
       );
     });
   });

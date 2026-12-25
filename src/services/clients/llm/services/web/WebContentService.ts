@@ -1,6 +1,7 @@
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 
+import { guardedFetch } from '../../../../../utilities/network-utilities.js';
 import { ILogger } from '../../../../ILogger.js';
 
 const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
@@ -9,6 +10,13 @@ export interface WebContentResult {
   readonly url: string;
   readonly title: string;
   readonly content: string;
+}
+
+// Optional per-call fetch options. `accept` overrides the hardcoded header
+// when a caller is doing content negotiation (agent-supplied, Decision 79);
+// the User-Agent stays code-owned regardless.
+export interface WebContentFetchOptions {
+  readonly accept?: string;
 }
 
 export class WebContentService {
@@ -23,15 +31,14 @@ export class WebContentService {
     return matches ?? [];
   }
 
-  async fetchContent(url: string): Promise<WebContentResult | null> {
+  async fetchContent(url: string, options?: WebContentFetchOptions): Promise<WebContentResult | null> {
     try {
-      const response = await fetch(url, {
+      const response = await guardedFetch(url, {
         headers: {
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept': options?.accept ?? 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'User-Agent': 'Musebot/1.0 (+https://github.com/xcjs/musebot)'
         },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(15000)
+        timeoutMilliseconds: 15000
       });
 
       if (!response.ok) {

@@ -190,6 +190,7 @@ function buildMockServices(streamsResponse: boolean, contextMessages: LlmMessage
 
   const container: IBotServiceContainer = {
     configurationService: config,
+    agentMediaStore: null as never,
     featureService,
     taskQueue: null as never,
     typingService: null as never,

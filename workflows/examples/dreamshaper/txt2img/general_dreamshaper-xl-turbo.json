@@ -1,5 +1,50 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "DreamShaper XL v2.1 Turbo DPM++ SDE: general-purpose SDXL Turbo model for photos, art, anime, and manga; v2.1 fixes a skin issue from v1/v2.",
+        "Archived model description: Turbo version should use CFG 2 with around 4-8 sampling steps and only DPM++ SDE Karras (not 2M); avoid going too far above 1024 in either direction for the first step; no refiner needed.",
+        "Alternative non-turbo use: DPM++ 2M SDE Karras or Euler at CFG 6 and 20-40 steps (author comment: 40 steps for DPM, 20 for Euler); those alternative settings are documented separately from the Turbo CFG 2 / 4-8 step fields.",
+        "Original CivitAI model page/version is deleted; sourceUrl points to CivArchive. LCM sampler works but is recommended only when speed matters more than quality."
+      ],
+      "bestFor": [
+        "fast general-purpose generation",
+        "photos, art, anime, and manga",
+        "Turbo workflows"
+      ],
+      "tags": [
+        "art",
+        "photography",
+        "xl",
+        "artstyle",
+        "realistic",
+        "dreamshaper",
+        "anime",
+        "turbo",
+        "sdxl",
+        "base model"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civarchive.com/models/112902?modelVersionId=351306",
+      "minCfgScale": 2,
+      "maxCfgScale": 2,
+      "minSteps": 4,
+      "maxSteps": 8,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_sde",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "dpmpp_2m_sde",
+          "scheduler": "karras"
+        },
+        {
+          "sampler": "euler",
+          "scheduler": null
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

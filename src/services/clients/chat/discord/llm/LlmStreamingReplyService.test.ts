@@ -57,6 +57,31 @@ describe('LlmStreamingReplyService', (): void => {
     expect(update.mock.calls[1][2]).toEqual([{ content: 'hello world', attachments: [] }]);
   });
 
+  it('splits oversized reasoning views across the message chain', async (): Promise<void> => {
+    const view = 'line\n'.repeat(600);
+
+    await service.showReasoning(message, view);
+
+    const chatMessages = update.mock.calls[0][2] as Array<{ content: string; attachments: unknown[] }>;
+    expect(chatMessages.length).toBeGreaterThan(1);
+    for (const chatMessage of chatMessages) {
+      expect(chatMessage.content.length).toBeLessThanOrEqual(2000);
+      expect(chatMessage.content.length).toBeGreaterThan(0);
+    }
+    const joined = chatMessages.map(chatMessage => chatMessage.content).join(' ');
+    expect(joined.match(/line/g)?.length).toBe(600);
+  });
+
+  it('bounds status views to a single tail message', async (): Promise<void> => {
+    const status = 'x'.repeat(2500);
+
+    await service.showStatus(message, status);
+
+    const chatMessages = update.mock.calls[0][2] as Array<{ content: string; attachments: unknown[] }>;
+    expect(chatMessages.length).toBe(1);
+    expect(chatMessages[0]?.content.length).toBeLessThanOrEqual(2000);
+  });
+
   it('resetAccumulation() drops accumulated content but keeps the reply targets', async (): Promise<void> => {
     await service.reply(message, 'first partial', false);
 
@@ -70,6 +95,29 @@ describe('LlmStreamingReplyService', (): void => {
     expect(freshReplies).toBe(keptReplies);
     // ...but the next flush starts from empty accumulation.
     expect(update.mock.calls[2][2]).toEqual([{ content: 'fresh answer', attachments: [] }]);
+  });
+
+  it('beginTurn() separates appended turns with a paragraph break', async (): Promise<void> => {
+    await service.reply(message, 'First sentence.', false);
+    service.beginTurn();
+    service.beginTurn();
+    await service.reply(message, 'Second sentence.', true);
+
+    expect(update.mock.calls[1][2]).toEqual([
+      { content: 'First sentence.\n\nSecond sentence.', attachments: [] }
+    ]);
+  });
+
+  it('beginTurn() is a no-op before any content and for one trailing newline', async (): Promise<void> => {
+    service.beginTurn();
+    await service.reply(message, 'First line.\n', true);
+    service.beginTurn();
+    await service.reply(message, 'Second line.', true);
+
+    expect(update.mock.calls[0][2]).toEqual([{ content: 'First line.\n', attachments: [] }]);
+    expect(update.mock.calls[1][2]).toEqual([
+      { content: 'First line.\n\nSecond line.', attachments: [] }
+    ]);
   });
 
   it('clearState() drops both the reply targets and the accumulation', async (): Promise<void> => {

@@ -13,7 +13,10 @@ function host(url: string, isLocal: boolean | null = null): ILlmHost {
 }
 
 function mockResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  });
 }
 
 describe('LlmHostFlavorRegistry', () => {
@@ -61,6 +64,19 @@ describe('LlmHostFlavorRegistry', () => {
     await registry.probeHost(host('https://api.openai.com'));
 
     expect(registry.resolve(host('https://api.openai.com')).flavor).toBe(LlmHostFlavor.Generic);
+  });
+
+  it('classifies generic when probes answer 200 with non-JSON bodies (reverse-proxy SPA catch-all)', async (): Promise<void> => {
+    // Regression: Open WebUI's SPA catch-all answers unknown routes like
+    // /api/ps with 200 text/html, which otherwise impersonates the Ollama probe.
+    fetchMock.mockResolvedValue(new Response('<html><body>SPA</body></html>', {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' }
+    }));
+
+    await registry.probeHost(host('https://llm.example.com/api/v1'));
+
+    expect(registry.resolve(host('https://llm.example.com/api/v1')).flavor).toBe(LlmHostFlavor.Generic);
   });
 
   it('returns conservative generic+local default for unprobed host', (): void => {

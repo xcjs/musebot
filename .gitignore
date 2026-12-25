@@ -27,3 +27,6 @@ workflows/
 
 # Opencode
 .opencode/goals/*
+
+# Session handoff
+TODO.md

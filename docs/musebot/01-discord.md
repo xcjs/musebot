@@ -92,10 +92,16 @@ Discord. This guide will walk you through each required menu and setting.
     * View Channels
     * Send Messages
     * Send Messages in Threads
+    * Create Public Threads
     * Read Message History
     * Manage Messages
     * Embed Links
     * Attach Files
+
+   `Create Public Threads` and `Send Messages in Threads` are used by agent
+   mode's per-response threads: each agent-mode reply starts a thread on the
+   user's message, and if thread creation is not permitted the bot falls back
+   to inline replies.
 
    `Integration Type` should be set to `Guild Install`.
 

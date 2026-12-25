@@ -21,6 +21,7 @@ function createMockLogger(): jest.Mocked<ILogger> {
 function createMockServices(logger: jest.Mocked<ILogger>): IBotServiceContainer {
   return {
     configurationService: null as never,
+    agentMediaStore: null as never,
     featureService: null as never,
     taskQueue: null as never,
     typingService: null as never,

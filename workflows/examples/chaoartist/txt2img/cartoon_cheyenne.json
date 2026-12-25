@@ -1,5 +1,53 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "_CHEYENNE_ v2.0: European cartoon/comics model oriented toward painting and matte painting, with refined lineart, character design, and concept-art use; VAE-baked version.",
+        "Model page recommends DPM++ 2M, 10-30 steps, CFG 1-5; DPM++ 2M SDE and DPM++ 3M SDE are listed as excellent alternatives that are often crisper but less prompt-sticky. Schedulers are not specified.",
+        "Trained words: graphic novel, comic book style, sketch, lineart, comics, ink, illustration. The page recommends the sdxl-vae-fp16-fix VAE instead of the one in the CivitAI VAE list."
+      ],
+      "bestFor": [
+        "European cartoon and comic styles",
+        "graphic novel illustration",
+        "character design and concept art"
+      ],
+      "tags": [
+        "character art",
+        "lineart",
+        "cartoon",
+        "landscape",
+        "woman",
+        "characters",
+        "graphic art",
+        "base model",
+        "sketch art",
+        "comics",
+        "fantasy",
+        "anime",
+        "concept art",
+        "_mohawk_"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/198051?modelVersionId=1055511",
+      "minCfgScale": 1,
+      "maxCfgScale": 5,
+      "minSteps": 10,
+      "maxSteps": 30,
+      "samplerSettings": [
+        {
+          "sampler": "dpmpp_2m",
+          "scheduler": null
+        },
+        {
+          "sampler": "dpmpp_2m_sde",
+          "scheduler": null
+        },
+        {
+          "sampler": "dpmpp_3m_sde",
+          "scheduler": null
+        }
+      ]
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

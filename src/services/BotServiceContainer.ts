@@ -12,6 +12,8 @@ import { BotInteraction } from '../enums/BotInteraction.js';
 import { BotMode } from '../enums/BotMode.js';
 import { IHttpExchange } from '../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../models/IHttpExchangeWithAttachedData.js';
+import { AgentLoopTask } from './agent/AgentLoopTask.js';
+import { AgentMediaStore } from './agent/AgentMediaStore.js';
 import { ComfyUiReplyService } from './clients/chat/discord/comfy-ui/ComfyUiReplyService.js';
 import { ActionRowBuilderFactory } from './clients/chat/discord/components/ActionRowBuilderFactory.js';
 import { IActionRowBuilderFactory } from './clients/chat/discord/components/IActionRowBuilderFactory.js';
@@ -22,6 +24,7 @@ import { DiscordCodeBlockSplitFilter } from './clients/chat/discord/filters/Disc
 import { DiscordMarkdownTableFilter } from './clients/chat/discord/filters/DiscordMarkdownTableFilter.js';
 import { DiscordMemoryInputFilter } from './clients/chat/discord/filters/DiscordMemoryInputFilter.js';
 import { DiscordMessageSplitFilter } from './clients/chat/discord/filters/DiscordMessageSplitFilter.js';
+import { GenerativeAgentChatClient } from './clients/chat/discord/GenerativeAgentChatClient.js';
 import { GenerativeChatClient } from './clients/chat/discord/GenerativeChatClient.js';
 import { GenerativeMediaChatClient } from './clients/chat/discord/GenerativeMediaChatClient.js';
 import { DiscordChatMessageFactory } from './clients/chat/discord/llm/DiscordChatMessageFactory.js';
@@ -38,6 +41,7 @@ import { IOutputChatMessageFilter } from './clients/chat/IOutputChatMessageFilte
 import { IReplyService } from './clients/chat/IReplyService.js';
 import { ITypingService } from './clients/chat/ITypingService.js';
 import { ShowHelpTask } from './clients/internal/tasks/ShowHelpTask.js';
+import { AgentHelpService } from './clients/llm/help/AgentHelpService.js';
 import { ChatHelpService } from './clients/llm/help/ChatHelpService.js';
 import { ILlmClient } from './clients/llm/ILlmClient.js';
 import { LlmClient } from './clients/llm/LlmClient.js';
@@ -164,6 +168,13 @@ export class BotServiceContainer implements IBotServiceContainer {
     }
     return this.#llmHostFlavorRegistry;
   }
+
+  readonly #agentMediaStore: AgentMediaStore;
+  get agentMediaStore(): AgentMediaStore {
+    return this.#agentMediaStore;
+  }
+
+  readonly #agentEventDispatchTimers = new Map<string, NodeJS.Timeout>();
 
   // Transients -------------------------------------------------------------/
 
@@ -337,6 +348,8 @@ export class BotServiceContainer implements IBotServiceContainer {
         return new LlmMessageTask(this, message) as BaseTask<unknown>;
       case BotMode.Media:
         return new ComfyUiMessageTask(this, message) as BaseTask<unknown>;
+      case BotMode.Agent:
+        return new AgentLoopTask(this, message) as BaseTask<unknown>;
       default:
         throw this.#taskNotConfiguredError;
     }
@@ -390,9 +403,121 @@ export class BotServiceContainer implements IBotServiceContainer {
     return this.#globalServiceContainer.getTaskChannelPostProcessor(this, channelName);
   }
 
+  #registerAgentJobSettlementHandler(): void {
+    this.taskQueue.addJobSettledHandler((job, _task) => {
+      const owner = job.owner;
+      if (owner === null || owner.botId !== this.#configurationService.botId) {
+        return;
+      }
+
+      const handle = this.#agentMediaStore.getChannelHandle(owner.channelId);
+      handle.unpinByJob(job.id);
+      const overflow = job.error !== undefined && job.error.startsWith('store_overflow');
+      this.#agentMediaStore.appendJobEvent(owner.channelId, {
+        jobId: job.id,
+        kind: job.kind,
+        label: job.label,
+        status: job.status,
+        originMessageId: owner.originMessageId ?? null,
+        resultStoreIds: job.resultStoreIds,
+        ...(job.error !== undefined ? { error: job.error } : {}),
+        ...(overflow ? { cleanupHint: handle.cleanupNudge() } : {}),
+        requester: {
+          botId: owner.botId,
+          channelId: owner.channelId,
+          ...(owner.userId !== undefined ? { userId: owner.userId } : {}),
+          ...(owner.username !== undefined ? { username: owner.username } : {})
+        }
+      });
+
+      if (this.#configurationService.botFunction !== BotMode.Agent) {
+        return;
+      }
+
+      this.#scheduleAgentEventDispatch(owner.channelId);
+    });
+  }
+
+  #scheduleAgentEventDispatch(channelId: string, delayMilliseconds: number = 50): void {
+    const existing = this.#agentEventDispatchTimers.get(channelId);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+    }
+
+    const timer = setTimeout(() => {
+      this.#agentEventDispatchTimers.delete(channelId);
+      void this.#dispatchPendingAgentEvents(channelId).catch((error: unknown) => {
+        this.getLogger('BotServiceContainer').warn(`Could not dispatch follow-up agent turn for channel ${channelId}:`, error);
+      });
+    }, delayMilliseconds);
+    timer.unref?.();
+    this.#agentEventDispatchTimers.set(channelId, timer);
+  }
+
+  #handleAgentEventDeliveryFailure(channelId: string, eventIds: string[]): void {
+    if (eventIds.length === 0) {
+      return;
+    }
+    const maxAttempts = this.#configurationService.agentJobEventMaxDeliveryAttempts;
+    const result = this.#agentMediaStore.recordJobEventFailure(channelId, eventIds, maxAttempts);
+    this.getLogger('BotServiceContainer').warn(`Job-event delivery failed in channel ${channelId}: ${result.retrying.length} retrying, ${result.deadLettered.length} dead-lettered (max attempts: ${maxAttempts}).`);
+    if (result.retrying.length > 0) {
+      const delayMilliseconds = this.#configurationService.agentJobEventRetryDelaySeconds * 1000;
+      this.#scheduleAgentEventDispatch(channelId, delayMilliseconds);
+    }
+  }
+
+  async #dispatchPendingAgentEvents(channelId: string): Promise<void> {
+    const pending = this.#agentMediaStore.peekJobEvents(channelId);
+    const latest = pending[pending.length - 1];
+    if (latest === undefined) {
+      return;
+    }
+    await this.#dispatchAgentEventTurn(
+      latest.jobId,
+      channelId,
+      latest.originMessageId ?? null,
+      pending.map(event => event.id)
+    );
+  }
+
+  async #dispatchAgentEventTurn(jobId: string, channelId: string, originMessageId: string | null, eventIds: string[]): Promise<void> {
+    if (originMessageId === null) {
+      this.#handleAgentEventDeliveryFailure(channelId, eventIds);
+      return;
+    }
+
+    try {
+      const channel = await this.#discordClient.channels.fetch(channelId);
+      if (channel === null) {
+        this.#handleAgentEventDeliveryFailure(channelId, eventIds);
+        return;
+      }
+      const message = await (channel as unknown as {
+        messages?: { fetch(id: string): Promise<DiscordMessage> };
+      }).messages?.fetch(originMessageId);
+      if (message === undefined) {
+        this.#handleAgentEventDeliveryFailure(channelId, eventIds);
+        return;
+      }
+      const task = new AgentLoopTask(this, message, {
+        eventTurn: true,
+        onEventDeliveryFailed: (failedEventIds: string[]): void => {
+          this.#handleAgentEventDeliveryFailure(channelId, failedEventIds);
+        }
+      }) as BaseTask<unknown>;
+      this.taskQueue.add(task);
+    } catch (error) {
+      this.getLogger('BotServiceContainer').warn(`Could not fetch origin message for job ${jobId}; the job_event remains in the channel inbox for the next agent turn:`, error);
+      this.#handleAgentEventDeliveryFailure(channelId, eventIds);
+    }
+  }
+
   constructor(globalContainer: GlobalServiceContainer, botConfig: IBotConfig) {
     this.#globalServiceContainer = globalContainer;
     this.#configurationService = new ConfigurationService(botConfig);
+    this.#agentMediaStore = new AgentMediaStore(this.#configurationService, this.getLogger('AgentMediaStore'));
+    this.#registerAgentJobSettlementHandler();
     this.#workflowService = new WorkflowService(this.getLogger('WorkflowService'), botConfig.botId);
     this.#webContentService = new WebContentService(this.getLogger('WebContentService'));
     this.#featureService = new FeatureService(this);
@@ -424,6 +549,10 @@ export class BotServiceContainer implements IBotServiceContainer {
       case BotMode.Media:
         this.#helpService = new MediaHelpService(this);
         this.#generativeChatClient = new GenerativeMediaChatClient(this);
+        break;
+      case BotMode.Agent:
+        this.#helpService = new AgentHelpService(this);
+        this.#generativeChatClient = new GenerativeAgentChatClient(this);
         break;
       default:
         throw new Error('An invalid BotMode was selected.');

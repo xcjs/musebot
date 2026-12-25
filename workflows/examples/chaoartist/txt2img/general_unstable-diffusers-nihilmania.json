@@ -1,5 +1,43 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "SDXL Unstable Diffusers YamerMIX - NihilMania (V12): fusion of Unstable Diffusers V11 and RunDiffusion Proteus (Proteus CLIP) for versatile, creative, and unpredictable styles.",
+        "Model-level non-turbo guidance: 1024x1024 standard SDXL (16:9, 4:3, and 6:13 are also listed), 35-150 steps (under 30 steps may show artifacts or odd saturation), clip skip 1-2, no refiner.",
+        "NihilMania version note states improved CFG scaling handling over the range 5-50, and Pony trigger words are usable but experimental.",
+        "No sampler recommendation is published for non-turbo use; samplerSettings is omitted. Confidence medium-high because the size/steps guidance is model-level rather than version-exclusive."
+      ],
+      "bestFor": [
+        "experimental and abstract art",
+        "diverse styles from anime to photorealism",
+        "creative, unpredictable visual exploration"
+      ],
+      "tags": [
+        "futuristic",
+        "video game",
+        "trained merge",
+        "game character",
+        "fantasy art",
+        "anime",
+        "cyberpunk",
+        "horror",
+        "illustration",
+        "stylized",
+        "sdxl",
+        "base model",
+        "style mix"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/84040?modelVersionId=395107",
+      "minCfgScale": 5,
+      "maxCfgScale": 50,
+      "minSteps": 35,
+      "maxSteps": 150,
+      "minWidth": 1024,
+      "maxWidth": 1024,
+      "minHeight": 1024,
+      "maxHeight": 1024
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

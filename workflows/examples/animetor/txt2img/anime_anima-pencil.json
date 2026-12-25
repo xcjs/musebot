@@ -1,5 +1,24 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "anima_pencil-XL v5.0.0: easy, simple, high-quality anime illustration model; merge of blue_pencil-XL with Animagine XL 3.0/3.1 with a slight trade-off in variety.",
+        "No sampler, CFG, steps, or resolution recommendations are published on the anima_pencil-XL v5.0.0 model/version page or its Hugging Face card; unverified ranges and samplerSettings are omitted.",
+        "The workflow default steps=30 is not a published recommendation for this model.",
+        "Adjacent guidance only: the related fine-tune anima_pencil-XL_clear v1 (based on v5.0.0) publishes CFG 2-4, DPM++ 2M SDE with beta scheduler, and 15-25 steps (~20); low confidence for applying these to v5.0.0 (https://huggingface.co/easygoing0114/anima_pencil-XL_clear)."
+      ],
+      "bestFor": [
+        "anime illustrations",
+        "character artwork"
+      ],
+      "tags": [
+        "base model",
+        "female",
+        "anime"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/261336?modelVersionId=597138"
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

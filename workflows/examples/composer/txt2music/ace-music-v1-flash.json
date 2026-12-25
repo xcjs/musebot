@@ -1,0 +1,170 @@
+{
+  "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "ACE Music V1 Flash local-inference text-to-song workflow: looping Qwen3.5 2B planner, 2B flow-matching DiT, and convolutional decoder; generates complete songs up to 10 minutes at 48 kHz stereo.",
+        "Official model card: 0.08-600 s duration (auto-plan minimum 30 s when omitted; official template default max 60 s), 48 kHz stereo; official ComfyUI template uses CFG 1.0 and 15 steps; no broader CFG or step range is documented; API also documents an euler16 solver.",
+        "Sources: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_music_flash.json",
+        "Prompting guide: read the skill pack 'ace-music-v1-flash' with skill_read (name: ace-music-v1-flash)."
+      ],
+      "bestFor": [
+        "full songs from captions and lyrics",
+        "fast local song generation",
+        "multilingual vocals (30 languages)",
+        "instrumentals",
+        "score-guided ABC generation"
+      ],
+      "tags": [
+        "music generation",
+        "song generation",
+        "text-to-music",
+        "local inference",
+        "fast",
+        "30 languages",
+        "48 kHz stereo",
+        "ABC score planning"
+      ],
+      "modelReleaseDate": "2026-12-11",
+      "sourceUrl": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash",
+      "minCfgScale": 1,
+      "maxCfgScale": 1,
+      "minSteps": 15,
+      "maxSteps": 15,
+      "minDuration": 0.08,
+      "maxDuration": 600,
+      "samplerSettings": [
+        {
+          "sampler": "ab3",
+          "scheduler": "simple"
+        }
+      ]
+    },
+    "prompt": "",
+    "prompt2": "",
+    "promptNegative": "",
+    "workflow": "",
+    "seed": -1,
+    "sampler": "ab3",
+    "scheduler": "simple",
+    "cfgScale": 1,
+    "steps": 15,
+    "num": 1,
+    "duration": null,
+    "durationMin": 150,
+    "durationMax": 390,
+    "bpm": -1,
+    "keyScale": "",
+    "timeSignature": ""
+  },
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "ACE-Step/ace_music_v1_flash_int8_convrot.safetensors"
+    },
+    "_meta": {
+      "title": "ACE Music V1 Flash (int8, packed 6.9 GB single file)"
+    }
+  },
+  "2": {
+    "class_type": "TextEncodeAceMusicFlash",
+    "inputs": {
+      "clip": [
+        "1",
+        1
+      ],
+      "caption": "{{{ prompt }}}",
+      "lyrics": "{{{ prompt2 }}}",
+      "duration": "{{{ duration }}}",
+      "seed": "{{{ seed }}}",
+      "use_abc": true
+    },
+    "_meta": {
+      "title": "Encode (plans BPM/key/metre, writes own ABC score; empty lyrics = instrumental)"
+    }
+  },
+  "3": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "2",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Negative (zeroed — Flash is a distilled CFG-1 model)"
+    }
+  },
+  "4": {
+    "class_type": "EmptyAceMusicFlashLatentAudio",
+    "inputs": {
+      "seconds": [
+        "2",
+        1
+      ],
+      "batch_size": "{{{ num }}}"
+    },
+    "_meta": {
+      "title": "Latent (sized to the encoder's REAL song length, not the ceiling)"
+    }
+  },
+  "5": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": "{{{ seed }}}",
+      "steps": "{{{ steps }}}",
+      "cfg": 1,
+      "sampler_name": "{{{ sampler }}}",
+      "scheduler": "{{{ scheduler }}}",
+      "denoise": 1,
+      "model": [
+        "1",
+        0
+      ],
+      "positive": [
+        "2",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "latent_image": [
+        "4",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Sample tokens (ab3 sampler, 15 steps, CFG 1)"
+    }
+  },
+  "6": {
+    "class_type": "VAEDecodeAudio",
+    "inputs": {
+      "samples": [
+        "5",
+        0
+      ],
+      "vae": [
+        "1",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "Decode 48 kHz stereo audio"
+    }
+  },
+  "7": {
+    "class_type": "SaveAudioMP3",
+    "inputs": {
+      "audio": [
+        "6",
+        0
+      ],
+      "filename_prefix": "audio/Musebot_Composer_",
+      "quality": "320k"
+    },
+    "_meta": {
+      "title": "Save MP3 (320k)"
+    }
+  }
+}

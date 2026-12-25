@@ -1,4 +1,5 @@
 export enum BotMode {
   Chat = 'chat',
-  Media = 'media'
+  Media = 'media',
+  Agent = 'agent'
 }

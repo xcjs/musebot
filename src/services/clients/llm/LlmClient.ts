@@ -18,22 +18,24 @@ import { NullLifecycleStrategy } from './lifecycle/NullLifecycleStrategy.js';
 import { OllamaLifecycleStrategy } from './lifecycle/OllamaLifecycleStrategy.js';
 import { ILlmEmbeddingsRequest } from './models/ILlmEmbeddingsRequest.js';
 import { ILlmHost } from './models/ILlmHost.js';
+import { ILlmMediaSegment } from './models/ILlmMediaSegment.js';
 import { ILlmRequest } from './models/ILlmRequest.js';
+import { ILlmRequestOptions } from './models/ILlmRequestOptions.js';
 import { ILlmShowRequest } from './models/ILlmShowRequest.js';
+import { ILlmStreamTurnOptions } from './models/ILlmStreamTurnOptions.js';
 import { IStructuredRequestData } from './models/IStructuredRequestData.js';
 import { LlmChatCompletionResponse } from './models/LlmChatCompletionResponse.js';
 import { LlmChatResult } from './models/LlmChatResult.js';
 import { LlmEmbeddingsResponse } from './models/LlmEmbeddingsResponse.js';
 import { LlmGenerateResult } from './models/LlmGenerateResult.js';
-import { LlmImageContentPart } from './models/LlmImageContentPart.js';
-import { LlmMessage } from './models/LlmMessage.js';
+import { LlmHttpError } from './models/LlmHttpError.js';
+import { LlmAudioSegment, LlmMessage, LlmVideoSegment } from './models/LlmMessage.js';
 import { LlmShowResponse } from './models/LlmShowResponse.js';
 import { LlmStreamChunk } from './models/LlmStreamChunk.js';
 import { LlmStreamChunkResponse } from './models/LlmStreamChunkResponse.js';
 import { LlmStreamDelta } from './models/LlmStreamDelta.js';
-import { LlmTextContentPart } from './models/LlmTextContentPart.js';
 import { LlmWireChatCompletionRequest } from './models/LlmWireChatCompletionRequest.js';
-import { LlmWireMessage } from './models/LlmWireMessage.js';
+import { LlmWireContentPart, LlmWireMessage } from './models/LlmWireMessage.js';
 
 export class LlmClient implements ILlmClient {
   readonly #configurationService: IConfigurationService;
@@ -46,6 +48,10 @@ export class LlmClient implements ILlmClient {
 
   get host(): URL {
     return this.#host.url;
+  }
+
+  get hostToken(): string | null {
+    return this.#host.token;
   }
 
   get model(): string {
@@ -79,13 +85,14 @@ export class LlmClient implements ILlmClient {
     this.#lifecycleStrategy = this.#selectStrategy(services, host);
   }
 
-  async generate(prompt: string, temperature: number | undefined = undefined): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>> {
-    const request: ILlmRequest = this.#buildChatRequest([{ role: LlmRole.User, content: prompt }], temperature);
+  async generate(prompt: string, temperature: number | undefined = undefined, options?: ILlmRequestOptions): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>> {
+    const request: ILlmRequest = this.#buildChatRequest([{ role: LlmRole.User, content: prompt }], temperature, options);
 
     this.#logger.info(`Calling the LLM API with the prompt: ${prompt}`);
 
     try {
-      const body = await this.#postChat(request);
+      const body = await this.#postChat(request, options?.signal);
+      await this.#maybeUnloadOverride(options);
       return { request, response: this.#toGenerateResult(body) };
     } catch (error) {
       this.#logger.error('Failed to generate a response from the LLM:', error);
@@ -200,7 +207,7 @@ export class LlmClient implements ILlmClient {
       const response = await this.#fetchResponse(path, this.#toWireRequest(request));
 
       if (!response.ok) {
-        throw new Error(await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+        throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
       }
 
       if (response.body === null) {
@@ -218,6 +225,44 @@ export class LlmClient implements ILlmClient {
       this.#logger.error('An error occurred while sending the LLM a message and retrieving a stream:', error);
       throw new Error('Failed to send the LLM a message and retrieve a stream.', { cause: error });
     }
+  }
+
+  // One streamed agent turn (Decision 83): the message list is complete (the
+  // agent loop shapes every entry, including tool replay), `tools` rides on
+  // the body, and the optional signal bounds the attempt (Decision 82 —
+  // agents retry per turn, not per generation). Unlike the chat stream
+  // methods this rethrows transport errors unwrapped, so the caller can
+  // classify them (LlmHttpError status, AbortError) for its retry policy.
+  async streamChatTurn(messages: LlmMessage[], options?: ILlmStreamTurnOptions):
+    Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>
+  {
+    const request: ILlmRequest = {
+      ...this.#buildChatRequest(messages),
+      stream: true,
+      stream_options: { include_usage: true },
+      ...(options?.tools !== undefined && options.tools.length > 0 ? { tools: options.tools } : {})
+    };
+
+    this.#logger.info(`Calling the LLM API for a streamed agent turn with ${messages.length} message(s).`);
+
+    const path = '/chat/completions';
+    const response = await this.#fetchResponse(path, this.#toWireRequest(request), options?.signal);
+
+    if (!response.ok) {
+      throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+    }
+
+    if (response.body === null) {
+      return null;
+    }
+
+    return {
+      exchange: {
+        request,
+        response: this.#streamChunks(response.body.getReader() as import('node:stream/web').ReadableStreamDefaultReader<Uint8Array>)
+      },
+      data: messages
+    };
   }
 
   async embed(input: string): Promise<number[]> {
@@ -283,6 +328,78 @@ export class LlmClient implements ILlmClient {
     }
   }
 
+  async interpretMedia(segments: ILlmMediaSegment[], prompt: string, options?: ILlmRequestOptions): Promise<string> {
+    if (segments.length === 0) {
+      return '';
+    }
+
+    const request: ILlmRequest = this.#buildChatRequest([this.#buildMediaMessage(prompt, segments)], undefined, options);
+
+    this.#logger.info(`Calling the LLM API to interpret ${segments.length} media segment(s).`);
+
+    try {
+      const body = await this.#postChat(request);
+      await this.#maybeUnloadOverride(options);
+      return (body.choices?.[0]?.message?.content ?? '').trim();
+    } catch (error) {
+      this.#logger.error('Failed to interpret media via the LLM:', error);
+      throw new Error('Failed to interpret media via the LLM.', { cause: error });
+    }
+  }
+
+  // Spec D1 (partner call): a one-shot call with a model override can leave
+  // a second model resident on an Ollama-flavored host (default keep_alive
+  // of ~5 minutes) beside ComfyUI renders, so the override is unloaded
+  // best-effort after the call completes. The unload is skipped when no
+  // override was given or the override equals the pool model, and a failed
+  // unload never fails the completed call.
+  async #maybeUnloadOverride(options?: ILlmRequestOptions): Promise<void> {
+    const overrideModel = options?.model;
+    if (overrideModel === undefined || overrideModel === this.#model) {
+      return;
+    }
+
+    try {
+      const didUnload = await this.#lifecycleStrategy.freeModel(overrideModel);
+      this.#logger.debug(`Best-effort unload of the override model returned: ${didUnload}`);
+    } catch (error) {
+      this.#logger.debug('Best-effort unload of the override model failed:', error);
+    }
+  }
+
+  #buildMediaMessage(prompt: string, segments: ILlmMediaSegment[]): LlmMessage {
+    const message: LlmMessage = { role: LlmRole.User, content: prompt };
+    const images: string[] = [];
+    const audios: LlmAudioSegment[] = [];
+    const videos: LlmVideoSegment[] = [];
+
+    for (const segment of segments) {
+      if (segment.kind === 'image') {
+        images.push(segment.data);
+      } else if (segment.kind === 'audio-wav') {
+        audios.push({ data: segment.data, format: 'wav' });
+      } else if (segment.kind === 'audio-mp3') {
+        audios.push({ data: segment.data, format: 'mp3' });
+      } else if (segment.kind === 'video') {
+        videos.push({ data: segment.data, mediaType: segment.mediaType });
+      }
+    }
+
+    if (images.length > 0) {
+      message.images = images;
+    }
+
+    if (audios.length > 0) {
+      message.audios = audios;
+    }
+
+    if (videos.length > 0) {
+      message.videos = videos;
+    }
+
+    return message;
+  }
+
   async free(): Promise<boolean> {
     return await this.#lifecycleStrategy.free();
   }
@@ -299,14 +416,18 @@ export class LlmClient implements ILlmClient {
     return await this.#lifecycleStrategy.getContextWindow();
   }
 
-  async hasVisionCapability(model: string = this.#model): Promise<boolean> {
+  async hasInputModality(model: string, modality: LlmModality): Promise<boolean> {
     const declared = this.#configurationService.llmModelConfigs.find(config => config.name === model);
 
     if (declared !== undefined) {
-      return declared.inputModalities.includes(LlmModality.Image);
+      return declared.inputModalities.includes(modality);
     }
 
-    return await this.#lifecycleStrategy.hasVisionCapability(model);
+    return await this.#lifecycleStrategy.hasInputModality(model, modality);
+  }
+
+  async hasVisionCapability(model: string = this.#model): Promise<boolean> {
+    return await this.hasInputModality(model, LlmModality.Image);
   }
 
   async show(model: string = this.#model): Promise<LlmShowResponse> {
@@ -322,7 +443,7 @@ export class LlmClient implements ILlmClient {
       });
 
       if (!response.ok) {
-        throw new Error(await this.#statusMessage(showUrl.href, response));
+        throw new LlmHttpError(response.status, await this.#statusMessage(showUrl.href, response));
       }
 
       return await response.json() as LlmShowResponse;
@@ -373,13 +494,25 @@ export class LlmClient implements ILlmClient {
             const delta = parsed.choices?.[0]?.delta;
             const content = delta?.content ?? '';
             const reasoning = this.#extractStreamReasoning(delta);
+            const toolCalls = (delta?.tool_calls ?? []).map((call) => {
+              // Streamed tool_call fragments (Decision 83): the id and
+              // function name appear in the first fragment of a call, and
+              // the JSON arguments arrive incrementally. The assembling
+              // caller (AgentLoopTask) folds them by `index`.
+              return {
+                index: call.index ?? 0,
+                ...(call.id !== undefined ? { id: call.id } : {}),
+                ...(call.function?.name !== undefined ? { name: call.function.name } : {}),
+                ...(call.function?.arguments !== undefined ? { argumentsDelta: call.function.arguments } : {})
+              };
+            });
 
             if (parsed.usage !== undefined) {
               promptTokens = parsed.usage.prompt_tokens;
               completionTokens = parsed.usage.completion_tokens;
             }
 
-            if (content.length === 0 && reasoning.length === 0) {
+            if (content.length === 0 && reasoning.length === 0 && toolCalls.length === 0) {
               continue;
             }
 
@@ -388,7 +521,8 @@ export class LlmClient implements ILlmClient {
               done: false,
               promptTokens,
               completionTokens,
-              ...(reasoning.length > 0 ? { reasoning } : {})
+              ...(reasoning.length > 0 ? { reasoning } : {}),
+              ...(toolCalls.length > 0 ? { toolCalls } : {})
             };
           } catch (error) {
             this.#logger.warn('Failed to parse an SSE chunk from the LLM stream:', error);
@@ -447,10 +581,13 @@ export class LlmClient implements ILlmClient {
 
   #toWireMessages(messages: LlmMessage[]): LlmWireMessage[] {
     return messages.map((message): LlmWireMessage => {
-      if (message.images !== undefined && message.images.length > 0) {
+      if ((message.images !== undefined && message.images.length > 0)
+        || (message.audios !== undefined && message.audios.length > 0)
+        || (message.videos !== undefined && message.videos.length > 0)
+      ) {
         return {
           role: message.role,
-          content: this.#buildContentParts(message.content, message.images)
+          content: this.#buildContentParts(message)
         };
       }
 
@@ -458,27 +595,37 @@ export class LlmClient implements ILlmClient {
     });
   }
 
-  #buildContentParts(prompt: string, images: string[]): Array<LlmTextContentPart | LlmImageContentPart> {
-    const parts: Array<LlmTextContentPart | LlmImageContentPart> = [
-      { type: 'text', text: prompt }
+  // Content parts serialize in the stable order text → images → audios →
+  // videos (spec D2): models read the prompt first, then each media kind.
+  #buildContentParts(message: LlmMessage): Array<LlmWireContentPart> {
+    const parts: Array<LlmWireContentPart> = [
+      { type: 'text', text: message.content }
     ];
 
-    for (const image of images) {
+    for (const image of message.images ?? []) {
       parts.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } });
+    }
+
+    for (const audio of message.audios ?? []) {
+      parts.push({ type: 'input_audio', input_audio: { data: audio.data, format: audio.format } });
+    }
+
+    for (const video of message.videos ?? []) {
+      parts.push({ type: 'video_url', video_url: { url: `data:${video.mediaType};base64,${video.data}` } });
     }
 
     return parts;
   }
 
-  async #postChat(request: ILlmRequest): Promise<LlmChatCompletionResponse> {
-    return await this.#postJson<LlmChatCompletionResponse>('/chat/completions', this.#toWireRequest(request));
+  async #postChat(request: ILlmRequest, signal?: AbortSignal): Promise<LlmChatCompletionResponse> {
+    return await this.#postJson<LlmChatCompletionResponse>('/chat/completions', this.#toWireRequest(request), signal);
   }
 
-  async #postJson<TResponse>(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest): Promise<TResponse> {
-    const response = await this.#fetchResponse(path, request);
+  async #postJson<TResponse>(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest, signal?: AbortSignal): Promise<TResponse> {
+    const response = await this.#fetchResponse(path, request, signal);
 
     if (!response.ok) {
-      throw new Error(await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+      throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
     }
 
     return await response.json() as TResponse;
@@ -502,7 +649,7 @@ export class LlmClient implements ILlmClient {
     return `The LLM API at ${url} responded with status ${response.status}: ${body}`;
   }
 
-  async #fetchResponse(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest | ILlmShowRequest): Promise<UndiciResponse> {
+  async #fetchResponse(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest | ILlmShowRequest, signal?: AbortSignal): Promise<UndiciResponse> {
     // Non-streamed completions produce no response headers until the entire
     // generation finishes (llama.cpp and similar hosts), which can take
     // arbitrarily long for reasoning models. undici's default ~300 s
@@ -514,7 +661,8 @@ export class LlmClient implements ILlmClient {
       method: 'POST',
       headers: this.#headers(),
       body: JSON.stringify(request),
-      dispatcher: this.#llmDispatcher
+      dispatcher: this.#llmDispatcher,
+      ...(signal !== undefined ? { signal } : {})
     });
   }
 
@@ -545,9 +693,10 @@ export class LlmClient implements ILlmClient {
     return headers;
   }
 
-  #buildChatRequest(messages: LlmMessage[], temperature: number | undefined = undefined): ILlmRequest {
+  #buildChatRequest(messages: LlmMessage[], temperature: number | undefined = undefined, options?: ILlmRequestOptions): ILlmRequest {
+    // No override keeps the byte-for-byte pool-model body (spec D1).
     const request: ILlmRequest = {
-      model: this.#model,
+      model: options?.model ?? this.#model,
       messages
     };
 

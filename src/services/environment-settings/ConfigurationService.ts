@@ -15,6 +15,8 @@ import { IBotConfig } from './IBotConfig.js';
 import { IConfigurationService } from './IConfigurationService.js';
 import { ILlmModelConfig } from './ILlmModelConfig.js';
 
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+
 export class ConfigurationService implements IConfigurationService {
   readonly #loggers: Map<string, ILogger>;
   readonly #botConfig: IBotConfig;
@@ -208,14 +210,103 @@ export class ConfigurationService implements IConfigurationService {
     return this.#botConfig.llm?.contextCompressionThreshold ?? 0.75;
   }
 
-  get llmEmbeddingInputLimit(): number {
-    return this.#botConfig.llm?.embeddingInputLimit
+  get llmEmbeddingInputLimitChars(): number {
+    return this.#botConfig.llm?.embeddingInputLimitChars
       ?? 2000;
   }
 
   get llmReasoningViewLines(): number {
     return this.#botConfig.llm?.reasoningViewLines
       ?? 25;
+  }
+
+  get llmAgentMaxIterations(): number {
+    return this.#botConfig.agent?.maxIterations
+      ?? 8;
+  }
+
+  get llmAgentTurnTimeoutSeconds(): number {
+    return this.#botConfig.agent?.turnTimeoutSeconds
+      ?? 120;
+  }
+
+  get llmAgentTurnRetries(): number {
+    return this.#botConfig.agent?.turnRetries
+      ?? 2;
+  }
+
+  get agentMediaStoreMaxObjectBytes(): number {
+    return (this.#botConfig.agent?.mediaStore?.maxObjectMegabytes ?? 24) * BYTES_PER_MEGABYTE;
+  }
+
+  get agentMediaStoreMaxChannelBytes(): number {
+    return (this.#botConfig.agent?.mediaStore?.maxChannelMegabytes ?? 96) * BYTES_PER_MEGABYTE;
+  }
+
+  get agentMediaStoreMaxEntriesPerChannel(): number {
+    return this.#botConfig.agent?.mediaStore?.maxEntriesPerChannel
+      ?? 100;
+  }
+
+  get agentMediaStoreMaxTotalBytes(): number {
+    return (this.#botConfig.agent?.mediaStore?.maxTotalMegabytes ?? 384) * BYTES_PER_MEGABYTE;
+  }
+
+  get agentMediaStoreIdleTtlMinutes(): number {
+    return this.#botConfig.agent?.mediaStore?.idleTtlMinutes
+      ?? 1440;
+  }
+
+  get agentScratchpadMaxValueChars(): number {
+    return this.#botConfig.agent?.scratchpad?.maxValueChars
+      ?? 4096;
+  }
+
+  get agentScratchpadMaxEntries(): number {
+    return this.#botConfig.agent?.scratchpad?.maxEntries
+      ?? 20;
+  }
+
+  get agentScratchpadMaxTotalChars(): number {
+    return this.#botConfig.agent?.scratchpad?.maxTotalChars
+      ?? 8192;
+  }
+
+  get agentJobMaxHistoryPerChannel(): number {
+    return this.#botConfig.agent?.jobs?.maxHistoryPerChannel
+      ?? 100;
+  }
+
+  get agentJobEventMaxDeliveryAttempts(): number {
+    return this.#botConfig.agent?.jobEvents?.maxDeliveryAttempts
+      ?? 3;
+  }
+
+  get agentJobEventRetryDelaySeconds(): number {
+    return this.#botConfig.agent?.jobEvents?.retryDelaySeconds
+      ?? 30;
+  }
+
+  get agentRecentChannelMessages(): number {
+    return this.#botConfig.agent?.recentChannelMessages
+      ?? 10;
+  }
+
+  get agentContextCharBudget(): number {
+    return this.#botConfig.agent?.maxContextChars
+      ?? 80000;
+  }
+
+  get agentDestructiveToolRoleIds(): string[] {
+    return this.#botConfig.agent?.destructiveToolRoleIds ?? [];
+  }
+
+  get agentWriteToolRoleIds(): string[] {
+    return this.#botConfig.agent?.writeToolRoleIds ?? [];
+  }
+
+  get agentExcludedTools(): string[] {
+    return this.#botConfig.agent?.excludedTools ?? [];
   }
 
   get applicationName(): string {
@@ -236,8 +327,57 @@ export class ConfigurationService implements IConfigurationService {
 
     this.#validateMusebotEnvVars();
     this.#validateMode();
+    this.#validateAgentConfig();
 
     this.#logConfiguration();
+  }
+
+  #validateAgentConfig(): void {
+    const agent = this.#botConfig.agent;
+    if (agent === undefined) {
+      return;
+    }
+
+    const checks: Array<[string, number | undefined]> = [
+      ['agent.maxIterations', agent.maxIterations],
+      ['agent.turnTimeoutSeconds', agent.turnTimeoutSeconds],
+      ['agent.turnRetries', agent.turnRetries],
+      ['agent.mediaStore.maxObjectMegabytes', agent.mediaStore?.maxObjectMegabytes],
+      ['agent.mediaStore.maxChannelMegabytes', agent.mediaStore?.maxChannelMegabytes],
+      ['agent.mediaStore.maxEntriesPerChannel', agent.mediaStore?.maxEntriesPerChannel],
+      ['agent.mediaStore.maxTotalMegabytes', agent.mediaStore?.maxTotalMegabytes],
+      ['agent.mediaStore.idleTtlMinutes', agent.mediaStore?.idleTtlMinutes],
+      ['agent.scratchpad.maxValueChars', agent.scratchpad?.maxValueChars],
+      ['agent.scratchpad.maxEntries', agent.scratchpad?.maxEntries],
+      ['agent.scratchpad.maxTotalChars', agent.scratchpad?.maxTotalChars],
+      ['agent.jobs.maxHistoryPerChannel', agent.jobs?.maxHistoryPerChannel],
+      ['agent.jobEvents.maxDeliveryAttempts', agent.jobEvents?.maxDeliveryAttempts],
+      ['agent.jobEvents.retryDelaySeconds', agent.jobEvents?.retryDelaySeconds],
+      ['agent.recentChannelMessages', agent.recentChannelMessages],
+      ['agent.maxContextChars', agent.maxContextChars]
+    ];
+
+    for (const [path, value] of checks) {
+      if (value === undefined) {
+        continue;
+      }
+      if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+        throw new Error(`Invalid ${path}: expected a non-negative integer.`);
+      }
+    }
+
+    for (const [path, value] of [
+      ['agent.destructiveToolRoleIds', agent.destructiveToolRoleIds],
+      ['agent.writeToolRoleIds', agent.writeToolRoleIds],
+      ['agent.excludedTools', agent.excludedTools]
+    ] as Array<[string, unknown]>) {
+      if (value === undefined) {
+        continue;
+      }
+      if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) {
+        throw new Error(`Invalid ${path}: expected an array of strings.`);
+      }
+    }
   }
 
   #validateMusebotEnvVars(): void {
@@ -267,8 +407,15 @@ Detected environment variables: ${envVarList}`);
       if (!this.comfyUiHosts || this.comfyUiHosts.length === 0) {
         throw new Error('Media mode requires at least one ComfyUI host configured in comfyUi.hosts.');
       }
+    } else if (mode === BotMode.Agent) {
+      if (!this.llmHosts || this.llmHosts.length === 0) {
+        throw new Error('Agent mode requires at least one LLM host configured in llm.hosts.');
+      }
+      if (!this.llmModels || this.llmModels.length === 0) {
+        throw new Error('Agent mode requires at least one LLM model (tool calling) configured in llm.models.');
+      }
     } else {
-      throw new Error(`Invalid mode: ${mode as string}. Must be 'chat' or 'media'.`);
+      throw new Error(`Invalid mode: ${mode as string}. Must be 'chat', 'media', or 'agent'.`);
     }
 
     if ((this.#botConfig.llm as { visionModels?: string[] } | undefined)?.visionModels !== undefined) {
@@ -315,8 +462,11 @@ Detected environment variables: ${envVarList}`);
     this.#log.info(`bots[].llm.topK: ${this.llmTopK}`);
     this.#log.info(`bots[].llm.contextWindow: ${this.llmContextWindow ?? '(not set)'}`);
     this.#log.info(`bots[].llm.contextCompressionThreshold: ${this.llmContextCompressionThreshold}`);
-    this.#log.info(`bots[].llm.embeddingInputLimit: ${this.llmEmbeddingInputLimit}`);
+    this.#log.info(`bots[].llm.embeddingInputLimitChars: ${this.llmEmbeddingInputLimitChars}`);
     this.#log.info(`bots[].llm.reasoningViewLines: ${this.llmReasoningViewLines}`);
+    this.#log.info(`bots[].agent.maxIterations: ${this.llmAgentMaxIterations}`);
+    this.#log.info(`bots[].agent.turnTimeoutSeconds: ${this.llmAgentTurnTimeoutSeconds}`);
+    this.#log.info(`bots[].agent.turnRetries: ${this.llmAgentTurnRetries}`);
 
     this.#log.info(`bots[].multiModal.randomPrompts: ${this.randomPrompts.join(' | ')}`);
 

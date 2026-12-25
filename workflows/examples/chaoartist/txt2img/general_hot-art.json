@@ -1,5 +1,35 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "HotArt5: artistic-photography merge aimed at artful portraits and beautiful landscapes; HotArt5 is a 50/50 mix of BCat Virtual Utopia and RAYCTIFIER.",
+        "No sampler, CFG, steps, or resolution recommendations are published on the model page; unverified ranges and samplerSettings are omitted.",
+        "The workflow default steps=30 is not a published recommendation for this model."
+      ],
+      "bestFor": [
+        "artistic photography",
+        "artful portraits",
+        "beautiful landscapes"
+      ],
+      "tags": [
+        "photorealistic",
+        "sexy",
+        "modern art",
+        "art",
+        "artsy",
+        "artful",
+        "realism",
+        "photorealim",
+        "realistic",
+        "photo",
+        "woman",
+        "artistic",
+        "girls",
+        "base model"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/441242/hotart?modelVersionId=960628"
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

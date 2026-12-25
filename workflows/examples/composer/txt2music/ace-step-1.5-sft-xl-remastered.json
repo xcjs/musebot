@@ -1,5 +1,44 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "ACE-Step 1.5 XL SFT 4B AudioSR-remastered text-to-song workflow tuned for higher audio quality and CFG-based prompt-adherence control, generating 10-600 s songs at 48 kHz stereo.",
+        "Official model card: DiT CFG allowed 1.0-15.0 (typical 5.0-9.0, default 7.0; official template CFG 7); recommended 50 steps (typical overrides 30-60; official template 50), shift 3.0, euler/simple, duration 10-600 s.",
+        "Workflow wiring: cfgScale drives the KSampler DiT CFG (allowed 1.0-15.0, official default 7; shipped default 7), while the planner LM cfg_scale is fixed at 2 per the official template; shipped sampling defaults are 50 steps, euler/simple.",
+        "Sources: https://huggingface.co/ACE-Step/acestep-v15-xl-sft and https://raw.githubusercontent.com/Comfy-Org/workflow_templates/main/templates/audio_ace_step1_5_xl_sft.json",
+        "Remastered variant uses the same ACE-Step 1.5 XL SFT checkpoint plus an AudioSR post-pass.",
+        "Prompting guide: read the skill pack 'ace-step-1.5' with skill_read (name: ace-step-1.5)."
+      ],
+      "bestFor": [
+        "highest-quality songs",
+        "prompt-adherence and CFG tuning",
+        "detail-focused full songs and instrumentals"
+      ],
+      "tags": [
+        "music generation",
+        "songs",
+        "instrumentals",
+        "high quality",
+        "SFT",
+        "XL 4B",
+        "CFG",
+        "48 kHz stereo"
+      ],
+      "modelReleaseDate": "2026-04-02",
+      "sourceUrl": "https://huggingface.co/ACE-Step/acestep-v15-xl-sft",
+      "minCfgScale": 1,
+      "maxCfgScale": 15,
+      "minSteps": 30,
+      "maxSteps": 60,
+      "minDuration": 10,
+      "maxDuration": 600,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
     "prompt": "",
     "prompt2": "",
     "promptNegative": "",
@@ -7,8 +46,8 @@
     "seed": -1,
     "sampler": "euler",
     "scheduler": "simple",
-    "cfgScale": 2,
-    "steps": 8,
+    "cfgScale": 7,
+    "steps": 50,
     "num": 1,
     "duration": null,
     "durationMin": 150,
@@ -21,7 +60,7 @@
     "inputs": {
       "seed": "{{{ seed }}}",
       "steps": "{{{ steps }}}",
-      "cfg": 1,
+      "cfg": "{{{ cfgScale }}}",
       "sampler_name": "{{{ sampler }}}",
       "scheduler": "{{{ scheduler }}}",
       "denoise": 1,
@@ -65,7 +104,7 @@
       "language": "en",
       "keyscale": "{{{ keyScale }}}",
       "generate_audio_codes": true,
-      "cfg_scale": "{{{ cfgScale }}}",
+      "cfg_scale": 2,
       "temperature": 0.85,
       "top_p": 0.9,
       "top_k": 0,

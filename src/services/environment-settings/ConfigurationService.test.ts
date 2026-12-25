@@ -465,6 +465,152 @@ describe('ConfigurationService', () => {
   });
 });
 
+describe('ConfigurationService agent configuration', () => {
+  function makeAgentService(agent?: Record<string, unknown>): ConfigurationService {
+    const config = {
+      ...validChatBotConfig,
+      ...(agent !== undefined ? { agent } : {})
+    } as unknown as IBotConfig;
+
+    (ConfigLoader.load as jest.Mock).mockReturnValue({
+      global: globalConfig,
+      bots: [config]
+    });
+
+    return new ConfigurationService(config);
+  }
+
+  it('should default all agent settings when bots[].agent is absent', (): void => {
+    const service = makeAgentService();
+
+    expect(service.llmAgentMaxIterations).toBe(8);
+    expect(service.llmAgentTurnTimeoutSeconds).toBe(120);
+    expect(service.llmAgentTurnRetries).toBe(2);
+    expect(service.agentMediaStoreMaxObjectBytes).toBe(24 * 1024 * 1024);
+    expect(service.agentMediaStoreMaxChannelBytes).toBe(96 * 1024 * 1024);
+    expect(service.agentMediaStoreMaxEntriesPerChannel).toBe(100);
+    expect(service.agentMediaStoreMaxTotalBytes).toBe(384 * 1024 * 1024);
+    expect(service.agentMediaStoreIdleTtlMinutes).toBe(1440);
+    expect(service.agentScratchpadMaxValueChars).toBe(4096);
+    expect(service.agentScratchpadMaxEntries).toBe(20);
+    expect(service.agentScratchpadMaxTotalChars).toBe(8192);
+    expect(service.agentJobMaxHistoryPerChannel).toBe(100);
+    expect(service.agentJobEventMaxDeliveryAttempts).toBe(3);
+    expect(service.agentJobEventRetryDelaySeconds).toBe(30);
+    expect(service.agentRecentChannelMessages).toBe(10);
+    expect(service.agentContextCharBudget).toBe(80000);
+    expect(service.agentDestructiveToolRoleIds).toEqual([]);
+    expect(service.agentWriteToolRoleIds).toEqual([]);
+    expect(service.agentExcludedTools).toEqual([]);
+  });
+
+  it('should read bots[].agent fields', (): void => {
+    const service = makeAgentService({
+      maxIterations: 3,
+      turnTimeoutSeconds: 15,
+      turnRetries: 0,
+      recentChannelMessages: 4,
+      maxContextChars: 12000,
+      destructiveToolRoleIds: ['role-1', 'role-2'],
+      writeToolRoleIds: ['role-3'],
+      excludedTools: ['web_crawl', 'math_roll']
+    });
+
+    expect(service.llmAgentMaxIterations).toBe(3);
+    expect(service.llmAgentTurnTimeoutSeconds).toBe(15);
+    expect(service.llmAgentTurnRetries).toBe(0);
+    expect(service.agentRecentChannelMessages).toBe(4);
+    expect(service.agentContextCharBudget).toBe(12000);
+    expect(service.agentDestructiveToolRoleIds).toEqual(['role-1', 'role-2']);
+    expect(service.agentWriteToolRoleIds).toEqual(['role-3']);
+    expect(service.agentExcludedTools).toEqual(['web_crawl', 'math_roll']);
+  });
+
+  it('should read mediaStore, scratchpad, and jobs settings', (): void => {
+    const service = makeAgentService({
+      mediaStore: {
+        maxObjectMegabytes: 1,
+        maxChannelMegabytes: 2,
+        maxEntriesPerChannel: 3,
+        maxTotalMegabytes: 4,
+        idleTtlMinutes: 5
+      },
+      scratchpad: {
+        maxValueChars: 100,
+        maxEntries: 2,
+        maxTotalChars: 300
+      },
+      jobs: {
+        maxHistoryPerChannel: 7
+      },
+      jobEvents: {
+        maxDeliveryAttempts: 5,
+        retryDelaySeconds: 12
+      }
+    });
+
+    expect(service.agentMediaStoreMaxObjectBytes).toBe(1024 * 1024);
+    expect(service.agentMediaStoreMaxChannelBytes).toBe(2 * 1024 * 1024);
+    expect(service.agentMediaStoreMaxEntriesPerChannel).toBe(3);
+    expect(service.agentMediaStoreMaxTotalBytes).toBe(4 * 1024 * 1024);
+    expect(service.agentMediaStoreIdleTtlMinutes).toBe(5);
+    expect(service.agentScratchpadMaxValueChars).toBe(100);
+    expect(service.agentScratchpadMaxEntries).toBe(2);
+    expect(service.agentScratchpadMaxTotalChars).toBe(300);
+    expect(service.agentJobMaxHistoryPerChannel).toBe(7);
+    expect(service.agentJobEventMaxDeliveryAttempts).toBe(5);
+    expect(service.agentJobEventRetryDelaySeconds).toBe(12);
+  });
+
+  it('should accept zero for non-negative integer agent settings', (): void => {
+    const service = makeAgentService({
+      maxIterations: 0,
+      turnTimeoutSeconds: 0,
+      turnRetries: 0,
+      mediaStore: { idleTtlMinutes: 0 },
+      scratchpad: { maxEntries: 0 },
+      jobEvents: { maxDeliveryAttempts: 0, retryDelaySeconds: 0 }
+    });
+
+    expect(service.agentJobEventMaxDeliveryAttempts).toBe(0);
+    expect(service.agentJobEventRetryDelaySeconds).toBe(0);
+    expect(service.llmAgentMaxIterations).toBe(0);
+    expect(service.llmAgentTurnTimeoutSeconds).toBe(0);
+    expect(service.llmAgentTurnRetries).toBe(0);
+    expect(service.agentMediaStoreIdleTtlMinutes).toBe(0);
+    expect(service.agentScratchpadMaxEntries).toBe(0);
+  });
+
+  const invalidAgentSettings: Array<{ label: string; agent: Record<string, unknown>; path: string }> = [
+    { label: 'negative agent.maxIterations', agent: { maxIterations: -1 }, path: 'agent.maxIterations' },
+    { label: 'non-integer agent.turnTimeoutSeconds', agent: { turnTimeoutSeconds: 1.5 }, path: 'agent.turnTimeoutSeconds' },
+    { label: 'negative agent.turnRetries', agent: { turnRetries: -2 }, path: 'agent.turnRetries' },
+    { label: 'negative agent.mediaStore.maxObjectMegabytes', agent: { mediaStore: { maxObjectMegabytes: -1 } }, path: 'agent.mediaStore.maxObjectMegabytes' },
+    { label: 'non-integer agent.mediaStore.maxChannelMegabytes', agent: { mediaStore: { maxChannelMegabytes: 1.5 } }, path: 'agent.mediaStore.maxChannelMegabytes' },
+    { label: 'negative agent.mediaStore.maxEntriesPerChannel', agent: { mediaStore: { maxEntriesPerChannel: -3 } }, path: 'agent.mediaStore.maxEntriesPerChannel' },
+    { label: 'non-integer agent.mediaStore.maxTotalMegabytes', agent: { mediaStore: { maxTotalMegabytes: 2.5 } }, path: 'agent.mediaStore.maxTotalMegabytes' },
+    { label: 'negative agent.mediaStore.idleTtlMinutes', agent: { mediaStore: { idleTtlMinutes: -5 } }, path: 'agent.mediaStore.idleTtlMinutes' },
+    { label: 'non-integer agent.scratchpad.maxValueChars', agent: { scratchpad: { maxValueChars: 50.5 } }, path: 'agent.scratchpad.maxValueChars' },
+    { label: 'negative agent.scratchpad.maxEntries', agent: { scratchpad: { maxEntries: -1 } }, path: 'agent.scratchpad.maxEntries' },
+    { label: 'non-integer agent.scratchpad.maxTotalChars', agent: { scratchpad: { maxTotalChars: 100.5 } }, path: 'agent.scratchpad.maxTotalChars' },
+    { label: 'negative agent.jobs.maxHistoryPerChannel', agent: { jobs: { maxHistoryPerChannel: -1 } }, path: 'agent.jobs.maxHistoryPerChannel' },
+    { label: 'negative agent.jobEvents.maxDeliveryAttempts', agent: { jobEvents: { maxDeliveryAttempts: -1 } }, path: 'agent.jobEvents.maxDeliveryAttempts' },
+    { label: 'non-integer agent.jobEvents.retryDelaySeconds', agent: { jobEvents: { retryDelaySeconds: 1.5 } }, path: 'agent.jobEvents.retryDelaySeconds' },
+    { label: 'negative agent.recentChannelMessages', agent: { recentChannelMessages: -1 }, path: 'agent.recentChannelMessages' },
+    { label: 'non-integer agent.maxContextChars', agent: { maxContextChars: 100.5 }, path: 'agent.maxContextChars' },
+    { label: 'non-array agent.destructiveToolRoleIds', agent: { destructiveToolRoleIds: 'role-1' }, path: 'agent.destructiveToolRoleIds' },
+    { label: 'non-array agent.writeToolRoleIds', agent: { writeToolRoleIds: 'role-1' }, path: 'agent.writeToolRoleIds' },
+    { label: 'non-string agent.excludedTools item', agent: { excludedTools: ['web_fetch', 3] }, path: 'agent.excludedTools' }
+  ];
+
+  it.each(invalidAgentSettings)('should reject $label', ({ agent, path }): void => {
+    const expected = path === 'agent.destructiveToolRoleIds' || path === 'agent.writeToolRoleIds' || path === 'agent.excludedTools'
+      ? `Invalid ${path}: expected an array of strings.`
+      : `Invalid ${path}: expected a non-negative integer.`;
+    expect(() => makeAgentService(agent)).toThrow(expected);
+  });
+});
+
 describe('ConfigurationService error cases', () => {
   beforeEach(() => {
     (ConfigLoader.load as jest.Mock).mockImplementation(() => {

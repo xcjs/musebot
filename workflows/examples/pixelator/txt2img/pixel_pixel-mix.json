@@ -1,5 +1,20 @@
 {
   "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "AziibPixelMix XL v1.0: pixel-art style SDXL checkpoint created with the author's LoRA; no need to add 'pixel art' to the prompt.",
+        "No sampler, CFG, steps, or resolution recommendations are published on the model page; unverified ranges and samplerSettings are omitted.",
+        "The workflow default steps=30 is not a published recommendation for this model."
+      ],
+      "bestFor": [
+        "pixel-art style images"
+      ],
+      "tags": [
+        "style"
+      ],
+      "modelReleaseDate": "2023-07-26",
+      "sourceUrl": "https://civitai.com/models/451177?modelVersionId=502362"
+    },
     "prompt": "",
     "promptNegative": "",
     "model": "",

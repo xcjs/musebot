@@ -15,7 +15,9 @@ import { LlamaCppSingleLifecycleStrategy } from './lifecycle/LlamaCppSingleLifec
 import { NullLifecycleStrategy } from './lifecycle/NullLifecycleStrategy.js';
 import { OllamaLifecycleStrategy } from './lifecycle/OllamaLifecycleStrategy.js';
 import { LlmClient } from './LlmClient.js';
+import { ILlmToolDefinition } from './models/ILlmToolDefinition.js';
 import { IStructuredRequestData } from './models/IStructuredRequestData.js';
+import { LlmHttpError } from './models/LlmHttpError.js';
 import { LlmMessage } from './models/LlmMessage.js';
 import { LlmStreamChunk } from './models/LlmStreamChunk.js';
 import { LlmWireChatCompletionRequest } from './models/LlmWireChatCompletionRequest.js';
@@ -79,7 +81,26 @@ function createMockConfigurationService(overrides: Partial<IConfigurationService
     llmReasoningViewLines: 25,
     llmContextWindow: null,
     llmContextCompressionThreshold: 0.75,
-    llmEmbeddingInputLimit: 2000,
+    llmEmbeddingInputLimitChars: 2000,
+    llmAgentMaxIterations: 8,
+    llmAgentTurnTimeoutSeconds: 120,
+    llmAgentTurnRetries: 2,
+    agentMediaStoreMaxObjectBytes: 25165824,
+    agentMediaStoreMaxChannelBytes: 100663296,
+    agentMediaStoreMaxEntriesPerChannel: 100,
+    agentMediaStoreMaxTotalBytes: 402653184,
+    agentMediaStoreIdleTtlMinutes: 1440,
+    agentScratchpadMaxValueChars: 4096,
+    agentScratchpadMaxEntries: 20,
+    agentScratchpadMaxTotalChars: 8192,
+    agentJobMaxHistoryPerChannel: 100,
+    agentJobEventMaxDeliveryAttempts: 3,
+    agentJobEventRetryDelaySeconds: 30,
+    agentRecentChannelMessages: 10,
+    agentContextCharBudget: 80000,
+    agentDestructiveToolRoleIds: [],
+    agentWriteToolRoleIds: [],
+    agentExcludedTools: [],
     applicationName: 'Musebot',
     isProduction: false,
     ...overrides,
@@ -93,6 +114,7 @@ function createMockServices(
 ): IBotServiceContainer {
   return {
     configurationService,
+    agentMediaStore: null as never,
     featureService: null as never,
     taskQueue: null as never,
     typingService: null as never,
@@ -253,8 +275,8 @@ describe('LlmClient', (): void => {
     });
 
     it('uses declared input modalities for vision regardless of the host flavor', async (): Promise<void> => {
-      const visionSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(true);
-      const ollamaVisionSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(true);
+      const imageSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
+      const ollamaImageSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
 
       client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
         llmModelConfigs: [
@@ -263,12 +285,12 @@ describe('LlmClient', (): void => {
       });
 
       expect(await client.hasVisionCapability()).toBe(false);
-      expect(visionSpy).not.toHaveBeenCalled();
-      expect(ollamaVisionSpy).not.toHaveBeenCalled();
+      expect(imageSpy).not.toHaveBeenCalled();
+      expect(ollamaImageSpy).not.toHaveBeenCalled();
     });
 
     it('returns true for a model declared with the image modality', async (): Promise<void> => {
-      const visionSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(false);
+      const imageSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(false);
 
       client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
         llmModelConfigs: [
@@ -277,18 +299,46 @@ describe('LlmClient', (): void => {
       });
 
       expect(await client.hasVisionCapability()).toBe(true);
-      expect(visionSpy).not.toHaveBeenCalled();
+      expect(imageSpy).not.toHaveBeenCalled();
     });
 
     it('falls back to the lifecycle strategy for models without declared modalities', async (): Promise<void> => {
-      const visionSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(true);
+      const imageSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
 
       client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
         llmModelConfigs: []
       });
 
       expect(await client.hasVisionCapability('unlisted-model')).toBe(true);
-      expect(visionSpy).toHaveBeenCalledWith('unlisted-model');
+      expect(imageSpy).toHaveBeenCalledWith('unlisted-model', LlmModality.Image);
+    });
+  });
+
+  describe('hasInputModality()', (): void => {
+    it('uses declared input modalities for audio without consulting the strategy', async (): Promise<void> => {
+      const audioSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(false);
+      const ollamaAudioSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(false);
+
+      client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
+        llmModelConfigs: [
+          { name: 'test-model', inputModalities: [LlmModality.Audio], outputModalities: [LlmModality.Text] }
+        ]
+      });
+
+      expect(await client.hasInputModality('test-model', LlmModality.Audio)).toBe(true);
+      expect(audioSpy).not.toHaveBeenCalled();
+      expect(ollamaAudioSpy).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the lifecycle strategy with the asked modality for unlisted models', async (): Promise<void> => {
+      const audioSpy = jest.spyOn(NullLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
+
+      client = makeClient({ flavor: LlmHostFlavor.Ollama, isLocal: false }, {
+        llmModelConfigs: []
+      });
+
+      expect(await client.hasInputModality('unlisted-model', LlmModality.Audio)).toBe(true);
+      expect(audioSpy).toHaveBeenCalledWith('unlisted-model', LlmModality.Audio);
     });
   });
 
@@ -330,6 +380,26 @@ describe('LlmClient', (): void => {
       const [, init] = fetchMock.mock.calls[0];
       const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
       expect(body.temperature).toBeUndefined();
+    });
+
+    it('carries the override model in the request body when options provide one', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
+
+      await client.generate('Hi', undefined, { model: 'vision-model' });
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.model).toBe('vision-model');
+    });
+
+    it('keeps the pool model in the request body when no override is provided', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
+
+      await client.generate('Hi');
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.model).toBe('test-model');
     });
 
     it('passes an undici dispatcher with timeouts disabled so non-streamed generations are waited out', async (): Promise<void> => {
@@ -673,7 +743,8 @@ describe('LlmClient', (): void => {
 
       expect(error).toBeInstanceOf(Error);
       expect(error.message).toBe('Failed to send the LLM a message and retrieve a stream.');
-      expect(error.cause).toBeInstanceOf(Error);
+      expect(error.cause).toBeInstanceOf(LlmHttpError);
+      expect((error.cause as LlmHttpError).status).toBe(500);
       expect((error.cause as Error).message)
         .toBe('The LLM API at http://localhost:11434/v1/chat/completions responded with status 500: {"error":"server exploded"}');
     });
@@ -719,6 +790,173 @@ describe('LlmClient', (): void => {
       await expect(client.sendMessageAndGetStream('Hi', []))
         .rejects.toThrow('Failed to send the LLM a message and retrieve a stream.');
       await expect(client.sendMessageAndGetStream('Hi', [])).rejects.toMatchObject({ cause });
+    });
+
+    it('surfaces streamed tool_call fragments from delta.tool_calls', async (): Promise<void> => {
+      const sseBody = [
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"web_fetch","arguments":"{\\"u"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"rl\\": \\"https://example.com\\"}"}}]}}]}\n\n',
+        'data: [DONE]\n\n'
+      ];
+      fetchMock.mockResolvedValue(sseResponse(sseBody));
+
+      const result = await client.sendMessageAndGetStream('Hi', []);
+
+      expect(result).not.toBeNull();
+
+      const chunks: LlmStreamChunk[] = [];
+      for await (const chunk of (result as { exchange: { response: AsyncIterable<LlmStreamChunk> } }).exchange.response) {
+        chunks.push(chunk);
+      }
+
+      expect(chunks[0].toolCalls).toEqual([{ index: 0, id: 'call_1', name: 'web_fetch', argumentsDelta: '{"u' }]);
+      expect(chunks[1].toolCalls).toEqual([{ index: 0, argumentsDelta: 'rl": "https://example.com"}' }]);
+      expect(chunks[2].done).toBe(true);
+    });
+
+    it('yields tool-call-only deltas alongside interleaved reasoning', async (): Promise<void> => {
+      const sseBody = [
+        'data: {"choices":[{"delta":{"reasoning":"thinking about tools"}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"echo_tool","arguments":"{}"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":1,"id":"call_2","function":{"name":"skill_list","arguments":"{\\"query\\":\\"docs\\"}"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"calling tools"}}]}\n\n',
+        'data: [DONE]\n\n'
+      ];
+      fetchMock.mockResolvedValue(sseResponse(sseBody));
+
+      const result = await client.sendMessageAndGetStream('Hi', []);
+
+      const chunks: LlmStreamChunk[] = [];
+      for await (const chunk of (result as { exchange: { response: AsyncIterable<LlmStreamChunk> } }).exchange.response) {
+        chunks.push(chunk);
+      }
+
+      expect(chunks).toHaveLength(5);
+      expect(chunks[0].reasoning).toBe('thinking about tools');
+      expect(chunks[1].toolCalls).toEqual([{ index: 0, id: 'call_1', name: 'echo_tool', argumentsDelta: '{}' }]);
+      expect(chunks[2].toolCalls).toEqual([{ index: 1, id: 'call_2', name: 'skill_list', argumentsDelta: '{"query":"docs"}' }]);
+      expect(chunks[3].content).toBe('calling tools');
+      expect(chunks[4].done).toBe(true);
+    });
+  });
+
+  describe('streamChatTurn()', (): void => {
+    beforeEach((): void => {
+      client = makeClient();
+    });
+
+    it('posts the agent messages verbatim with tools and stream options, and returns the messages as data', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(sseResponse([
+        'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n',
+        'data: [DONE]\n\n'
+      ]));
+
+      const tools: ILlmToolDefinition[] = [{
+        type: 'function',
+        function: { name: 'web_fetch', description: 'Fetches a web page.', parameters: { type: 'object' } }
+      }];
+      const messages: LlmMessage[] = [
+        { role: LlmRole.System, content: 'You are a helpful assistant.' },
+        { role: LlmRole.User, content: 'Hello' }
+      ];
+
+      const result = await client.streamChatTurn(messages, { tools });
+
+      expect(result).not.toBeNull();
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.model).toBe('test-model');
+      expect(body.messages).toEqual([
+        { role: LlmRole.System, content: 'You are a helpful assistant.' },
+        { role: LlmRole.User, content: 'Hello' }
+      ]);
+      expect(body.tools).toEqual(tools);
+      expect(body).not.toHaveProperty('tool_choice');
+      expect(body.stream).toBe(true);
+      expect(body.stream_options).toEqual({ include_usage: true });
+
+      const chunks: LlmStreamChunk[] = [];
+      for await (const chunk of (result as { exchange: { response: AsyncIterable<LlmStreamChunk> } }).exchange.response) {
+        chunks.push(chunk);
+      }
+
+      expect(chunks.map(chunk => chunk.content)).toEqual(['Hi', '']);
+      expect((result as { data: LlmMessage[] }).data).toBe(messages);
+    });
+
+    it('consolidates split system messages like the chat path', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(sseResponse(['data: [DONE]\n\n']));
+
+      const messages: LlmMessage[] = [
+        { role: LlmRole.System, content: 'One.' },
+        { role: LlmRole.System, content: 'Two.' },
+        { role: LlmRole.User, content: 'Hello' }
+      ];
+
+      await client.streamChatTurn(messages);
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.messages).toEqual([
+        { role: LlmRole.System, content: 'One.\n\nTwo.' },
+        { role: LlmRole.User, content: 'Hello' }
+      ]);
+    });
+
+    it('omits the tools field when no tools are provided', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(sseResponse(['data: [DONE]\n\n']));
+
+      await client.streamChatTurn([{ role: LlmRole.User, content: 'Hi' }]);
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      expect(body.tools).toBeUndefined();
+      expect(body.tool_choice).toBeUndefined();
+    });
+
+    it('rejects with LlmHttpError carrying the status when the response is non-ok', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({ error: 'nope' }, 503));
+
+      const rejection = await client.streamChatTurn([{ role: LlmRole.User, content: 'Hi' }])
+        .catch((reason: unknown): unknown => reason);
+
+      expect(rejection).toBeInstanceOf(LlmHttpError);
+      expect((rejection as LlmHttpError).status).toBe(503);
+      expect((rejection as Error).message)
+        .toBe('The LLM API at http://localhost:11434/v1/chat/completions responded with status 503: {"error":"nope"}');
+    });
+
+    it('returns null when the response body is missing', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+      const result = await client.streamChatTurn([{ role: LlmRole.User, content: 'Hi' }]);
+
+      expect(result).toBeNull();
+    });
+
+    it('rethrows fetch failures unwrapped so callers can classify them', async (): Promise<void> => {
+      const abortError = new Error('The operation was aborted.');
+      abortError.name = 'AbortError';
+      fetchMock.mockRejectedValue(abortError);
+
+      const rejection = await client.streamChatTurn([{ role: LlmRole.User, content: 'Hi' }])
+        .catch((reason: unknown): unknown => reason);
+
+      expect(rejection).toBe(abortError);
+      expect((rejection as Error).name).toBe('AbortError');
+    });
+
+    it('passes the caller signal through to the underlying fetch', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(sseResponse(['data: [DONE]\n\n']));
+
+      const controller = new AbortController();
+      const messages: LlmMessage[] = [{ role: LlmRole.User, content: 'Hi' }];
+
+      await client.streamChatTurn(messages, { signal: controller.signal });
+
+      const [, init] = fetchMock.mock.calls[0];
+      expect(init.signal).toBe(controller.signal);
     });
   });
 
@@ -839,15 +1077,120 @@ describe('LlmClient', (): void => {
     });
   });
 
+  describe('interpretMedia()', (): void => {
+    beforeEach((): void => {
+      client = makeClient();
+    });
+
+    it('returns an empty string without a fetch for empty segments', async (): Promise<void> => {
+      const result = await client.interpretMedia([], 'Describe.');
+
+      expect(result).toBe('');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('sends one user message with parts in the stable order and maps the media kinds', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: '  A scene with audio.  ' } }]
+      }));
+
+      const result = await client.interpretMedia([
+        { kind: 'image', data: 'img1' },
+        { kind: 'video', data: 'viddata', mediaType: 'video/mp4' },
+        { kind: 'audio-mp3', data: 'mp3data' },
+        { kind: 'audio-wav', data: 'wavdata' }
+      ], 'Describe each record.');
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(String(url as string)).toBe('http://localhost:11434/v1/chat/completions');
+      expect(JSON.parse(init.body as string)).toEqual({
+        model: 'test-model',
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Describe each record.' },
+            { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,img1' } },
+            { type: 'input_audio', input_audio: { data: 'mp3data', format: 'mp3' } },
+            { type: 'input_audio', input_audio: { data: 'wavdata', format: 'wav' } },
+            { type: 'video_url', video_url: { url: 'data:video/mp4;base64,viddata' } }
+          ]
+        }]
+      });
+      expect(result).toBe('A scene with audio.');
+    });
+
+    it('carries the override model through the options bag', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'ok' } }]
+      }));
+
+      await client.interpretMedia([{ kind: 'image', data: 'img1' }], 'Describe.', { model: 'vision-model' });
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(init.body as string) as LlmWireChatCompletionRequest;
+      expect(body.model).toBe('vision-model');
+    });
+  });
+
+  describe('post-override model unload', (): void => {
+    beforeEach((): void => {
+      client = makeClient();
+    });
+
+    it('unloads an overridden model after a successful generate call', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'ok' } }]
+      }));
+      const freeModelSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'freeModel').mockResolvedValue(true);
+
+      await client.generate('Say hi.', undefined, { model: 'vision-model' });
+
+      expect(freeModelSpy).toHaveBeenCalledWith('vision-model');
+    });
+
+    it('does not unload when the override equals the pool model or is absent', async (): Promise<void> => {
+      const freeModelSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'freeModel').mockResolvedValue(true);
+      fetchMock
+        .mockResolvedValueOnce(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }))
+        .mockResolvedValueOnce(mockJsonResponse({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
+
+      await client.generate('Say hi.', undefined, { model: 'test-model' });
+      await client.generate('Say hi.');
+
+      expect(freeModelSpy).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('unloads an overridden model after a successful interpretMedia call', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'ok' } }]
+      }));
+      const freeModelSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'freeModel').mockResolvedValue(true);
+
+      await client.interpretMedia([{ kind: 'image', data: 'img1' }], 'Describe.', { model: 'vision-model' });
+
+      expect(freeModelSpy).toHaveBeenCalledWith('vision-model');
+    });
+
+    it('still completes the call when the unload attempt fails', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(mockJsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'ok' } }]
+      }));
+      jest.spyOn(OllamaLifecycleStrategy.prototype, 'freeModel').mockRejectedValue(new Error('unload failed'));
+
+      await expect(client.generate('Say hi.', undefined, { model: 'vision-model' })).resolves.toBeDefined();
+    });
+  });
+
   describe('lifecycle delegation', (): void => {
-    it('delegates free(), isModelLoaded(), waitForModelUnload(), getContextWindow(), and hasVisionCapability() to the strategy', async (): Promise<void> => {
+    it('delegates free(), isModelLoaded(), waitForModelUnload(), getContextWindow(), and hasInputModality() to the strategy', async (): Promise<void> => {
       client = makeClient();
 
       const freeSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'free').mockResolvedValue(true);
       const isModelLoadedSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'isModelLoaded').mockResolvedValue(false);
       const waitForModelUnloadSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'waitForModelUnload').mockResolvedValue(true);
       const getContextWindowSpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'getContextWindow').mockResolvedValue(4096);
-      const hasVisionCapabilitySpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasVisionCapability').mockResolvedValue(true);
+      const hasInputModalitySpy = jest.spyOn(OllamaLifecycleStrategy.prototype, 'hasInputModality').mockResolvedValue(true);
 
       const llmClient: ILlmClient = client;
 
@@ -864,7 +1207,7 @@ describe('LlmClient', (): void => {
       expect(getContextWindowSpy).toHaveBeenCalledTimes(1);
 
       expect(await llmClient.hasVisionCapability('some-model')).toBe(true);
-      expect(hasVisionCapabilitySpy).toHaveBeenCalledWith('some-model');
+      expect(hasInputModalitySpy).toHaveBeenCalledWith('some-model', LlmModality.Image);
     });
   });
 

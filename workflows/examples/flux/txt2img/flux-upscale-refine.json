@@ -1,0 +1,351 @@
+{
+  "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "FLUX.1-dev 12B guidance-distilled rectified-flow upscale/refine workflow (release 2024-08-01; source https://huggingface.co/black-forest-labs/FLUX.1-dev).",
+        "Explicit-request only: select this workflow only when the user asks to upscale, enlarge, or refine an image or generation, or explicitly requests this workflow. For ordinary high-resolution text-to-image requests, use a standard text-to-image workflow within its metadata width/height bounds instead.",
+        "width and height are the final requested output dimensions (suggested 1024-5760). Base FLUX generation dimensions are derived automatically by dividing by four and snapping to multiples of 32 within the FLUX 256-1440 range while preserving the requested aspect ratio.",
+        "SwinIR_4x upscales the generated image, then a low-denoise (0.2) latent refinement pass runs before tiled decode. Aspect ratio is preserved; avoid extreme aspect ratios.",
+        "Metadata is guidance only for parameter selection and is not substituted into the ComfyUI template.",
+        "Strong prompt adherence is a documented strength of FLUX.1-dev."
+      ],
+      "bestFor": [
+        "Explicit upscale, enlarge, or refine requests only",
+        "Upscaling and refining smaller FLUX generations to larger final output sizes",
+        "Prompt-adherent upscaling and refinement when explicitly requested"
+      ],
+      "tags": [
+        "text-to-image",
+        "FLUX.1-dev",
+        "12B",
+        "rectified-flow",
+        "guidance-distilled",
+        "open-weights",
+        "upscale",
+        "refine",
+        "SwinIR_4x",
+        "prompt-adherence",
+        "explicit-request-only"
+      ],
+      "modelReleaseDate": "2024-08-01",
+      "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.1-dev",
+      "minCfgScale": 1.5,
+      "maxCfgScale": 5,
+      "minSteps": 1,
+      "maxSteps": 50,
+      "minWidth": 1024,
+      "maxWidth": 5760,
+      "minHeight": 1024,
+      "maxHeight": 5760,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
+    "prompt": "",
+    "promptNegative": "",
+    "model": "",
+    "seed": -1,
+    "width": 2048,
+    "height": 2048,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "cfgScale": 3.5,
+    "steps": 20,
+    "num": 1
+  },
+  "4": {
+    "inputs": {
+      "unet_name": "Flux.1/Dev/flux1-dev-Q8_0.gguf"
+    },
+    "class_type": "UnetLoaderGGUF",
+    "_meta": {
+      "title": "Unet Loader (GGUF)"
+    }
+  },
+  "5": {
+    "inputs": {
+      "width": [
+        "21",
+        0
+      ],
+      "height": [
+        "20",
+        0
+      ],
+      "batch_size": "{{{ num }}}"
+    },
+    "class_type": "EmptySD3LatentImage",
+    "_meta": {
+      "title": "EmptySD3LatentImage"
+    }
+  },
+  "6": {
+    "inputs": {
+      "text": "{{{ prompt }}}",
+      "clip": [
+        "100",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
+    }
+  },
+  "7": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "100",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
+    }
+  },
+  "8": {
+    "inputs": {
+      "samples": [
+        "10",
+        0
+      ],
+      "vae": [
+        "101",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "10": {
+    "inputs": {
+      "noise_seed": "{{{ seed }}}",
+      "steps": "{{{ steps }}}",
+      "cfg": 1,
+      "sampler_name": "{{{ sampler }}}",
+      "scheduler": "{{{ scheduler }}}",
+      "start_at_step": 0,
+      "end_at_step": 10000,
+      "var_seed": 0,
+      "var_seed_strength": 0,
+      "sigma_max": -1,
+      "sigma_min": -1,
+      "rho": 7,
+      "add_noise": "enable",
+      "return_with_leftover_noise": "disable",
+      "previews": "default",
+      "tile_sample": false,
+      "tile_size": 1024,
+      "model": [
+        "4",
+        0
+      ],
+      "positive": [
+        "105",
+        0
+      ],
+      "negative": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "5",
+        0
+      ]
+    },
+    "class_type": "SwarmKSampler",
+    "_meta": {
+      "title": "SwarmKSampler"
+    }
+  },
+  "20": {
+    "inputs": {
+      "expression": "min(1440, max(256, ceil((a / 4) / 32) * 32))",
+      "a": "{{{ height }}}"
+    },
+    "class_type": "MathExpression|pysssss",
+    "_meta": {
+      "title": "Base Height"
+    }
+  },
+  "21": {
+    "inputs": {
+      "expression": "min(1440, max(256, round(a * b / c / 32) * 32))",
+      "a": [
+        "20",
+        0
+      ],
+      "b": "{{{ width }}}",
+      "c": "{{{ height }}}"
+    },
+    "class_type": "MathExpression|pysssss",
+    "_meta": {
+      "title": "Base Width"
+    }
+  },
+  "100": {
+    "inputs": {
+      "clip_name1": "t5xxl_enconly.safetensors",
+      "clip_name2": "clip_l.safetensors",
+      "type": "flux",
+      "device": "default"
+    },
+    "class_type": "DualCLIPLoader",
+    "_meta": {
+      "title": "DualCLIPLoader"
+    }
+  },
+  "101": {
+    "inputs": {
+      "vae_name": "Flux/ae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    }
+  },
+  "105": {
+    "inputs": {
+      "guidance": "{{{ cfgScale }}}",
+      "conditioning": [
+        "6",
+        0
+      ]
+    },
+    "class_type": "FluxGuidance",
+    "_meta": {
+      "title": "FluxGuidance"
+    }
+  },
+  "130": {
+    "inputs": {
+      "model_name": "SwinIR_4x.pth"
+    },
+    "class_type": "UpscaleModelLoader",
+    "_meta": {
+      "title": "Load Upscale Model"
+    }
+  },
+  "131": {
+    "inputs": {
+      "upscale_model": [
+        "130",
+        0
+      ],
+      "image": [
+        "8",
+        0
+      ]
+    },
+    "class_type": "ImageUpscaleWithModel",
+    "_meta": {
+      "title": "Upscale Image (using Model)"
+    }
+  },
+  "132": {
+    "inputs": {
+      "image": [
+        "131",
+        0
+      ],
+      "width": "{{{ width }}}",
+      "height": "{{{ height }}}",
+      "upscale_method": "lanczos",
+      "keep_proportion": "resize",
+      "pad_color": "0, 0, 0",
+      "crop_position": "center",
+      "divisible_by": 8,
+      "device": "gpu"
+    },
+    "class_type": "ImageResizeKJv2",
+    "_meta": {
+      "title": "Resize Image v2"
+    }
+  },
+  "133": {
+    "inputs": {
+      "pixels": [
+        "132",
+        0
+      ],
+      "vae": [
+        "101",
+        0
+      ]
+    },
+    "class_type": "VAEEncode",
+    "_meta": {
+      "title": "VAE Encode"
+    }
+  },
+  "134": {
+    "inputs": {
+      "seed": "{{{ seed }}}",
+      "steps": "{{{ steps }}}",
+      "cfg": 1,
+      "sampler_name": "{{{ sampler }}}",
+      "scheduler": "{{{ scheduler }}}",
+      "denoise": 0.20000000000000004,
+      "model": [
+        "4",
+        0
+      ],
+      "positive": [
+        "105",
+        0
+      ],
+      "negative": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "133",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "135": {
+    "inputs": {
+      "tile_size": 1024,
+      "overlap": 64,
+      "temporal_size": 64,
+      "temporal_overlap": 8,
+      "samples": [
+        "134",
+        0
+      ],
+      "vae": [
+        "101",
+        0
+      ]
+    },
+    "class_type": "VAEDecodeTiled",
+    "_meta": {
+      "title": "VAE Decode (Tiled)"
+    }
+  },
+  "136": {
+    "inputs": {
+      "filename_prefix": "Musebot_Flux_Upscale_Refine",
+      "images": [
+        "135",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  }
+}
