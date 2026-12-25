@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
-import { ChatEditMessageTool, ChatListEmojisTool, ChatLookupUserTool, ChatReadMessageTool, ChatReplyTool } from './ChatTools.js';
+import { ChatChannelSearchTool, ChatEditMessageTool, ChatListEmojisTool, ChatListThreadsTool, ChatLookupUserTool, ChatReadMessageTool, ChatReadRecentTool, ChatReadSinceTool, ChatReplyTool } from './ChatTools.js';
 import { IMediaRecord, IToolContext, tryRegisterMedia } from './IAgentTool.js';
 
 describe('ChatTools media delivery', () => {
@@ -424,5 +424,190 @@ describe('ChatReplyTool chunking', () => {
     // inside a fence, matching what streamed replies produce.
     expect(joined).toContain('```text');
     expect(joined).not.toContain('| --- | --- |');
+  });
+});
+
+describe('ChatTools thread access', () => {
+  type TestMessage = {
+    id: string;
+    author: { id: string; username: string; displayName: string };
+    createdAt: { toISOString: () => string };
+    content: string;
+    attachments: Map<string, unknown>;
+  };
+
+  function makeMessage(id: string, content: string, authorId = 'user-1', username = 'tester'): TestMessage {
+    return {
+      id,
+      author: { id: authorId, username, displayName: username },
+      createdAt: { toISOString: (): string => '2026-12-25T00:00:00.000Z' },
+      content,
+      attachments: new Map()
+    };
+  }
+
+  function makeTextChannel(id: string, messages: TestMessage[], extra: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      id,
+      isTextBased: (): boolean => true,
+      isDMBased: (): boolean => false,
+      messages: {
+        fetch: (): Promise<Map<string, TestMessage>> =>
+          Promise.resolve(new Map(messages.map(message => [message.id, message])))
+      },
+      ...extra
+    };
+  }
+
+  function makeThreadContext(configuredChannels: string[]): {
+    services: ReturnType<typeof createMockServiceContainer>;
+    context: IToolContext;
+  } {
+    const services = createMockServiceContainer();
+    services.configurationService.discordChannels = configuredChannels;
+    services.configurationService.discordChannelsDisallowed = [];
+    const context: IToolContext = {
+      services: services as never,
+      channelId: 'channel-1',
+      guildId: 'guild-1',
+      userId: 'user-1',
+      username: 'tester',
+      originMessageId: null,
+      mediaRegistry: new Map(),
+      scratchpad: new Map(),
+      comfyUiJobs: []
+    };
+    return { services, context };
+  }
+
+  function overrideDiscordClient(services: unknown, fetch: (id: string) => Promise<unknown>): void {
+    (services as Record<string, unknown>)['discordClient'] = { channels: { fetch } };
+  }
+
+  it('chat_read_recent reads a thread under a configured parent channel via channel_id', async (): Promise<void> => {
+    const { services, context } = makeThreadContext(['channel-1']);
+    const fetched: string[] = [];
+    const thread = makeTextChannel('thread-1', [makeMessage('t-1', 'thread message')], {
+      parentId: 'channel-1',
+      isThread: (): boolean => true
+    });
+    overrideDiscordClient(services, (id: string): Promise<unknown> => {
+      fetched.push(id);
+      return Promise.resolve(thread);
+    });
+
+    const result = await new ChatReadRecentTool().execute({ channel_id: 'thread-1' }, context);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('thread message');
+    expect(fetched).toEqual(['thread-1']);
+  });
+
+  it('rejects channel_id when the channel is not configured and its parent is not configured', async (): Promise<void> => {
+    const { services, context } = makeThreadContext(['channel-1']);
+    const other = makeTextChannel('thread-2', [makeMessage('t-2', 'secret')], {
+      parentId: 'other-channel',
+      isThread: (): boolean => true
+    });
+    overrideDiscordClient(services, (): Promise<unknown> => Promise.resolve(other));
+
+    const result = await new ChatReadRecentTool().execute({ channel_id: 'thread-2' }, context);
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('outside the bot\'s configured channels');
+  });
+
+  it('chat_read_since and chat_channel_search accept channel_id for thread history', async (): Promise<void> => {
+    const { services, context } = makeThreadContext(['channel-1']);
+    const thread = makeTextChannel('thread-1', [
+      makeMessage('999999999999999999', 'older match'),
+      makeMessage('0', 'newer match')
+    ], {
+      parentId: 'channel-1',
+      isThread: (): boolean => true
+    });
+    overrideDiscordClient(services, (): Promise<unknown> => Promise.resolve(thread));
+
+    const since = await new ChatReadSinceTool().execute({ duration: '1d', channel_id: 'thread-1' }, context);
+    expect(since.ok).toBe(true);
+    // Snowflake ids sort chronologically; the older message id is newer than
+    // the derived boundary only when it sorts above it, so just assert the
+    // requested channel was read without an access error.
+    expect(since.content).not.toContain('outside the bot\'s configured channels');
+
+    const search = await new ChatChannelSearchTool().execute({ query: 'match', channel_id: 'thread-1' }, context);
+    expect(search.ok).toBe(true);
+    expect(search.content).toContain('newer match');
+    expect(search.content).toContain('older match');
+  });
+
+  it('chat_read_message reads a message from a thread channel_id', async (): Promise<void> => {
+    const { services, context } = makeThreadContext(['channel-1']);
+    const message = makeMessage('msg-in-thread', 'hello from thread', 'author-1', 'author');
+    const thread = {
+      id: 'thread-1',
+      parentId: 'channel-1',
+      isTextBased: (): boolean => true,
+      isThread: (): boolean => true,
+      messages: {
+        fetch: (id: string): Promise<unknown> => id === 'msg-in-thread'
+          ? Promise.resolve(message)
+          : Promise.reject(new Error('not found'))
+      }
+    };
+    overrideDiscordClient(services, (): Promise<unknown> => Promise.resolve(thread));
+
+    const result = await new ChatReadMessageTool().execute(
+      { message_id: 'msg-in-thread', channel_id: 'thread-1' },
+      context
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('hello from thread');
+  });
+
+  it('chat_list_threads lists active and archived threads under a configured channel', async (): Promise<void> => {
+    const { services, context } = makeThreadContext(['channel-1']);
+    const active = { id: 'thread-1', name: 'Active Thread', parentId: 'channel-1', archived: false, locked: false, type: 11 };
+    const archived = { id: 'thread-2', name: 'Old Thread', parentId: 'channel-1', archived: true, locked: true, type: 11 };
+    const fetchArchived = jest.fn((options: { type?: string }): Promise<unknown> => Promise.resolve({
+      threads: new Map(options.type === 'public' ? [[archived.id, archived]] : [])
+    }));
+    const channel = makeTextChannel('channel-1', [], {
+      threads: {
+        fetchActive: (): Promise<unknown> => Promise.resolve({ threads: new Map([[active.id, active]]) }),
+        fetchArchived
+      }
+    });
+    overrideDiscordClient(services, (): Promise<unknown> => Promise.resolve(channel));
+
+    const result = await new ChatListThreadsTool().execute({}, context);
+
+    expect(result.ok).toBe(true);
+    const threads = JSON.parse(result.content) as Array<{ id: string; archived: boolean }>;
+    expect(threads).toEqual([
+      expect.objectContaining({ id: 'thread-1', archived: false }),
+      expect.objectContaining({ id: 'thread-2', archived: true })
+    ]);
+  });
+
+  it('chat_list_threads skips archived threads when include_archived is false', async (): Promise<void> => {
+    const { services, context } = makeThreadContext(['channel-1']);
+    const active = { id: 'thread-1', name: 'Active Thread', parentId: 'channel-1', archived: false, locked: false, type: 11 };
+    const fetchArchived = jest.fn((): Promise<unknown> => Promise.resolve({ threads: new Map() }));
+    const channel = makeTextChannel('channel-1', [], {
+      threads: {
+        fetchActive: (): Promise<unknown> => Promise.resolve({ threads: new Map([[active.id, active]]) }),
+        fetchArchived
+      }
+    });
+    overrideDiscordClient(services, (): Promise<unknown> => Promise.resolve(channel));
+
+    const result = await new ChatListThreadsTool().execute({ include_archived: false }, context);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('Active Thread');
+    expect(result.content).not.toContain('Old Thread');
+    expect(fetchArchived).not.toHaveBeenCalled();
   });
 });
