@@ -1,4 +1,57 @@
 {
+  "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "FLUX.1-dev 12B guidance-distilled rectified-flow upscale/refine workflow (release 2024-08-01; source https://huggingface.co/black-forest-labs/FLUX.1-dev).",
+        "width and height are the final requested output dimensions (suggested 1024-5760). Base FLUX generation dimensions are derived automatically by dividing by four and snapping to multiples of 32 within the FLUX 256-1440 range while preserving the requested aspect ratio.",
+        "SwinIR_4x upscales the generated image, then a low-denoise (0.2) latent refinement pass runs before tiled decode. Aspect ratio is preserved; avoid extreme aspect ratios.",
+        "Metadata is guidance only for parameter selection and is not substituted into the ComfyUI template."
+      ],
+      "bestFor": [
+        "High-resolution FLUX.1-dev image generation",
+        "Upscaling and refining smaller FLUX generations to larger final output sizes",
+        "Aspect-ratio-preserving high-resolution outputs"
+      ],
+      "tags": [
+        "text-to-image",
+        "FLUX.1-dev",
+        "12B",
+        "rectified-flow",
+        "guidance-distilled",
+        "open-weights",
+        "upscale",
+        "refine",
+        "SwinIR_4x"
+      ],
+      "modelReleaseDate": "2024-08-01",
+      "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.1-dev",
+      "minCfgScale": 1.5,
+      "maxCfgScale": 5,
+      "minSteps": 1,
+      "maxSteps": 50,
+      "minWidth": 1024,
+      "maxWidth": 5760,
+      "minHeight": 1024,
+      "maxHeight": 5760,
+      "samplerSettings": [
+        {
+          "sampler": "euler",
+          "scheduler": "simple"
+        }
+      ]
+    },
+    "prompt": "",
+    "promptNegative": "",
+    "model": "",
+    "seed": -1,
+    "width": 2048,
+    "height": 2048,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "cfgScale": 3.5,
+    "steps": 20,
+    "num": 1
+  },
   "4": {
     "inputs": {
       "unet_name": "Flux.1/Dev/flux1-dev-Q8_0.gguf"
@@ -290,58 +343,5 @@
     "_meta": {
       "title": "Save Image"
     }
-  },
-  "$musebotDefaults": {
-    "metadata": {
-      "description": [
-        "FLUX.1-dev 12B guidance-distilled rectified-flow upscale/refine workflow (release 2024-08-01; source https://huggingface.co/black-forest-labs/FLUX.1-dev).",
-        "width and height are the final requested output dimensions (suggested 1024-5760). Base FLUX generation dimensions are derived automatically by dividing by four and snapping to multiples of 32 within the FLUX 256-1440 range while preserving the requested aspect ratio.",
-        "SwinIR_4x upscales the generated image, then a low-denoise (0.2) latent refinement pass runs before tiled decode. Aspect ratio is preserved; avoid extreme aspect ratios.",
-        "Metadata is guidance only for parameter selection and is not substituted into the ComfyUI template."
-      ],
-      "bestFor": [
-        "High-resolution FLUX.1-dev image generation",
-        "Upscaling and refining smaller FLUX generations to larger final output sizes",
-        "Aspect-ratio-preserving high-resolution outputs"
-      ],
-      "tags": [
-        "text-to-image",
-        "FLUX.1-dev",
-        "12B",
-        "rectified-flow",
-        "guidance-distilled",
-        "open-weights",
-        "upscale",
-        "refine",
-        "SwinIR_4x"
-      ],
-      "modelReleaseDate": "2024-08-01",
-      "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.1-dev",
-      "minCfgScale": 1.5,
-      "maxCfgScale": 5,
-      "minSteps": 1,
-      "maxSteps": 50,
-      "minWidth": 1024,
-      "maxWidth": 5760,
-      "minHeight": 1024,
-      "maxHeight": 5760,
-      "samplerSettings": [
-        {
-          "sampler": "euler",
-          "scheduler": "simple"
-        }
-      ]
-    },
-    "prompt": "",
-    "promptNegative": "",
-    "model": "",
-    "seed": -1,
-    "width": 2048,
-    "height": 2048,
-    "sampler": "euler",
-    "scheduler": "simple",
-    "cfgScale": 3.5,
-    "steps": 20,
-    "num": 1
   }
 }

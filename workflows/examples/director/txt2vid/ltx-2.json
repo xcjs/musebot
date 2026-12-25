@@ -38,7 +38,7 @@
     "model": "",
     "seed": -1,
     "width": 1280,
-    "height": 720,
+    "height": 1280,
     "sampler": "euler_ancestral",
     "scheduler": "simple",
     "cfgScale": 1,

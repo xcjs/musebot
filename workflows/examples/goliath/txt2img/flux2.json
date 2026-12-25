@@ -6,7 +6,7 @@
         "Model-card Diffusers example uses guidance_scale 4 and 50 steps, with 28 steps described as a good trade-off; no official min/max for FLUX.2 [dev] is published, so CFG and step numeric fields are omitted. BFL's 1.5-10 guidance range applies to FLUX.2 [flex], not [dev].",
         "Resolution guidance: minimum 64x64, maximum 4 MP total (e.g. 2048x2048), dimensions multiples of 16, recommended up to about 2 MP for most uses; no single per-axis maximum is documented, so maxWidth/maxHeight are omitted.",
         "Recommended maximum about 6 reference images; sampler euler + Flux2Scheduler is the official ComfyUI docs/grid pair.",
-        "The q4 filename indicates a quantized variant; exact quantization format was not independently verified beyond the workflow name."
+        "The q8 filename indicates a quantized variant; exact quantization format was not independently verified beyond the workflow name."
       ],
       "bestFor": [
         "Photorealistic wallpapers and high-resolution imagery",
@@ -20,7 +20,7 @@
         "rectified-flow",
         "multi-reference",
         "wallpaper",
-        "Q4",
+        "Q8",
         "open-weights"
       ],
       "modelReleaseDate": "2025-11-25",
@@ -39,7 +39,7 @@
     "model": "",
     "seed": -1,
     "width": 1920,
-    "height": 1088,
+    "height": 1920,
     "sampler": "euler",
     "scheduler": "simple",
     "cfgScale": 4,
@@ -150,7 +150,7 @@
   },
   "67": {
     "inputs": {
-      "unet_name": "Flux.2/Dev/flux2-dev-Q4_K_M.gguf"
+      "unet_name": "Flux.2/Dev/flux2-dev-Q8_0.gguf"
     },
     "class_type": "UnetLoaderGGUF",
     "_meta": {

@@ -44,7 +44,7 @@
     "model": "",
     "seed": -1,
     "width": 1376,
-    "height": 768,
+    "height": 1376,
     "sampler": "euler",
     "scheduler": "simple",
     "cfgScale": 3.5,

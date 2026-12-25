@@ -1,4 +1,52 @@
 {
+  "$musebotDefaults": {
+    "metadata": {
+      "description": [
+        "MOSS-Image SFT text-to-image workflow for the supervised fine-tuned 5B single-stream DiT model with long bilingual text rendering and native JSON Layout control.",
+        "SFT is derived from MOSS-Image-Base on curated data and shares the same architecture and inference pipeline; no separate SFT-specific CFG/step ranges were published.",
+        "Base/SFT sampling defaults: CFG 3.0 with recommended range 3.0-6.0, at least 50 steps (default 50; maximum not published), flow-matching Euler sampler, shift 5, negative-branch skip layer 22.",
+        "Resolution guidance recommends 1M, 1.5M, or 2M total pixels; model extrapolates from 0.25M (512x512) to 4M (2K), supports arbitrary aspect ratios, and requires positive multiples of 16. No per-axis numeric bounds are published, so width/height fields are omitted.",
+        "SFT is text-to-image only with no native reference-image editing; Apache 2.0."
+      ],
+      "bestFor": [
+        "Clearer text grouping and more organized layouts than Base",
+        "Posters, infographics, comics, UI mockups, and teaching materials",
+        "Easier default entry for MOSS-Image generation"
+      ],
+      "tags": [
+        "text-to-image",
+        "MOSS-Image-SFT",
+        "5B",
+        "DiT",
+        "layout-control",
+        "text-rendering",
+        "bilingual",
+        "open-weights"
+      ],
+      "modelReleaseDate": "2026-10-16",
+      "sourceUrl": "https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT",
+      "minCfgScale": 3,
+      "maxCfgScale": 6,
+      "minSteps": 50,
+      "samplerSettings": [
+        {
+          "sampler": "Flow-matching Euler",
+          "scheduler": "shift 5 (scheduler not separately named)"
+        }
+      ]
+    },
+    "prompt": "",
+    "promptNegative": "",
+    "model": "",
+    "seed": -1,
+    "width": 1024,
+    "height": 1024,
+    "sampler": "er_sde",
+    "scheduler": "simple",
+    "cfgScale": 2.5,
+    "steps": 25,
+    "num": 1
+  },
   "13": {
     "inputs": {
       "clip": ["20", 0],
@@ -112,53 +160,5 @@
     "_meta": {
       "title": "Save"
     }
-  },
-  "$musebotDefaults": {
-    "metadata": {
-      "description": [
-        "MOSS-Image SFT text-to-image workflow for the supervised fine-tuned 5B single-stream DiT model with long bilingual text rendering and native JSON Layout control.",
-        "SFT is derived from MOSS-Image-Base on curated data and shares the same architecture and inference pipeline; no separate SFT-specific CFG/step ranges were published.",
-        "Base/SFT sampling defaults: CFG 3.0 with recommended range 3.0-6.0, at least 50 steps (default 50; maximum not published), flow-matching Euler sampler, shift 5, negative-branch skip layer 22.",
-        "Resolution guidance recommends 1M, 1.5M, or 2M total pixels; model extrapolates from 0.25M (512x512) to 4M (2K), supports arbitrary aspect ratios, and requires positive multiples of 16. No per-axis numeric bounds are published, so width/height fields are omitted.",
-        "SFT is text-to-image only with no native reference-image editing; Apache 2.0."
-      ],
-      "bestFor": [
-        "Clearer text grouping and more organized layouts than Base",
-        "Posters, infographics, comics, UI mockups, and teaching materials",
-        "Easier default entry for MOSS-Image generation"
-      ],
-      "tags": [
-        "text-to-image",
-        "MOSS-Image-SFT",
-        "5B",
-        "DiT",
-        "layout-control",
-        "text-rendering",
-        "bilingual",
-        "open-weights"
-      ],
-      "modelReleaseDate": "2026-10-16",
-      "sourceUrl": "https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT",
-      "minCfgScale": 3,
-      "maxCfgScale": 6,
-      "minSteps": 50,
-      "samplerSettings": [
-        {
-          "sampler": "Flow-matching Euler",
-          "scheduler": "shift 5 (scheduler not separately named)"
-        }
-      ]
-    },
-    "prompt": "",
-    "promptNegative": "",
-    "model": "",
-    "seed": -1,
-    "width": 1024,
-    "height": 1024,
-    "sampler": "er_sde",
-    "scheduler": "simple",
-    "cfgScale": 2.5,
-    "steps": 25,
-    "num": 1
   }
 }

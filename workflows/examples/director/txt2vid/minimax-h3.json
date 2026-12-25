@@ -39,7 +39,7 @@
     "model": "",
     "seed": -1,
     "width": 1344,
-    "height": 768,
+    "height": 1344,
     "sampler": "res_multistep",
     "scheduler": "simple",
     "cfgScale": 1,
