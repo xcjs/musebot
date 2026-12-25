@@ -13,11 +13,16 @@ actions:
   - text: User Guide
     link: /user-guide/01-getting-started.md
     type: secondary
+  - text: Agent Mode
+    link: /agent/01-agent-mode.md
+    type: secondary
   - text: Source Code
     link: https://github.com/xcjs/musebot
     type: secondary
 
 features:
+  - title: Agent Mode
+    details: A tool-calling agent loop with per-response Discord threads that can research the web, use skills, manage media, and render through ComfyUI.
   - title: Media Generation
     details: Generate and embed any type of media through ComfyUI integration.
   - title: Large Language Models

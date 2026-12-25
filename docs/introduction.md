@@ -6,7 +6,7 @@
 
 Musebot is a powerful, self-hosted Discord bot that acts as a bridge to
 generative AI systems. It transforms your Discord server into an interactive
-platform for two distinct modes of creativity:
+platform for three distinct modes of creativity:
 
 * **Chat Function** leverages large language models via any
   OpenAI-compatible provider (e.g., [Ollama](https://ollama.com/)) for
@@ -14,6 +14,10 @@ platform for two distinct modes of creativity:
   image interpretation**, and **web link content extraction**.
 * **Media Function** connects to SwarmUI or ComfyUI to generate images, video,
   music, and other media from text or image prompts.
+* **Agent Function** turns the bot into a tool-calling agent that plans across
+  multiple steps — reading channels, researching the web, using skills, and
+  rendering through ComfyUI — with each response in its own Discord thread.
+  See [Agent Mode](agent/01-agent-mode.md).
 
 With its flexible architecture, extensible workflow system, and seamless Discord
 integration, Musebot empowers you to bring cutting-edge AI capabilities into
@@ -55,8 +59,11 @@ running:
   * (Optional but helpful) Install Musebot's recommended custom nodes (detailed
     in the [full SwarmUI integration guide](integrations/swarm-ui.md)).
 * **For Both:** Musebot can offer multimodal functionality if both the above
-  solutions are available and configured. You will still select media or chat
-  functionality.
+  solutions are available and configured. You will still select media, chat,
+  or agent functionality.
+* **For Agent Functionality:** Agent mode reuses the chat-mode LLM setup
+  (a tool-capable model is required) and the ComfyUI setup when present. See
+  [Agent Mode](agent/01-agent-mode.md) for requirements and settings.
 
 ---
 
@@ -87,7 +94,8 @@ See the [Configuration](musebot/02-configuration.md) reference for all options.
 }
 ```
 
-Set `mode` to `"chat"` for LLM chat or `"media"` for media generation.
+Set `mode` to `"chat"` for LLM chat, `"media"` for media generation, or
+`"agent"` for the tool-calling [Agent Mode](agent/01-agent-mode.md).
 
 #### 2. Discord Setup
 
@@ -129,6 +137,11 @@ Set `mode` to `"chat"` for LLM chat or `"media"` for media generation.
       "hosts": ["http://localhost:7801/ComfyBackendDirect"]
     }
     ```
+
+* **For `mode: "agent"`:** reuse the `llm` block shown for `mode: "chat"` with
+  a tool-capable model (and add the `comfyUi` block if you want media
+  generation). See [Agent Mode](agent/01-agent-mode.md) for the full tool set
+  and agent settings.
 
 ---
 

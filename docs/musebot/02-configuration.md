@@ -38,10 +38,14 @@ You must restart the bot for any changes to be applied.
 
 * **Description:** **The core operating mode** of the bot. This determines which
   integrations are active. If set to `chat`, an LLM host must be configured.
-  If set to `media`, ComfyUI/SwarmUI must be configured.
+  If set to `media`, ComfyUI/SwarmUI must be configured. If set to `agent`, an
+  LLM host with a tool-capable model must be configured (ComfyUI/SwarmUI is
+  optional). Agent mode reuses the chat-mode `llm` configuration and the
+  media-mode `comfyUi` configuration — see
+  [Agent Mode](../agent/01-agent-mode.md).
 * **Required:** Yes
 * **Type:** `String`
-* **Values:** `chat`, `media`
+* **Values:** `chat`, `media`, `agent`
 
 ---
 
@@ -346,6 +350,121 @@ earlier release.
 * **Required:** No
 * **Type:** `String[]`
 * **Default:** `["Describe something or someone with extraordinary detail."]`
+
+---
+
+### **Agent Mode Settings**
+
+*Used when `mode=agent`*
+
+Agent mode reuses the `llm` settings for the model (a tool-capable model is
+required) and the `comfyUi` settings when present. The settings below live under
+`bots[].agent.*`. See [Agent Mode](../agent/01-agent-mode.md) for the full tool
+set and behavior.
+
+#### `agent.maxIterations`
+
+* **Description:** Maximum LLM turns per conversational turn in the agent loop.
+* **Required:** No
+* **Type:** `Integer`
+* **Default:** `8` iterations
+
+#### `agent.turnTimeoutSeconds`
+
+* **Description:** Per-request timeout for one LLM turn in the agent loop, in
+  seconds. `0` disables the timeout.
+* **Required:** No
+* **Type:** `Integer`
+* **Default:** `120` seconds
+
+#### `agent.turnRetries`
+
+* **Description:** Retries for a failed agent-loop LLM turn on timeout, HTTP 5xx,
+  or HTTP 429. Other 4xx client errors are never retried.
+* **Required:** No
+* **Type:** `Integer`
+* **Default:** `2` retries
+
+#### `agent.recentChannelMessages`
+
+* **Description:** Number of recent channel messages injected as context before
+  each normal agent turn. `0` disables the envelope.
+* **Required:** No
+* **Type:** `Integer`
+* **Default:** `10` messages
+
+#### `agent.maxContextChars`
+
+* **Description:** Serialized context character budget before deterministic
+  compaction of the oldest large non-system messages and envelopes.
+* **Required:** No
+* **Type:** `Integer`
+* **Default:** `80000` characters
+
+#### `agent.destructiveToolRoleIds`
+
+* **Description:** Guild role IDs allowed to call tools marked destructive. An
+  empty array leaves destructive tools unrestricted.
+* **Required:** No
+* **Type:** `String[]`
+* **Default:** `[]` (unrestricted)
+
+#### `agent.writeToolRoleIds`
+
+* **Description:** Guild role IDs allowed to call tools marked write (create and
+  update tools). An empty array leaves write tools unrestricted.
+* **Required:** No
+* **Type:** `String[]`
+* **Default:** `[]` (unrestricted)
+
+#### `agent.excludedTools`
+
+* **Description:** Tool names omitted from the agent registry.
+* **Required:** No
+* **Type:** `String[]`
+* **Default:** `[]`
+
+#### `agent.mediaStore.*`
+
+* **Description:** Per-channel media store limits: `maxObjectMegabytes`
+  (default `24` MB), `maxChannelMegabytes` (default `96` MB),
+  `maxEntriesPerChannel` (default `100` entries), `maxTotalMegabytes`
+  (default `384` MB), and `idleTtlMinutes` (default `1440` minutes). The store is
+  in memory for the process lifetime and is never written to disk.
+* **Required:** No
+* **Type:** `Object`
+
+#### `agent.scratchpad.*`
+
+* **Description:** Per-channel scratchpad limits: `maxValueChars` (default
+  `4096` characters), `maxEntries` (default `20` notes), and `maxTotalChars`
+  (default `8192` characters).
+* **Required:** No
+* **Type:** `Object`
+
+#### `agent.jobs.maxHistoryPerChannel`
+
+* **Description:** Number of settled agent jobs retained in job history per
+  channel.
+* **Required:** No
+* **Type:** `Integer`
+* **Default:** `100` jobs
+
+#### `agent.jobEvents.maxDeliveryAttempts`
+
+* **Description:** Maximum delivery attempts for a settled job-event follow-up
+  turn before the event is dead-lettered. `0` means unlimited attempts.
+* **Required:** No
+* **Type:** `Integer`
+* **Default:** `3` attempts
+
+#### `agent.jobEvents.retryDelaySeconds`
+
+* **Description:** Delay between failed job-event follow-up turn delivery
+  attempts, in seconds.
+* **Required:** No
+* **Type:** `Integer`
+* **Default:** `30` seconds
 
 ---
 

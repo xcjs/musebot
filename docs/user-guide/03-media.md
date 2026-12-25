@@ -68,5 +68,6 @@ fixed bounds (0–30). If a button would step past a bound, it's unavailable.
 
 - [Getting Started](./01-getting-started.md) — getting the bot's attention and where it replies.
 - [Chatting](./02-chat.md) — conversations, vision, web links, and chat buttons.
+- [Agent Mode](../agent/01-agent-mode.md) — the tool-calling agent and its per-response threads.
 - [Memory & Privacy](./04-memory-and-privacy.md) — what the bot remembers and how to opt out.
 - [FAQ](./05-faq.md) — quick troubleshooting answers.

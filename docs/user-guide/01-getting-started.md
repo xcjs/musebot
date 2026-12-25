@@ -5,9 +5,10 @@ title: Getting Started
 # Getting Started
 
 Musebot is a Discord bot that brings generative AI to your server. It can chat
-with you using large language models and generate media — images, video, music,
-and audio — through ComfyUI. The bot is set up and maintained by your server
-admin, so there is nothing for you to install or configure.
+with you using large language models, generate media — images, video, music,
+and audio — through ComfyUI, and run an agent that chains tools inside its own
+thread. The bot is set up and maintained by your server admin, so there is
+nothing for you to install or configure.
 
 ## Adding Musebot to a Server
 
@@ -38,5 +39,6 @@ while to finish.
 
 - Learn about chatting with the bot in [Chatting](./02-chat.md).
 - Ready to make something? See [Generating Media](./03-media.md).
+- Curious about the agent? Read [Agent Mode](../agent/01-agent-mode.md).
 - Curious what the bot remembers? Read [Memory & Privacy](./04-memory-and-privacy.md).
 - Something not working? Check the [FAQ](./05-faq.md).
