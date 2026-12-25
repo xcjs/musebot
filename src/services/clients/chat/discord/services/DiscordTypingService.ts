@@ -1,10 +1,16 @@
-﻿import { BaseGuildTextChannel, ButtonInteraction, DMChannel, Message } from 'discord.js';
+﻿import { BaseGuildTextChannel, ButtonInteraction, DMChannel, Message, ThreadChannel } from 'discord.js';
 
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ILogger } from '../../../../ILogger.js';
 import { ITaskQueue } from '../../../../tasks/ITaskQueue.js';
 import { ITypingService } from '../../ITypingService.js';
 import { IChannelTypingIndicator } from '../models/IChannelTypingIndicator.js';
+
+function isTypingChannel(channel: unknown): channel is BaseGuildTextChannel | DMChannel | ThreadChannel {
+  return channel instanceof BaseGuildTextChannel
+    || channel instanceof DMChannel
+    || channel instanceof ThreadChannel;
+}
 
 export class DiscordTypingService implements ITypingService {
   readonly #taskQueue: ITaskQueue;
@@ -39,6 +45,11 @@ export class DiscordTypingService implements ITypingService {
 
     if(channelTypingIndicator.typingInterval !== null) {
       this.#logger.info('This channel already has a typing indicator - skipping.');
+      return;
+    }
+
+    if(!isTypingChannel(interaction.channel)) {
+      this.#logger.info('Typing indicators are not supported in this channel type - skipping.');
       return;
     }
 
@@ -81,17 +92,26 @@ export class DiscordTypingService implements ITypingService {
   }
 
   async #onTypingInterval(message: Message | ButtonInteraction): Promise<void> {
-    if(this.#taskQueue.isActive
-      && (message.channel instanceof BaseGuildTextChannel
-        || message.channel instanceof DMChannel
-      )) {
-      try {
-        await message.channel.sendTyping();
-      } catch(error) {
-        this.#logger.error('An error occurred while setting the typing indicator. Ignore this error if the bot is functioning normally:', error);
-      }
-    } else {
+    if (!this.#taskQueue.isActive) {
       this.#stopTyping();
+      return;
+    }
+
+    if (!isTypingChannel(message.channel)) {
+      const channelTypingIndicator = this.#typingIndicators.find(x => x.channelId === message.channelId);
+
+      if (channelTypingIndicator !== undefined && channelTypingIndicator.typingInterval !== null) {
+        clearInterval(channelTypingIndicator.typingInterval);
+        channelTypingIndicator.typingInterval = null;
+      }
+
+      return;
+    }
+
+    try {
+      await message.channel.sendTyping();
+    } catch(error) {
+      this.#logger.error('An error occurred while setting the typing indicator. Ignore this error if the bot is functioning normally:', error);
     }
   }
 }
