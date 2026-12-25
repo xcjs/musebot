@@ -170,7 +170,9 @@ arrives — renders are still queue-native task segments.
   only when mentioned (or via its role) or when replying to one of its own
   messages. DMs and channels that cannot host threads fall back to inline
   replies; if thread creation fails, the turn logs a warning and replies
-  inline. Event turns reuse the origin message's thread when one exists.
+  inline. Event turns reuse the origin message's thread when one exists. Thread creation needs the guild
+  `Create Public Threads` permission and posting in the thread needs
+  `Send Messages in Threads`.
 - **ComfyUI** — when hosts + workflows are configured: list/read/create/
   update/delete/validate workflows. Workflows that exist at startup and bundled
   examples are readonly; the agent can only update or delete workflows it
