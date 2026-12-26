@@ -2,6 +2,17 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [11.0.5] — 2026-12-26
+
+### Added
+
+- **Thread-aware channel tools.** Added `chat_list_threads` and optional `channel_id` targeting to `chat_channel_search`, `chat_read_recent`, `chat_read_since`, `chat_read_message`, and `chat_read_channel`, including threads under configured parent channels.
+- **Restart slash command.** Added `/restart` for server owners and administrators to restart Musebot. The bot replies before exiting so Docker Compose or a process manager can bring it back.
+
+### Fixed
+
+- **ComfyUI renders no longer get stuck after finishing.** Each ComfyUI client now uses a unique client ID, WebSocket listeners are attached before queueing with early-event buffering, socket close/error and execution errors reject promptly, and `/history` polling recovers missed completion events.
+
 ## [11.0.4] — 2026-12-25
 
 ### Fixed
