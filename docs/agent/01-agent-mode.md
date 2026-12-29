@@ -90,7 +90,8 @@ is visible are reported as errors. Renders remain queue-native task segments.
   placeholders, and sidecar skill summary.
 - `web_fetch` validates every redirect hop through the shared SSRF guard.
 - `web_fetch`, `web_crawl`, `web_search`, chat link fetches, and explicit
-  `web_index_add` calls populate a bot-scoped persistent SQLite web index;
+  `web_index_add` calls populate a bot-scoped persistent SQLite web index
+  stored in the same database file as long-term memory (`workflows/<botId>/txt2txt/memory.db`);
   indexed page text is returned to the model as untrusted data (never as a
   system message).
 - Agent tasks for the same channel serialize through a per-channel lock, so

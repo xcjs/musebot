@@ -46,6 +46,7 @@ import { ChatHelpService } from './clients/llm/help/ChatHelpService.js';
 import { ILlmClient } from './clients/llm/ILlmClient.js';
 import { LlmClient } from './clients/llm/LlmClient.js';
 import { LlmHostFlavorRegistry } from './clients/llm/LlmHostFlavorRegistry.js';
+import { resolveMemoryDatabasePath } from './clients/llm/memory/memory-database-path.js';
 import { MemoryService } from './clients/llm/memory/MemoryService.js';
 import { ILlmRequest } from './clients/llm/models/ILlmRequest.js';
 import { IStructuredRequestData } from './clients/llm/models/IStructuredRequestData.js';
@@ -166,7 +167,7 @@ export class BotServiceContainer implements IBotServiceContainer {
   get webIndexService(): WebIndexService {
     if (this.#webIndexService === null) {
       this.#webIndexService = new WebIndexService(
-        `./workflows/${this.#configurationService.botId}/web-index.db`,
+        resolveMemoryDatabasePath(this.#configurationService.botId),
         this.getLogger('WebIndexService')
       );
     }

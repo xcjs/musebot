@@ -8,10 +8,8 @@ import { ILlmClient } from '../ILlmClient.js';
 import { LlmChatMessage } from '../models/LlmChatMessage.js';
 import { LlmMessage } from '../models/LlmMessage.js';
 import { IMemoryService } from '../services/IMemoryService.js';
+import { resolveMemoryDatabasePath } from './memory-database-path.js';
 import { MemoryDatabase, MemoryRecord } from './MemoryDatabase.js';
-
-const MEMORY_DATABASE_DIR = 'workflows';
-const MEMORY_DATABASE_FILENAME = 'txt2txt/memory.db';
 
 export class MemoryService implements IMemoryService {
   readonly #services: IBotServiceContainer;
@@ -285,7 +283,7 @@ export class MemoryService implements IMemoryService {
 
     this.#databasePromise = (async (): Promise<MemoryDatabase> => {
       const dimensions = await this.#getEmbeddingDimensions();
-      const dbPath = `${MEMORY_DATABASE_DIR}/${this.#configurationService.botId}/${MEMORY_DATABASE_FILENAME}`;
+      const dbPath = resolveMemoryDatabasePath(this.#configurationService.botId);
       const database = new MemoryDatabase(dbPath, dimensions, this.#logger);
 
       try {

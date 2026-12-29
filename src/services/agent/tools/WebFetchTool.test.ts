@@ -108,6 +108,53 @@ describe('web_fetch binary mode', () => {
   });
 });
 
+describe('web_fetch auto-indexing', () => {
+  it('indexes successful text fetches with source, channel, and user metadata', async () => {
+    const base = makeContext();
+    const indexPage = jest.fn();
+    const indexedContext = {
+      ...base,
+      services: { webIndexService: { indexPage } } as never
+    };
+
+    await new WebFetchTool({
+      fetchContent: () => Promise.resolve({
+        url: 'https://example.com/page',
+        title: 'Example Page',
+        content: 'Readable body.'
+      })
+    } as never).execute({ url: 'https://example.com/page' }, indexedContext);
+
+    expect(indexPage).toHaveBeenCalledWith({
+      url: 'https://example.com/page',
+      title: 'Example Page',
+      content: 'Readable body.',
+      source: 'web_fetch',
+      originChannelId: 'channel-1',
+      originUserId: 'user-1'
+    });
+  });
+
+  it('does not fail the fetch when index writes throw', async () => {
+    const base = makeContext();
+    const indexedContext = {
+      ...base,
+      services: { webIndexService: { indexPage: jest.fn(() => { throw new Error('index unavailable'); }) } } as never
+    };
+
+    const result = await new WebFetchTool({
+      fetchContent: () => Promise.resolve({
+        url: 'https://example.com/page',
+        title: 'Example Page',
+        content: 'Readable body.'
+      })
+    } as never).execute({ url: 'https://example.com/page' }, indexedContext);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toBe('Readable body.');
+  });
+});
+
 describe('web_fetch text mode (unchanged)', () => {
   it('still extracts readable text without touching the registry', async () => {
     const { registry, ...context } = makeContext();

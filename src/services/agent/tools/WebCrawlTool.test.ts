@@ -6,10 +6,11 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
 
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
 import { IToolContext } from './IAgentTool.js';
+import { ICrawlSummary } from './web-search/crawl.js';
 import { WebCrawlTool } from './WebCrawlTool.js';
 
 function makeContext(): IToolContext {
@@ -100,6 +101,63 @@ describe('web_crawl tool (Decision 81)', () => {
 
     expect(result.ok).toBe(false);
     expect(result.content).toContain('maxPages must be a number between 1 and 10');
+  });
+
+  it('indexes every crawled page with full content and origin metadata', async (): Promise<void> => {
+    const summary: ICrawlSummary = {
+      seed: 'https://93.184.216.34/',
+      pages: [
+        {
+          url: 'https://93.184.216.34/',
+          title: 'Home',
+          excerpt: 'Home excerpt',
+          content: 'Full home page content that is richer than the excerpt.'
+        },
+        {
+          url: 'https://93.184.216.34/guide',
+          title: 'Guide',
+          excerpt: 'Guide excerpt',
+          content: 'Full guide content.'
+        }
+      ],
+      skipped: [],
+      robots: { fetched: true, crawlDelayMilliseconds: null, disallowAll: false },
+      remainingQueue: [],
+      discoveredHosts: [],
+      offHostLinks: 0,
+      elapsedMilliseconds: 12
+    };
+    const indexPage = jest.fn();
+    const context: IToolContext = {
+      ...makeContext(),
+      services: { webIndexService: { indexPage } } as never
+    };
+    const tool = new WebCrawlTool(
+      makeWebContentService(),
+      () => Promise.resolve(summary),
+      () => Promise.resolve(null)
+    );
+
+    const result = await tool.execute({ seed: 'https://93.184.216.34/' }, context);
+
+    expect(result.ok).toBe(true);
+    expect(indexPage).toHaveBeenCalledTimes(2);
+    expect(indexPage).toHaveBeenNthCalledWith(1, {
+      url: 'https://93.184.216.34/',
+      title: 'Home',
+      content: 'Full home page content that is richer than the excerpt.',
+      source: 'web_crawl',
+      originChannelId: 'channel-1',
+      originUserId: 'user-1'
+    });
+    expect(indexPage).toHaveBeenNthCalledWith(2, {
+      url: 'https://93.184.216.34/guide',
+      title: 'Guide',
+      content: 'Full guide content.',
+      source: 'web_crawl',
+      originChannelId: 'channel-1',
+      originUserId: 'user-1'
+    });
   });
 
   it('crawls a real site and renders pages, queue and a memory_create hint', async (): Promise<void> => {

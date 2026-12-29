@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { ILogger } from '../../../../ILogger.js';
+import { MemoryDatabase } from '../../memory/MemoryDatabase.js';
 import { normalizeWebIndexUrl, WebIndexService, WebIndexSource } from './WebIndexService.js';
 
 function createMockLogger(): ILogger {
@@ -81,6 +82,27 @@ describe('WebIndexService', () => {
     expect(service.remove({ id: a.id })).toEqual({ removed: 1 });
     expect(service.remove({ url: 'https://example.com/b' })).toEqual({ removed: 1 });
     expect(service.list().total).toBe(0);
+  });
+
+  it('shares one SQLite file with the long-term memory database', (): void => {
+    const sharedPath = join(directory, 'memory.db');
+    const memoryDatabase = new MemoryDatabase(sharedPath, 4, createMockLogger());
+    const sharedIndex = new WebIndexService(sharedPath, createMockLogger());
+
+    try {
+      sharedIndex.indexPage({
+        url: 'https://example.com/shared',
+        title: 'Shared Database Page',
+        content: 'Web pages and memories coexist in one database file.',
+        source: WebIndexSource.WebFetch
+      });
+
+      expect(sharedIndex.search({ query: 'coexist' })[0]?.title).toBe('Shared Database Page');
+      expect(memoryDatabase.hasConsent('user-1')).toBe(false);
+    } finally {
+      sharedIndex.close();
+      memoryDatabase.close();
+    }
   });
 
   it('normalizes URLs and rejects non-http schemes', (): void => {

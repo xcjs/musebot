@@ -13,7 +13,7 @@
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
 import { WebIndexSource } from '../../clients/llm/services/web/WebIndexService.js';
 import { IAgentTool, IToolContext, IToolParameters, IToolResult, truncateTextWithMediaStore } from './IAgentTool.js';
-import { crawlSite, ICrawlSummary, isPrivateHost, normalizeCrawlUrl, pickSubdomainCandidates, probeHostDefault } from './web-search/crawl.js';
+import { crawlSite, ICrawlSiteOptions, ICrawlSummary, isPrivateHost, normalizeCrawlUrl, pickSubdomainCandidates, probeHostDefault } from './web-search/crawl.js';
 
 export class WebCrawlTool implements IAgentTool {
   readonly name = 'web_crawl';
@@ -40,9 +40,17 @@ export class WebCrawlTool implements IAgentTool {
   static readonly #RESULT_CHARACTER_CAP = 30000;
 
   readonly #webContentService: WebContentService;
+  readonly #crawl: (options: ICrawlSiteOptions) => Promise<ICrawlSummary>;
+  readonly #probeHost: typeof probeHostDefault;
 
-  constructor(webContentService: WebContentService) {
+  constructor(
+    webContentService: WebContentService,
+    crawl: (options: ICrawlSiteOptions) => Promise<ICrawlSummary> = crawlSite,
+    probeHost: typeof probeHostDefault = probeHostDefault
+  ) {
     this.#webContentService = webContentService;
+    this.#crawl = crawl;
+    this.#probeHost = probeHost;
   }
 
   async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
@@ -73,7 +81,7 @@ export class WebCrawlTool implements IAgentTool {
       return { ok: false, content: 'maxPages must be a number between 1 and 10.' };
     }
 
-    const summary = await crawlSite({
+    const summary = await this.#crawl({
       seed: parsed,
       maxPages,
       // The turn-budget guard: a call stays well under a turn's LLM timeout.
@@ -143,7 +151,7 @@ export class WebCrawlTool implements IAgentTool {
     for (const host of candidates) {
       const scheme = parsedProtocolForHostProbe();
       const probeUrl = new URL(`${scheme}//${host}/`);
-      const response = await probeHostDefault(probeUrl, WebCrawlTool.#PROBE_TIMEOUT_MILLISECONDS);
+      const response = await this.#probeHost(probeUrl, WebCrawlTool.#PROBE_TIMEOUT_MILLISECONDS);
       probes.push({
         host,
         reachable: response !== null,

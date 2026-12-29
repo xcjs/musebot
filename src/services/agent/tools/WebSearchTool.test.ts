@@ -3,7 +3,7 @@
 // the class, so the old implementation threw 'Cannot read properties of
 // undefined (reading map)'.
 
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
 import { IToolContext } from './IAgentTool.js';
 import { WebSearchListProvidersTool, WebSearchTool } from './WebSearchTool.js';
@@ -48,6 +48,60 @@ describe('WebSearchTool result storage', () => {
       expect(result.content).toContain('filename: web-search.txt');
       expect(result.content).toContain('full output was');
       expect(result.media?.[0]?.bytes.toString('utf8')).toContain(snippet);
+    } finally {
+      providers.length = 0;
+      providers.push(...original);
+    }
+  });
+  it('indexes successful provider results as untrusted snippets', async () => {
+    const tool = new WebSearchTool();
+    const providers = tool.getProviders() as unknown as Array<{
+      name: string;
+      availability: string;
+      search: () => Promise<{ results: Array<{ provider: string; title: string; url: string; snippet: string }> }>;
+    }>;
+    const original = [...providers];
+    providers.length = 0;
+    providers.push({
+      name: 'test-provider',
+      availability: 'always',
+      search: () => Promise.resolve({
+        results: [{
+          provider: 'test-provider',
+          title: 'Example Page',
+          url: 'https://example.com/page',
+          snippet: 'A concise search snippet.'
+        }]
+      })
+    });
+    const indexPage = jest.fn();
+
+    try {
+      const registry = new Map<string, import('./IAgentTool.js').IMediaRecord>();
+      const result = await tool.execute(
+        { query: 'example', providers: ['test-provider'] },
+        {
+          services: { webIndexService: { indexPage } } as never,
+          channelId: 'channel-1',
+          guildId: null,
+          userId: 'user-1',
+          username: 'tester',
+          originMessageId: null,
+          mediaRegistry: registry,
+          scratchpad: new Map(),
+          comfyUiJobs: []
+        }
+      );
+
+      expect(result.ok).toBe(true);
+      expect(indexPage).toHaveBeenCalledWith({
+        url: 'https://example.com/page',
+        title: 'Example Page',
+        content: 'A concise search snippet.',
+        source: 'web_search',
+        originChannelId: 'channel-1',
+        originUserId: 'user-1'
+      });
     } finally {
       providers.length = 0;
       providers.push(...original);
