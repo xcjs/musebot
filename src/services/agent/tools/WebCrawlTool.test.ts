@@ -3,10 +3,22 @@
 // driven through a REAL local HTTP server for the live crawl path (repo
 // convention), with the SSRF path asserting the refusal WITHOUT a fetch.
 
-import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
+import {
+  createServer,
+  IncomingMessage,
+  Server,
+  ServerResponse,
+} from 'node:http';
 import { AddressInfo } from 'node:net';
 
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
 import { IToolContext } from './IAgentTool.js';
@@ -23,7 +35,7 @@ function makeContext(): IToolContext {
     originMessageId: null,
     mediaRegistry: new Map(),
     scratchpad: new Map(),
-    comfyUiJobs: []
+    comfyUiJobs: [],
   };
 }
 
@@ -32,7 +44,7 @@ function makeWebContentService(): WebContentService {
     extractUrls: (text: string): string[] => {
       const matches = text.match(/https?:\/\/[^\s<"']+/gi);
       return matches ?? [];
-    }
+    },
   } as unknown as WebContentService;
 }
 
@@ -42,18 +54,23 @@ describe('web_crawl tool (Decision 81)', () => {
 
   beforeEach(async (): Promise<void> => {
     routes.clear();
-    server = createServer((request: IncomingMessage, response: ServerResponse): void => {
-      const url = new URL(request.url ?? '/', `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
-      const route = routes.get(url.pathname);
+    server = createServer(
+      (request: IncomingMessage, response: ServerResponse): void => {
+        const url = new URL(
+          request.url ?? '/',
+          `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+        );
+        const route = routes.get(url.pathname);
 
-      if (route === undefined) {
-        response.statusCode = 404;
-        response.end();
-        return;
+        if (route === undefined) {
+          response.statusCode = 404;
+          response.end();
+          return;
+        }
+
+        response.end(route);
       }
-
-      response.end(route);
-    });
+    );
 
     await new Promise<void>((resolveListen): void => {
       server.listen(0, '127.0.0.1', (): void => {
@@ -67,7 +84,10 @@ describe('web_crawl tool (Decision 81)', () => {
   });
 
   it('refuses a missing seed', async (): Promise<void> => {
-    const result = await new WebCrawlTool(makeWebContentService()).execute({}, makeContext());
+    const result = await new WebCrawlTool(makeWebContentService()).execute(
+      {},
+      makeContext()
+    );
     expect(result.ok).toBe(false);
     expect(result.content).toContain('seed parameter is required');
   });
@@ -78,7 +98,10 @@ describe('web_crawl tool (Decision 81)', () => {
     const badUrl = await tool.execute({ seed: 'not a url' }, makeContext());
     expect(badUrl.ok).toBe(false);
 
-    const ftp = await tool.execute({ seed: 'ftp://example.com/' }, makeContext());
+    const ftp = await tool.execute(
+      { seed: 'ftp://example.com/' },
+      makeContext()
+    );
     expect(ftp.ok).toBe(false);
     expect(ftp.content).toContain('http(s) seeds are crawlable');
   });
@@ -100,7 +123,9 @@ describe('web_crawl tool (Decision 81)', () => {
     );
 
     expect(result.ok).toBe(false);
-    expect(result.content).toContain('maxPages must be a number between 1 and 10');
+    expect(result.content).toContain(
+      'maxPages must be a number between 1 and 10'
+    );
   });
 
   it('indexes every crawled page with full content and origin metadata', async (): Promise<void> => {
@@ -111,26 +136,30 @@ describe('web_crawl tool (Decision 81)', () => {
           url: 'https://93.184.216.34/',
           title: 'Home',
           excerpt: 'Home excerpt',
-          content: 'Full home page content that is richer than the excerpt.'
+          content: 'Full home page content that is richer than the excerpt.',
         },
         {
           url: 'https://93.184.216.34/guide',
           title: 'Guide',
           excerpt: 'Guide excerpt',
-          content: 'Full guide content.'
-        }
+          content: 'Full guide content.',
+        },
       ],
       skipped: [],
-      robots: { fetched: true, crawlDelayMilliseconds: null, disallowAll: false },
+      robots: {
+        fetched: true,
+        crawlDelayMilliseconds: null,
+        disallowAll: false,
+      },
       remainingQueue: [],
       discoveredHosts: [],
       offHostLinks: 0,
-      elapsedMilliseconds: 12
+      elapsedMilliseconds: 12,
     };
     const indexPage = jest.fn();
     const context: IToolContext = {
       ...makeContext(),
-      services: { webIndexService: { indexPage } } as never
+      services: { webIndexService: { indexPage } } as never,
     };
     const tool = new WebCrawlTool(
       makeWebContentService(),
@@ -138,7 +167,10 @@ describe('web_crawl tool (Decision 81)', () => {
       () => Promise.resolve(null)
     );
 
-    const result = await tool.execute({ seed: 'https://93.184.216.34/' }, context);
+    const result = await tool.execute(
+      { seed: 'https://93.184.216.34/' },
+      context
+    );
 
     expect(result.ok).toBe(true);
     expect(indexPage).toHaveBeenCalledTimes(2);
@@ -148,7 +180,7 @@ describe('web_crawl tool (Decision 81)', () => {
       content: 'Full home page content that is richer than the excerpt.',
       source: 'web_crawl',
       originChannelId: 'channel-1',
-      originUserId: 'user-1'
+      originUserId: 'user-1',
     });
     expect(indexPage).toHaveBeenNthCalledWith(2, {
       url: 'https://93.184.216.34/guide',
@@ -156,7 +188,7 @@ describe('web_crawl tool (Decision 81)', () => {
       content: 'Full guide content.',
       source: 'web_crawl',
       originChannelId: 'channel-1',
-      originUserId: 'user-1'
+      originUserId: 'user-1',
     });
   });
 

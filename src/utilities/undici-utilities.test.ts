@@ -1,7 +1,15 @@
 import http from 'node:http';
 
 import { REST } from '@discordjs/rest';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from '@jest/globals';
 import { Agent, Dispatcher1Wrapper } from 'undici';
 
 import { installUndiciFormDataGlobal } from './undici-utilities.js';
@@ -35,7 +43,10 @@ const server = http.createServer((req, res): void => {
   });
   req.on('end', (): void => {
     const body = Buffer.concat(chunks);
-    received.push({ bytes: body.length, contentType: req.headers['content-type'] });
+    received.push({
+      bytes: body.length,
+      contentType: req.headers['content-type'],
+    });
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ id: '1', channel_id: '1', content: 'ok' }));
   });
@@ -45,7 +56,9 @@ let baseUrl = '';
 
 const multipartRequest = {
   body: { content: 'hi' },
-  files: [{ name: 'a.png', data: Buffer.from('%PNG'), contentType: 'image/png' }]
+  files: [
+    { name: 'a.png', data: Buffer.from('%PNG'), contentType: 'image/png' },
+  ],
 };
 
 function createRest(): REST {
@@ -54,12 +67,17 @@ function createRest(): REST {
   return rest;
 }
 
-async function postMultipart(rest: REST): Promise<{ error: Error | null; code?: string }> {
+async function postMultipart(
+  rest: REST
+): Promise<{ error: Error | null; code?: string }> {
   try {
     await rest.post('/channels/1/messages', multipartRequest);
     return { error: null };
   } catch (error: unknown) {
-    const typed = error instanceof Error ? error : new Error('non-error value thrown during multipart post');
+    const typed =
+      error instanceof Error
+        ? error
+        : new Error('non-error value thrown during multipart post');
     const code = (error as { code?: string }).code;
     return { error: typed, code };
   }
@@ -97,11 +115,12 @@ describe('installUndiciFormDataGlobal', (): void => {
     expect(received).toHaveLength(0);
     expect(outcome.error?.name).toBe('InvalidArgumentError');
     expect(outcome.code).toBe('UND_ERR_INVALID_ARG');
-    expect(outcome.error?.message)
-      .toContain('body must be a FormData created by this undici package instance');
+    expect(outcome.error?.message).toContain(
+      'body must be a FormData created by this undici package instance'
+    );
   });
 
-  it('lets multipart through once musebot\'s undici FormData is installed as the global', async (): Promise<void> => {
+  it("lets multipart through once musebot's undici FormData is installed as the global", async (): Promise<void> => {
     installUndiciFormDataGlobal();
 
     const outcome = await postMultipart(createRest());

@@ -17,15 +17,18 @@ export class DiscordMarkdownTableFilter implements IOutputChatMessageFilter {
       return Promise.resolve(messages);
     }
 
-    const result: IChatMessage[] = messages.map(message => ({
+    const result: IChatMessage[] = messages.map((message) => ({
       content: this.#replaceTables(message.content),
-      attachments: message.attachments
+      attachments: message.attachments,
     }));
 
     return Promise.resolve(result);
   }
 
-  async processStreaming(messages: IChatMessage[], isDone: boolean): Promise<IChatMessage[]> {
+  async processStreaming(
+    messages: IChatMessage[],
+    isDone: boolean
+  ): Promise<IChatMessage[]> {
     if (!isDone) {
       return messages;
     }
@@ -55,9 +58,11 @@ export class DiscordMarkdownTableFilter implements IOutputChatMessageFilter {
         continue;
       }
 
-      if (this.#isTableRow(lines[i])
-        && i + 1 < lines.length
-        && this.#isSeparatorRow(lines[i + 1])) {
+      if (
+        this.#isTableRow(lines[i]) &&
+        i + 1 < lines.length &&
+        this.#isSeparatorRow(lines[i + 1])
+      ) {
         const tableLines: string[] = [lines[i], lines[i + 1]];
         i += 2;
 
@@ -78,7 +83,9 @@ export class DiscordMarkdownTableFilter implements IOutputChatMessageFilter {
 
   #isTableRow(line: string): boolean {
     const trimmed = line.trim();
-    return trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.length > 1;
+    return (
+      trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.length > 1
+    );
   }
 
   #isSeparatorRow(line: string): boolean {
@@ -88,20 +95,22 @@ export class DiscordMarkdownTableFilter implements IOutputChatMessageFilter {
 
     const cells = this.#splitCells(line);
 
-    return cells.length > 0 && cells.every(cell => /^:?-+:?$/.test(cell.trim()));
+    return (
+      cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell.trim()))
+    );
   }
 
   #splitCells(row: string): string[] {
     const trimmed = row.trim();
     const inner = trimmed.slice(1, -1);
 
-    return inner.split('|').map(cell => cell.trim());
+    return inner.split('|').map((cell) => cell.trim());
   }
 
   #parseTable(lines: string[]): ParsedRow[] {
-    return lines.map(line => ({
+    return lines.map((line) => ({
       cells: this.#splitCells(line),
-      isSeparator: this.#isSeparatorRow(line)
+      isSeparator: this.#isSeparatorRow(line),
     }));
   }
 
@@ -112,16 +121,17 @@ export class DiscordMarkdownTableFilter implements IOutputChatMessageFilter {
       return lines.join('\n');
     }
 
-    const numCols = Math.max(...rows.map(row => row.cells.length));
+    const numCols = Math.max(...rows.map((row) => row.cells.length));
 
-    const wrappedRows: string[][][] = rows.map(row =>
+    const wrappedRows: string[][][] = rows.map((row) =>
       row.isSeparator
         ? row.cells.map(() => [''])
-        : row.cells.map(cell => {
-          const wrapped = splitText(cell, MAX_COLUMN_WIDTH);
+        : row.cells.map((cell) => {
+            const wrapped = splitText(cell, MAX_COLUMN_WIDTH);
 
-          return wrapped.length > 0 ? wrapped : [''];
-        }));
+            return wrapped.length > 0 ? wrapped : [''];
+          })
+    );
 
     const colWidths: number[] = [];
 
@@ -149,13 +159,13 @@ export class DiscordMarkdownTableFilter implements IOutputChatMessageFilter {
 
     for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
       if (rows[rowIdx].isSeparator) {
-        const parts = colWidths.map(width => '-'.repeat(width));
+        const parts = colWidths.map((width) => '-'.repeat(width));
         rendered.push(`| ${parts.join(' | ')} |`);
         continue;
       }
 
       const cellLines = wrappedRows[rowIdx];
-      const maxLines = Math.max(...cellLines.map(lines => lines.length));
+      const maxLines = Math.max(...cellLines.map((lines) => lines.length));
 
       for (let lineIdx = 0; lineIdx < maxLines; lineIdx++) {
         const parts: string[] = [];

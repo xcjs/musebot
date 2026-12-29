@@ -10,5 +10,5 @@ export enum SupportedFeature {
   Txt2Txt = 'txt2txt',
   Txt2Vid = 'txt2vid',
   VideoInput = 'videoinput',
-  Vision = 'vision'
+  Vision = 'vision',
 }

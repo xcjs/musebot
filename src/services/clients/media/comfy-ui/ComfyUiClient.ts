@@ -40,23 +40,33 @@ export class ComfyUiClient {
 
     let comfyHost = `${this.#host.host}${this.#host.pathname}`;
 
-    if(comfyHost.endsWith('/')) {
+    if (comfyHost.endsWith('/')) {
       comfyHost = comfyHost.substring(0, comfyHost.length - 1);
     }
 
-    this.#client = new ExtendedComfyUIClient(comfyHost,
-      `${this.#configurationService.applicationName}_${this.#chatClient.name}_${randomUUID()}`);
+    this.#client = new ExtendedComfyUIClient(
+      comfyHost,
+      `${this.#configurationService.applicationName}_${this.#chatClient.name}_${randomUUID()}`
+    );
 
     this.#logger.info(`Selected host: ${this.#host}`);
   }
 
-  async render(prompts: Prompt[], onPromptId?: (promptId: string) => void): Promise<MediaCollectionResponse> {
-    const timeoutMs = this.#configurationService.comfyUiTimeoutMinutes * 60 * 1000;
+  async render(
+    prompts: Prompt[],
+    onPromptId?: (promptId: string) => void
+  ): Promise<MediaCollectionResponse> {
+    const timeoutMs =
+      this.#configurationService.comfyUiTimeoutMinutes * 60 * 1000;
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
 
     const timeoutPromise = new Promise<never>((_, reject) => {
       timeoutHandle = setTimeout(() => {
-        reject(new Error(`ComfyUI render timed out after ${this.#configurationService.comfyUiTimeoutMinutes} minute(s).`));
+        reject(
+          new Error(
+            `ComfyUI render timed out after ${this.#configurationService.comfyUiTimeoutMinutes} minute(s).`
+          )
+        );
       }, timeoutMs);
       timeoutHandle.unref?.();
     });
@@ -64,30 +74,43 @@ export class ComfyUiClient {
     try {
       await Promise.race([this.#client.connect(), timeoutPromise]);
 
-      const mediaCollectionResponsePromises: Promise<MediaCollectionResponse>[] = [];
+      const mediaCollectionResponsePromises: Promise<MediaCollectionResponse>[] =
+        [];
       const mediaCollectionResponses: MediaCollectionResponse[] = [];
 
       prompts.forEach((prompt) => {
         this.#logger.info('Sending workflow to ComfyUI:', prompt);
         delete prompt.$musebotDefaults;
-        mediaCollectionResponsePromises.push(this.#client.getMultiMedia(prompt, onPromptId));
+        mediaCollectionResponsePromises.push(
+          this.#client.getMultiMedia(prompt, onPromptId)
+        );
       });
 
-      const renderPromise = Promise.allSettled(mediaCollectionResponsePromises).then(async (results) => {
+      const renderPromise = Promise.allSettled(
+        mediaCollectionResponsePromises
+      ).then(async (results) => {
         await this.#client.disconnect();
 
-        results.forEach(result => {
-          if (result.status === PromisedSettledResultStatus.Fulfilled.toString()) {
-            mediaCollectionResponses.push((result as PromiseFulfilledResult<MediaCollectionResponse>).value);
+        results.forEach((result) => {
+          if (
+            result.status === PromisedSettledResultStatus.Fulfilled.toString()
+          ) {
+            mediaCollectionResponses.push(
+              (result as PromiseFulfilledResult<MediaCollectionResponse>).value
+            );
           } else {
             this.#logger.error('Error rendering prompt:', prompts, result);
           }
         });
 
-        const multiMediaResponse = this.#flattenMultipleMediaResponses(mediaCollectionResponses);
+        const multiMediaResponse = this.#flattenMultipleMediaResponses(
+          mediaCollectionResponses
+        );
 
         if (Object.keys(multiMediaResponse).length === 0) {
-          throw new Error('The render failed but was not reported as a failure by the Comfy UI client.');
+          throw new Error(
+            'The render failed but was not reported as a failure by the Comfy UI client.'
+          );
         }
 
         return multiMediaResponse;
@@ -95,7 +118,10 @@ export class ComfyUiClient {
 
       return await Promise.race([renderPromise, timeoutPromise]);
     } catch (error) {
-      this.#logger.error('Aborting ComfyUI render due to error or timeout:', error);
+      this.#logger.error(
+        'Aborting ComfyUI render due to error or timeout:',
+        error
+      );
       await this.disconnect();
       throw error;
     } finally {
@@ -132,13 +158,14 @@ export class ComfyUiClient {
     try {
       await this.#client.interrupt();
     } catch {
-
     } finally {
       await this.#client.disconnect();
     }
   }
 
-  #flattenMultipleMediaResponses(multiMediaResponses: MediaCollectionResponse[]): MediaCollectionResponse {
+  #flattenMultipleMediaResponses(
+    multiMediaResponses: MediaCollectionResponse[]
+  ): MediaCollectionResponse {
     const responseDictionary: MediaCollectionResponse = {};
 
     for (const multiMediaResponse of multiMediaResponses) {
@@ -150,5 +177,4 @@ export class ComfyUiClient {
 
     return responseDictionary;
   }
-
 }

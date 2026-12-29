@@ -15,7 +15,7 @@ export enum WebIndexSource {
   WebCrawl = 'web_crawl',
   WebSearch = 'web_search',
   ChatLink = 'chat_link',
-  IndexAdd = 'web_index_add'
+  IndexAdd = 'web_index_add',
 }
 
 export interface IWebIndexPageInput {
@@ -124,7 +124,11 @@ function trimTitle(title: string): string {
   return title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_CHARS);
 }
 
-function makeSnippet(content: string, contentLower: string, terms: string[]): string {
+function makeSnippet(
+  content: string,
+  contentLower: string,
+  terms: string[]
+): string {
   let first = -1;
   for (const term of terms) {
     const index = contentLower.indexOf(term);
@@ -143,7 +147,7 @@ function makeSnippet(content: string, contentLower: string, terms: string[]): st
 
 const SOURCE_RANKS: Record<string, number> = {
   [WebIndexSource.WebSearch]: 0,
-  [WebIndexSource.ChatLink]: 1
+  [WebIndexSource.ChatLink]: 1,
 };
 
 function sourceRank(source: string): number {
@@ -161,7 +165,7 @@ function toPage(row: IWebPageRow): IWebIndexPage {
     originChannelId: row.origin_channel_id,
     originUserId: row.origin_user_id,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -207,58 +211,84 @@ export class WebIndexService {
     const content = input.content.trim().slice(0, MAX_WEB_INDEX_CONTENT_CHARS);
     const now = new Date().toISOString();
 
-    const existing = this.#db.prepare('SELECT * FROM web_pages WHERE url = ?').get(url) as IWebPageRow | undefined;
+    const existing = this.#db
+      .prepare('SELECT * FROM web_pages WHERE url = ?')
+      .get(url) as IWebPageRow | undefined;
     if (existing !== undefined) {
-      const keepExistingContent = sourceRank(existing.source) > sourceRank(input.source);
-      const nextTitle = title === url && existing.title !== url ? existing.title : title;
+      const keepExistingContent =
+        sourceRank(existing.source) > sourceRank(input.source);
+      const nextTitle =
+        title === url && existing.title !== url ? existing.title : title;
 
       if (keepExistingContent) {
-        this.#db.prepare(`
+        this.#db
+          .prepare(
+            `
           UPDATE web_pages
           SET origin_channel_id = COALESCE(?, origin_channel_id),
               origin_user_id = COALESCE(?, origin_user_id)
           WHERE id = ?
-        `).run(input.originChannelId ?? null, input.originUserId ?? null, existing.id);
+        `
+          )
+          .run(
+            input.originChannelId ?? null,
+            input.originUserId ?? null,
+            existing.id
+          );
       } else {
-        this.#db.prepare(`
+        this.#db
+          .prepare(
+            `
           UPDATE web_pages
           SET host = ?, title = ?, content = ?, source = ?,
               origin_channel_id = COALESCE(?, origin_channel_id),
               origin_user_id = COALESCE(?, origin_user_id),
               updated_at = ?
           WHERE id = ?
-        `).run(
-          host,
-          nextTitle,
-          content,
-          input.source,
-          input.originChannelId ?? null,
-          input.originUserId ?? null,
-          now,
-          existing.id
-        );
+        `
+          )
+          .run(
+            host,
+            nextTitle,
+            content,
+            input.source,
+            input.originChannelId ?? null,
+            input.originUserId ?? null,
+            now,
+            existing.id
+          );
       }
-      const updated = this.#db.prepare('SELECT * FROM web_pages WHERE id = ?').get(existing.id) as IWebPageRow;
+      const updated = this.#db
+        .prepare('SELECT * FROM web_pages WHERE id = ?')
+        .get(existing.id) as IWebPageRow;
       this.#logger.debug(`Updated web index page #${existing.id}: ${url}`);
       return toPage(updated);
     }
 
-    const result = this.#db.prepare(`
+    const result = this.#db
+      .prepare(
+        `
       INSERT INTO web_pages (url, host, title, content, source, origin_channel_id, origin_user_id, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      url,
-      host,
-      title,
-      content,
-      input.source,
-      input.originChannelId ?? null,
-      input.originUserId ?? null,
-      now,
-      now
+    `
+      )
+      .run(
+        url,
+        host,
+        title,
+        content,
+        input.source,
+        input.originChannelId ?? null,
+        input.originUserId ?? null,
+        now,
+        now
+      );
+    const page = this.#db
+      .prepare('SELECT * FROM web_pages WHERE id = ?')
+      .get(result.lastInsertRowid) as IWebPageRow;
+    this.#logger.debug(
+      `Indexed web page #${page.id}: ${url} (${content.length} chars)`
     );
-    const page = this.#db.prepare('SELECT * FROM web_pages WHERE id = ?').get(result.lastInsertRowid) as IWebPageRow;
-    this.#logger.debug(`Indexed web page #${page.id}: ${url} (${content.length} chars)`);
     return toPage(page);
   }
 
@@ -274,16 +304,17 @@ export class WebIndexService {
       return [];
     }
 
-    const hostFilter = options.host !== undefined && options.host.trim().length > 0
-      ? normalizeWebIndexHostFilter(options.host)
-      : null;
+    const hostFilter =
+      options.host !== undefined && options.host.trim().length > 0
+        ? normalizeWebIndexHostFilter(options.host)
+        : null;
 
-    const rows = hostFilter === null
-      ? this.#db.prepare('SELECT * FROM web_pages').all() as IWebPageRow[]
-      : this.#db.prepare('SELECT * FROM web_pages WHERE host = ? OR host LIKE ?').all(
-        hostFilter,
-        `%.${hostFilter}`
-      ) as IWebPageRow[];
+    const rows =
+      hostFilter === null
+        ? (this.#db.prepare('SELECT * FROM web_pages').all() as IWebPageRow[])
+        : (this.#db
+            .prepare('SELECT * FROM web_pages WHERE host = ? OR host LIKE ?')
+            .all(hostFilter, `%.${hostFilter}`) as IWebPageRow[]);
 
     const phrase = query.toLowerCase();
     const scored: IWebIndexSearchResult[] = [];
@@ -318,7 +349,7 @@ export class WebIndexService {
         ...toPage(row),
         score: Math.round(score * 100) / 100,
         matchedTerms,
-        snippet: makeSnippet(row.content, contentLower, terms)
+        snippet: makeSnippet(row.content, contentLower, terms),
       });
     }
 
@@ -327,7 +358,9 @@ export class WebIndexService {
   }
 
   readById(id: number): IWebIndexStoredPage | null {
-    const row = this.#db.prepare('SELECT * FROM web_pages WHERE id = ?').get(id) as IWebPageRow | undefined;
+    const row = this.#db
+      .prepare('SELECT * FROM web_pages WHERE id = ?')
+      .get(id) as IWebPageRow | undefined;
     if (row === undefined) {
       return null;
     }
@@ -341,7 +374,9 @@ export class WebIndexService {
     } catch {
       return null;
     }
-    const row = this.#db.prepare('SELECT * FROM web_pages WHERE url = ?').get(normalized) as IWebPageRow | undefined;
+    const row = this.#db
+      .prepare('SELECT * FROM web_pages WHERE url = ?')
+      .get(normalized) as IWebPageRow | undefined;
     if (row === undefined) {
       return null;
     }
@@ -351,14 +386,20 @@ export class WebIndexService {
   list(options: IWebIndexListOptions = {}): IWebIndexListResult {
     const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
     const offset = Math.max(options.offset ?? 0, 0);
-    const hostFilter = options.host !== undefined && options.host.trim().length > 0
-      ? normalizeWebIndexHostFilter(options.host)
-      : null;
+    const hostFilter =
+      options.host !== undefined && options.host.trim().length > 0
+        ? normalizeWebIndexHostFilter(options.host)
+        : null;
 
     const where = hostFilter === null ? '' : 'WHERE host = ? OR host LIKE ?';
     const params = hostFilter === null ? [] : [hostFilter, `%.${hostFilter}`];
-    const totalRow = this.#db.prepare(`SELECT COUNT(*) AS total FROM web_pages ${where}`).get(...params) as { total: number };
-    const rows = this.#db.prepare(`SELECT * FROM web_pages ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`)
+    const totalRow = this.#db
+      .prepare(`SELECT COUNT(*) AS total FROM web_pages ${where}`)
+      .get(...params) as { total: number };
+    const rows = this.#db
+      .prepare(
+        `SELECT * FROM web_pages ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`
+      )
       .all(...params, limit, offset) as IWebPageRow[];
 
     return { total: totalRow.total, pages: rows.map(toPage) };
@@ -366,17 +407,23 @@ export class WebIndexService {
 
   remove(filter: IWebIndexRemoveFilter): IWebIndexRemoveResult {
     if (filter.id !== undefined) {
-      const result = this.#db.prepare('DELETE FROM web_pages WHERE id = ?').run(filter.id);
+      const result = this.#db
+        .prepare('DELETE FROM web_pages WHERE id = ?')
+        .run(filter.id);
       return { removed: result.changes };
     }
     if (filter.url !== undefined) {
       const url = normalizeWebIndexUrl(filter.url);
-      const result = this.#db.prepare('DELETE FROM web_pages WHERE url = ?').run(url);
+      const result = this.#db
+        .prepare('DELETE FROM web_pages WHERE url = ?')
+        .run(url);
       return { removed: result.changes };
     }
     if (filter.host !== undefined && filter.host.trim().length > 0) {
       const host = normalizeWebIndexHostFilter(filter.host);
-      const result = this.#db.prepare('DELETE FROM web_pages WHERE host = ? OR host LIKE ?').run(host, `%.${host}`);
+      const result = this.#db
+        .prepare('DELETE FROM web_pages WHERE host = ? OR host LIKE ?')
+        .run(host, `%.${host}`);
       return { removed: result.changes };
     }
     return { removed: 0 };

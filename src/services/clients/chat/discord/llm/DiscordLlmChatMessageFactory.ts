@@ -1,4 +1,11 @@
-import { Attachment, BaseGuildTextChannel, ButtonInteraction, Message as DiscordMessage, MessageReaction, ThreadChannel } from 'discord.js';
+import {
+  Attachment,
+  BaseGuildTextChannel,
+  ButtonInteraction,
+  Message as DiscordMessage,
+  MessageReaction,
+  ThreadChannel,
+} from 'discord.js';
 
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
 import { IFeatureService } from '../../../../features/IFeatureService.js';
@@ -9,7 +16,12 @@ import { WebContentService } from '../../../llm/services/web/WebContentService.j
 import { IReplyService } from '../../IReplyService.js';
 import { DiscordAttachmentService } from '../services/DiscordAttachmentService.js';
 
-type DiscordReplyService = IReplyService<DiscordMessage, MessageReaction, Attachment, DiscordMessage | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  DiscordMessage,
+  MessageReaction,
+  Attachment,
+  DiscordMessage | ButtonInteraction
+>;
 
 export class DiscordLlmChatMessageFactory implements ILlmChatMessageFactory<DiscordMessage> {
   readonly #replyService: DiscordReplyService;
@@ -17,7 +29,11 @@ export class DiscordLlmChatMessageFactory implements ILlmChatMessageFactory<Disc
   readonly #attachmentService: DiscordAttachmentService;
   readonly #webContentService: WebContentService;
 
-  constructor(services: { getReplyService(): DiscordReplyService; featureService: IFeatureService; webContentService: WebContentService }) {
+  constructor(services: {
+    getReplyService(): DiscordReplyService;
+    featureService: IFeatureService;
+    webContentService: WebContentService;
+  }) {
     this.#replyService = services.getReplyService();
     this.#featureService = services.featureService;
     this.#attachmentService = new DiscordAttachmentService();
@@ -25,20 +41,23 @@ export class DiscordLlmChatMessageFactory implements ILlmChatMessageFactory<Disc
   }
 
   create(chatMessage: DiscordMessage): LlmChatMessage {
-    const channelName = chatMessage.channel instanceof BaseGuildTextChannel
-      ? chatMessage.channel.name
-      : null;
-    const channelTopic = chatMessage.channel instanceof BaseGuildTextChannel
-      ? chatMessage.channel.topic
-      : null;
+    const channelName =
+      chatMessage.channel instanceof BaseGuildTextChannel
+        ? chatMessage.channel.name
+        : null;
+    const channelTopic =
+      chatMessage.channel instanceof BaseGuildTextChannel
+        ? chatMessage.channel.topic
+        : null;
 
-    const thread = chatMessage.channel instanceof ThreadChannel
-      ? {
-        id: chatMessage.channel.id,
-        name: chatMessage.channel.name,
-        parentId: chatMessage.channel.parentId
-      }
-      : null;
+    const thread =
+      chatMessage.channel instanceof ThreadChannel
+        ? {
+            id: chatMessage.channel.id,
+            name: chatMessage.channel.name,
+            parentId: chatMessage.channel.parentId,
+          }
+        : null;
 
     return {
       messageId: chatMessage.id,
@@ -48,46 +67,59 @@ export class DiscordLlmChatMessageFactory implements ILlmChatMessageFactory<Disc
       isBot: chatMessage.author.bot,
       message: this.#replyService.getMessageWithoutBotMentions(chatMessage),
       datetime: chatMessage.createdAt.toISOString(),
-      roles: chatMessage.member?.roles.cache.map((role) => ({ id: role.id, name: role.name })) ?? [],
+      roles:
+        chatMessage.member?.roles.cache.map((role) => ({
+          id: role.id,
+          name: role.name,
+        })) ?? [],
       channel: {
         id: chatMessage.channelId,
         name: channelName,
-        topic: channelTopic
+        topic: channelTopic,
       },
       thread,
       server: {
         id: chatMessage.guildId,
-        name: chatMessage.guild?.name ?? null
+        name: chatMessage.guild?.name ?? null,
       },
       mentions: {
         users: chatMessage.mentions.users.map((user) => ({
           id: user.id,
           username: user.username,
           displayName: user.displayName,
-          isBot: user.bot
+          isBot: user.bot,
         })),
-        roles: chatMessage.mentions.roles.map((role) => ({ id: role.id, name: role.name })),
-        everyone: chatMessage.mentions.everyone
+        roles: chatMessage.mentions.roles.map((role) => ({
+          id: role.id,
+          name: role.name,
+        })),
+        everyone: chatMessage.mentions.everyone,
       },
-      attachments: this.#extractAttachments(chatMessage)
+      attachments: this.#extractAttachments(chatMessage),
     };
   }
 
-  createFromLlmResponse(content: string, chatMessage: DiscordMessage): LlmChatMessage {
-    const channelName = chatMessage.channel instanceof BaseGuildTextChannel
-      ? chatMessage.channel.name
-      : null;
-    const channelTopic = chatMessage.channel instanceof BaseGuildTextChannel
-      ? chatMessage.channel.topic
-      : null;
+  createFromLlmResponse(
+    content: string,
+    chatMessage: DiscordMessage
+  ): LlmChatMessage {
+    const channelName =
+      chatMessage.channel instanceof BaseGuildTextChannel
+        ? chatMessage.channel.name
+        : null;
+    const channelTopic =
+      chatMessage.channel instanceof BaseGuildTextChannel
+        ? chatMessage.channel.topic
+        : null;
 
-    const thread = chatMessage.channel instanceof ThreadChannel
-      ? {
-        id: chatMessage.channel.id,
-        name: chatMessage.channel.name,
-        parentId: chatMessage.channel.parentId
-      }
-      : null;
+    const thread =
+      chatMessage.channel instanceof ThreadChannel
+        ? {
+            id: chatMessage.channel.id,
+            name: chatMessage.channel.name,
+            parentId: chatMessage.channel.parentId,
+          }
+        : null;
 
     const clientUser = chatMessage.client.user;
 
@@ -103,19 +135,19 @@ export class DiscordLlmChatMessageFactory implements ILlmChatMessageFactory<Disc
       channel: {
         id: chatMessage.channelId,
         name: channelName,
-        topic: channelTopic
+        topic: channelTopic,
       },
       thread,
       server: {
         id: chatMessage.guildId,
-        name: chatMessage.guild?.name ?? null
+        name: chatMessage.guild?.name ?? null,
       },
       mentions: {
         users: [],
         roles: [],
-        everyone: false
+        everyone: false,
       },
-      attachments: []
+      attachments: [],
     };
   }
 
@@ -123,20 +155,22 @@ export class DiscordLlmChatMessageFactory implements ILlmChatMessageFactory<Disc
     const attachments: LlmChatMessageAttachment[] = [];
 
     if (this.#featureService.hasFeature(SupportedFeature.Vision)) {
-      const imageAttachments = this.#attachmentService.getImageAttachments(chatMessage);
+      const imageAttachments =
+        this.#attachmentService.getImageAttachments(chatMessage);
 
       for (const attachment of imageAttachments) {
         attachments.push({
           filename: attachment.name,
           url: attachment.url,
           type: 'image',
-          interpretation: ''
+          interpretation: '',
         });
       }
     }
 
     if (this.#featureService.hasFeature(SupportedFeature.Txt2Txt)) {
-      const messageText = this.#replyService.getMessageWithoutBotMentions(chatMessage);
+      const messageText =
+        this.#replyService.getMessageWithoutBotMentions(chatMessage);
       const urls = this.#webContentService.extractUrls(messageText);
 
       for (const url of urls) {
@@ -144,7 +178,7 @@ export class DiscordLlmChatMessageFactory implements ILlmChatMessageFactory<Disc
           filename: url,
           url,
           type: 'web',
-          interpretation: ''
+          interpretation: '',
         });
       }
     }

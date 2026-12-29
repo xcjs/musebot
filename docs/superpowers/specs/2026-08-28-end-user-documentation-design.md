@@ -19,13 +19,13 @@
 
 New docs section `docs/user-guide/` with five pages, ordered by numeric prefix (existing convention):
 
-| File                       | Title              | Purpose                                                                                                                                                    |
-| -------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `01-getting-started.md`    | Getting Started    | What Musebot is from a member's perspective; getting it into a server; getting its attention (mentions, response rate, typing indicator, allowed channels) |
-| `02-chat.md`               | Chatting           | Conversational replies, streaming, vision (image attachments), web links, emoji-reaction replies, Clear Context (with confirm/cancel), Help button         |
-| `03-media.md`              | Generating Media   | Prompt → render flow; per-generation-type button rows; per-button semantics; img2img/img2vid via attachments; admin-defined workflow buttons               |
-| `04-memory-and-privacy.md` | Memory & Privacy   | Opt-in long-term memory; `/memory remember` / `/memory forget`; backfill; permanent deletion; link to admin setup docs                                     |
-| `05-faq.md`                | FAQ                | Troubleshooting Q&A; each answer links to the relevant page                                                                                                |
+| File                       | Title            | Purpose                                                                                                                                                    |
+| -------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `01-getting-started.md`    | Getting Started  | What Musebot is from a member's perspective; getting it into a server; getting its attention (mentions, response rate, typing indicator, allowed channels) |
+| `02-chat.md`               | Chatting         | Conversational replies, streaming, vision (image attachments), web links, emoji-reaction replies, Clear Context (with confirm/cancel), Help button         |
+| `03-media.md`              | Generating Media | Prompt → render flow; per-generation-type button rows; per-button semantics; img2img/img2vid via attachments; admin-defined workflow buttons               |
+| `04-memory-and-privacy.md` | Memory & Privacy | Opt-in long-term memory; `/memory remember` / `/memory forget`; backfill; permanent deletion; link to admin setup docs                                     |
+| `05-faq.md`                | FAQ              | Troubleshooting Q&A; each answer links to the relevant page                                                                                                |
 
 ## Navigation Wiring
 

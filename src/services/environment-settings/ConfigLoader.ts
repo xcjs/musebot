@@ -16,7 +16,7 @@ export class ConfigLoader {
       ? './config.json'
       : './config.jsonc';
 
-    if(!fs.existsSync(configPath)) {
+    if (!fs.existsSync(configPath)) {
       const errorMessage = `${configPath} could not be found or accessed.`;
       console.error(errorMessage);
       throw new Error(errorMessage);
@@ -28,7 +28,7 @@ export class ConfigLoader {
     } catch (error) {
       const errorMessage = `${configPath} could not be parsed. Does it contain syntax errors?`;
       console.error(errorMessage);
-      throw (error);
+      throw error;
     }
   }
 }

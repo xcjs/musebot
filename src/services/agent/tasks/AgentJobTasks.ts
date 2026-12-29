@@ -20,7 +20,7 @@ const MEDIA_FEATURES: SupportedFeature[] = [
   SupportedFeature.Txt2Audio,
   SupportedFeature.Txt2Img,
   SupportedFeature.Txt2Music,
-  SupportedFeature.Txt2Vid
+  SupportedFeature.Txt2Vid,
 ];
 
 export interface IComfyJobPayload {
@@ -34,7 +34,9 @@ export interface ILlmJobPayload {
   temperature?: number;
 }
 
-function ownerRequester(owner: ITaskJobOwner | null): { userId: string; username: string } | null {
+function ownerRequester(
+  owner: ITaskJobOwner | null
+): { userId: string; username: string } | null {
   if (owner?.userId === undefined) {
     return null;
   }
@@ -47,12 +49,20 @@ export class AgentLlmJobTask extends BaseTask<unknown> {
   }
 
   override get taskChannel(): string {
-    return this.parallelizationStrategy.getTaskChannel(this.resourceType, false, this.services.llmClient.host);
+    return this.parallelizationStrategy.getTaskChannel(
+      this.resourceType,
+      false,
+      this.services.llmClient.host
+    );
   }
 
   readonly #payload: ILlmJobPayload;
 
-  constructor(services: IBotServiceContainer, payload: ILlmJobPayload, owner: ITaskJobOwner) {
+  constructor(
+    services: IBotServiceContainer,
+    payload: ILlmJobPayload,
+    owner: ITaskJobOwner
+  ) {
     super(services);
     this.logger = services.getLogger('AgentLlmJobTask');
     this.#payload = payload;
@@ -64,21 +74,29 @@ export class AgentLlmJobTask extends BaseTask<unknown> {
   override async preProcess(): Promise<void> {
     await super.preProcess();
 
-    const { configurationService, featureService, comfyUiClient } = this.services;
+    const { configurationService, featureService, comfyUiClient } =
+      this.services;
     if (configurationService.taskQueueStrategy !== TaskQueueStrategy.Serial) {
       return;
     }
-    if (!MEDIA_FEATURES.some(feature => featureService.hasFeature(feature))) {
+    if (!MEDIA_FEATURES.some((feature) => featureService.hasFeature(feature))) {
       return;
     }
-    if (!this.isChild && this.isCompanionChannelBusy(ResourceType.Media, comfyUiClient.host)) {
-      this.logger.info('Skipping the ComfyUI free(); a render is currently in progress.');
+    if (
+      !this.isChild &&
+      this.isCompanionChannelBusy(ResourceType.Media, comfyUiClient.host)
+    ) {
+      this.logger.info(
+        'Skipping the ComfyUI free(); a render is currently in progress.'
+      );
       return;
     }
 
     const freed = await comfyUiClient.free();
     if (!freed) {
-      throw new Error('ComfyUI VRAM could not be freed; aborting to prevent LLM VRAM contention.');
+      throw new Error(
+        'ComfyUI VRAM could not be freed; aborting to prevent LLM VRAM contention.'
+      );
     }
   }
 
@@ -87,10 +105,16 @@ export class AgentLlmJobTask extends BaseTask<unknown> {
 
     const client = this.services.llmClient;
     const options = {
-      ...(this.#payload.model !== undefined ? { model: this.#payload.model } : {}),
-      signal: this.abortSignal
+      ...(this.#payload.model !== undefined
+        ? { model: this.#payload.model }
+        : {}),
+      signal: this.abortSignal,
     };
-    const exchange = await client.generate(this.#payload.prompt, this.#payload.temperature, options);
+    const exchange = await client.generate(
+      this.#payload.prompt,
+      this.#payload.temperature,
+      options
+    );
     if (this.abortSignal.aborted) {
       throw new TerminalTaskError('The queued LLM job was cancelled.');
     }
@@ -101,23 +125,27 @@ export class AgentLlmJobTask extends BaseTask<unknown> {
     }
 
     const owner = this.jobOwner;
-    const handle = this.services.agentMediaStore.getChannelHandle(owner?.channelId ?? 'unknown');
+    const handle = this.services.agentMediaStore.getChannelHandle(
+      owner?.channelId ?? 'unknown'
+    );
     const filename = `subagent-${this.id.slice(0, 8)}.txt`;
-    const batch = handle.registerBatch([{
-      filename,
-      contentType: 'text/plain',
-      bytes: Buffer.from(content.slice(0, 30000), 'utf8'),
-      sourceTool: 'taskqueue_enqueue',
-      sourceDetail: { kind: 'llm_subagent', jobId: this.id },
-      description: 'LLM subagent response.',
-      requestedBy: ownerRequester(owner)
-    }]);
+    const batch = handle.registerBatch([
+      {
+        filename,
+        contentType: 'text/plain',
+        bytes: Buffer.from(content.slice(0, 30000), 'utf8'),
+        sourceTool: 'taskqueue_enqueue',
+        sourceDetail: { kind: 'llm_subagent', jobId: this.id },
+        description: 'LLM subagent response.',
+        requestedBy: ownerRequester(owner),
+      },
+    ]);
 
     if ('error' in batch) {
       throw new TerminalTaskError(`store_overflow: ${batch.error}`);
     }
 
-    const ids = batch.records.map(record => record.id);
+    const ids = batch.records.map((record) => record.id);
     this.jobResultStoreIds.push(...ids);
     this.services.taskQueue.reportJobResult(this.id, ids);
   }
@@ -129,13 +157,21 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
   }
 
   override get taskChannel(): string {
-    return this.parallelizationStrategy.getTaskChannel(this.resourceType, false, this.#client.host);
+    return this.parallelizationStrategy.getTaskChannel(
+      this.resourceType,
+      false,
+      this.#client.host
+    );
   }
 
   readonly #payload: IComfyJobPayload;
   readonly #client: IBotServiceContainer['comfyUiClient'];
 
-  constructor(services: IBotServiceContainer, payload: IComfyJobPayload, owner: ITaskJobOwner) {
+  constructor(
+    services: IBotServiceContainer,
+    payload: IComfyJobPayload,
+    owner: ITaskJobOwner
+  ) {
     super(services);
     this.logger = services.getLogger('AgentComfyUiJobTask');
     this.#payload = payload;
@@ -145,7 +181,9 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
     this.jobOwner = owner;
     this.onCancel = (): void => {
       void this.#client.interrupt().catch((error: unknown) => {
-        this.logger.warn(`Failed to interrupt cancelled ComfyUI job ${this.id}: ${(error as Error).message}`);
+        this.logger.warn(
+          `Failed to interrupt cancelled ComfyUI job ${this.id}: ${(error as Error).message}`
+        );
       });
     };
   }
@@ -154,18 +192,32 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
     await super.preProcess();
 
     const { configurationService, featureService, llmClient } = this.services;
-    if (configurationService.taskQueueStrategy !== TaskQueueStrategy.Serial
-      || !featureService.hasFeature(SupportedFeature.Txt2Txt)) {
+    if (
+      configurationService.taskQueueStrategy !== TaskQueueStrategy.Serial ||
+      !featureService.hasFeature(SupportedFeature.Txt2Txt)
+    ) {
       return;
     }
-    if (this.isCompanionChannelBusy(ResourceType.LargeLanguageModel, llmClient.host)) {
-      this.logger.info('Waiting for the LLM response to finish before starting this render.');
-      await this.waitForCompanionChannelDrain(ResourceType.LargeLanguageModel, llmClient.host);
+    if (
+      this.isCompanionChannelBusy(
+        ResourceType.LargeLanguageModel,
+        llmClient.host
+      )
+    ) {
+      this.logger.info(
+        'Waiting for the LLM response to finish before starting this render.'
+      );
+      await this.waitForCompanionChannelDrain(
+        ResourceType.LargeLanguageModel,
+        llmClient.host
+      );
     }
 
     const freed = await llmClient.free();
     if (!freed) {
-      throw new Error('LLM VRAM could not be freed; aborting to prevent ComfyUI VRAM contention.');
+      throw new Error(
+        'LLM VRAM could not be freed; aborting to prevent ComfyUI VRAM contention.'
+      );
     }
   }
 
@@ -173,7 +225,9 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
     await super.process();
 
     const started = Date.now();
-    const mediaCollection: MediaCollectionResponse = await this.#client.render([this.#payload.prompt as never]);
+    const mediaCollection: MediaCollectionResponse = await this.#client.render([
+      this.#payload.prompt as never,
+    ]);
     if (this.abortSignal.aborted) {
       throw new TerminalTaskError('The queued ComfyUI job was cancelled.');
     }
@@ -188,9 +242,13 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
           contentType: resolveContentType(container.blob.type, filename),
           bytes,
           sourceTool: 'taskqueue_enqueue',
-          sourceDetail: { kind: 'comfyui_render', workflow: this.#payload.workflowName, jobId: this.id },
+          sourceDetail: {
+            kind: 'comfyui_render',
+            workflow: this.#payload.workflowName,
+            jobId: this.id,
+          },
           description: `Render output of workflow ${this.#payload.workflowName}.`,
-          requestedBy: ownerRequester(this.jobOwner)
+          requestedBy: ownerRequester(this.jobOwner),
         });
       }
     }
@@ -200,15 +258,19 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
     }
 
     const owner = this.jobOwner;
-    const handle = this.services.agentMediaStore.getChannelHandle(owner?.channelId ?? 'unknown');
+    const handle = this.services.agentMediaStore.getChannelHandle(
+      owner?.channelId ?? 'unknown'
+    );
     const batch = handle.registerBatch(inputs);
     if ('error' in batch) {
       throw new TerminalTaskError(`store_overflow: ${batch.error}`);
     }
 
-    const ids = batch.records.map(record => record.id);
+    const ids = batch.records.map((record) => record.id);
     this.jobResultStoreIds.push(...ids);
     this.services.taskQueue.reportJobResult(this.id, ids);
-    this.logger.info(`Queued render ${this.#payload.workflowName} completed in ${Math.round((Date.now() - started) / 1000)}s; parked media ${ids.join(', ')}.`);
+    this.logger.info(
+      `Queued render ${this.#payload.workflowName} completed in ${Math.round((Date.now() - started) / 1000)}s; parked media ${ids.join(', ')}.`
+    );
   }
 }

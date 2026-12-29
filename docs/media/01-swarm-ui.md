@@ -61,6 +61,7 @@ in your preferred shell.
    you can continue with the following provided CLI instructions.
 
    ![ComfyUI-Manager](../images/swarm-ui/comfy-ui/comfyui-manager.jpg)
+
 3. Install [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes):
 
    ```bash
@@ -82,7 +83,7 @@ in your preferred shell.
 
 5. Restart SwarmUI and/or ComfyUI. Once again, the ComfyUI backend can be
    restarted from within SwarmUI. (`Server` tab » `Backends` tab » `Restart All
-   Backends` button)
+Backends` button)
 
 ## 2. Enable Dev Mode
 
@@ -92,9 +93,11 @@ in your preferred shell.
 2. Locate the `Comfy Workflow` tab in SwarmUI and navigate using it:
 
    ![Comfy Workflow Tab](../images/swarm-ui/comfy-workflow-tab.png)
+
 3. Look for the large gear icon in the bottom left of ComfyUI.
 
    ![ComfyUI Settings Icon](../images/swarm-ui/comfy-ui/settings.png)
+
 4. Enable `Dev Mode` in the settings modal:
 
    ![ComfyUI Settings Modal](../images/swarm-ui/comfy-ui/settings-modal.png)
@@ -113,10 +116,10 @@ look like:
       // ...
       "mode": "media",
       "comfyUi": {
-        "hosts": ["http://localhost:7801/ComfyBackendDirect"]
-      }
-    }
-  ]
+        "hosts": ["http://localhost:7801/ComfyBackendDirect"],
+      },
+    },
+  ],
 }
 ```
 
@@ -127,18 +130,18 @@ it's accessible from your Musebot instance(s).
 
 Most image generation models can be found on:
 
-* [HuggingFace](https://huggingface.co/)
-* [CivitAI](https://civitai.com/)
+- [HuggingFace](https://huggingface.co/)
+- [CivitAI](https://civitai.com/)
 
-   **Note:** _CivitAI contains mature or sensitive material, so browse
-   responsibly._
+  **Note:** _CivitAI contains mature or sensitive material, so browse
+  responsibly._
 
 Image generation models are typically distributed as either of the following
 file formats. Don't worry _too much_ about the difference, but they do require
 being copied to different directories within `SwarmUI/`.
 
-* `*.safetensors`: Typically installed in `SwarmUI/Models/Stable-Diffusion/`
-* `*.gguf`: Typically installed in `SwarmUI/Models/diffusion_models/`
+- `*.safetensors`: Typically installed in `SwarmUI/Models/Stable-Diffusion/`
+- `*.gguf`: Typically installed in `SwarmUI/Models/diffusion_models/`
 
 SwarmUI is very helpful and will automatically recommend download and
 installation of most ancillary models and/or workflow nodes.
@@ -165,6 +168,7 @@ configuration) is included for with Musebot.
 1. Navigate to the `Comfy Workflow` tab in SwarmUI:
 
    ![Comfy Workflow Tab](../images/swarm-ui/comfy-workflow-tab.png)
+
 2. Load or create a workflow in ComfyUI. If you've successfully generated an
    image or other piece of media using the `Generate` tab, SwarmUI contains
    an extremely useful `Import From Generate Tab` button that will automatically
@@ -175,6 +179,7 @@ configuration) is included for with Musebot.
 3. Find the `Workflow` menu in the Comfy UI user interface:
 
    ![ComfyUI Workflow Menu](../images/swarm-ui/comfy-ui/workflow-menu.png)
+
 4. Select the `Export (API)` menu item:
 
    ![ComfyUI Workflow Menu Items](../images/swarm-ui/comfy-ui/workflow-menu-items.png)
@@ -182,6 +187,7 @@ configuration) is included for with Musebot.
    You will then name the workflow and will be asked to save it. Navigate to
    Musebot's workflow directory and save your workflow in the correct directory
    based on what type of workflow you've built.
+
 5. Fill in any applicable defaults for in the workflow templates. More on this
    is documented in the "Musebot Defaults" section of this documentation.
 
@@ -196,37 +202,40 @@ configuration) is included for with Musebot.
 Musebot supports a limited number of specific workflow types and each are mapped
 to matching directories within `./workflows`:
 
-* `img2img`: These workflows accept a base64 encoded image and process the image
-   into another image. Each `img2img` workflow will create a custom button in
-   Musebot's interface. Workflows can be named any valid file name, but if you
-   want them in a specific order, consider prefixing them with numbers.
+- `img2img`: These workflows accept a base64 encoded image and process the image
+  into another image. Each `img2img` workflow will create a custom button in
+  Musebot's interface. Workflows can be named any valid file name, but if you
+  want them in a specific order, consider prefixing them with numbers.
 
-   Animated images are supported in `img2img` workflows. Animated images should
-   be exported as animated WebP images or GIF images, though beware of Discord's
-   upload size limits. WebP is probably the more size-conscious choice.
-* `img2vid`: These workflows accept a base64 encoded image and process the image
-   into a video. Each `img2vid` workflow will create a custom button in
-   Musebot's interface. The img2vid output must either be an animated `.gif` or
-   `.webp`. Workflows can be named any valid file name, but if you want them in
-   a specific order, consider prefixing them with numbers.
-* `txt2audio` (Experimental): Audio workflows should output compressed lossy
-   audio to fit within Discord's file attachment limit.
-* `txt2img`: These workflows accept a text prompt and return one or several
-   images. If you provide multiple workflows in this directory, Musebot will
-   choose a random one.
+  Animated images are supported in `img2img` workflows. Animated images should
+  be exported as animated WebP images or GIF images, though beware of Discord's
+  upload size limits. WebP is probably the more size-conscious choice.
 
-   Animated images are supported in `txt2img` workflows. Animated images should
-   be exported as animated WebP images or GIF images, though beware of Discord's
-   upload size limits. WebP is probably the more size-conscious choice.
-* `txt2music`: These workflows accept two prompts:
-   1. Music tags/style/genre/instruments/mood (```{{{ prompt }}}```)
-   2. Lyrics (```{{{ prompt2 }}}```)
+- `img2vid`: These workflows accept a base64 encoded image and process the image
+  into a video. Each `img2vid` workflow will create a custom button in
+  Musebot's interface. The img2vid output must either be an animated `.gif` or
+  `.webp`. Workflows can be named any valid file name, but if you want them in
+  a specific order, consider prefixing them with numbers.
+- `txt2audio` (Experimental): Audio workflows should output compressed lossy
+  audio to fit within Discord's file attachment limit.
+- `txt2img`: These workflows accept a text prompt and return one or several
+  images. If you provide multiple workflows in this directory, Musebot will
+  choose a random one.
 
-   ACE-Step v1.5 is the recommended model for this workflow.
-* `txt2vid`: These workflows accept a text prompt and return a
-   video. Be aware of your Discord account's/instance's upload limits. If you
-   provide multiple workflows in this directory, Musebot will choose a random
-   one.
+  Animated images are supported in `txt2img` workflows. Animated images should
+  be exported as animated WebP images or GIF images, though beware of Discord's
+  upload size limits. WebP is probably the more size-conscious choice.
+
+- `txt2music`: These workflows accept two prompts:
+  1.  Music tags/style/genre/instruments/mood (`{{{ prompt }}}`)
+  2.  Lyrics (`{{{ prompt2 }}}`)
+
+  ACE-Step v1.5 is the recommended model for this workflow.
+
+- `txt2vid`: These workflows accept a text prompt and return a
+  video. Be aware of your Discord account's/instance's upload limits. If you
+  provide multiple workflows in this directory, Musebot will choose a random
+  one.
 
 **Note:** _Musebot reloads all workflows before each task, so you don't need to
 restart Musebot when modifying workflows._
@@ -249,6 +258,7 @@ Mustache documentation very much, if at all.
 
    **Note:** _Ensure that you open the workflow in a **text** editor. Word
    processors such as Microsoft Word are not sufficient to edit these files._
+
 2. Each workflow file should begin with a curly brace: `{`. This represents the
    beginning of a JSON object. We need to define two different things in each
    workflow file to turn them into templates:
@@ -277,99 +287,99 @@ This should look something like:
 
 ```json
 {
-   // txt2* workflows only below here.
+  // txt2* workflows only below here.
   "$musebotDefaults": {
-   "prompt": "",
-   "prompt2": "",
-   "promptNegative": "",
-   "workflow": "",
-   "seed": -1,
-   "width": 1024,
-   "height": 1024,
-   "sampler": "dpmpp_sde",
-   "scheduler": "karras",
-   "cfgScale": 2,
-   "steps": 8,
-   "num": 1,
-   // img2img workflows only below here.
-   "label": "",
-   "title": "",
-   "helpText": "",
-   "image": "",
-   "maxWidth": 1024,
-   "maxHeight": 1024,
-   // txt2audio, txt2music, txt2vid, img2img (animated), and img2vid only below
-   // here. The units can vary, referring to frames, seconds, etc. Refer to your
-   // model documentation to determine the type of value.
-   "duration": 30,
-   // Do not set duration (above) if you want to provide a random range.
-   "durationMin": 90,
-   "durationMax": 240,
-   // Extra ACE-Step v1.5 properties begin here. Only use these if using
-   // txt2music workflows with ACE-Step v1.5. Ollama integration with a model
-   // supporting structured requests is required to automatically fill in the
-   // below values. Otherwise they have to be hardcoded.
-   "bpm": 140,
-   "keyScale": "Bb major",
-   "timeSignature": 4
-  },
+    "prompt": "",
+    "prompt2": "",
+    "promptNegative": "",
+    "workflow": "",
+    "seed": -1,
+    "width": 1024,
+    "height": 1024,
+    "sampler": "dpmpp_sde",
+    "scheduler": "karras",
+    "cfgScale": 2,
+    "steps": 8,
+    "num": 1,
+    // img2img workflows only below here.
+    "label": "",
+    "title": "",
+    "helpText": "",
+    "image": "",
+    "maxWidth": 1024,
+    "maxHeight": 1024,
+    // txt2audio, txt2music, txt2vid, img2img (animated), and img2vid only below
+    // here. The units can vary, referring to frames, seconds, etc. Refer to your
+    // model documentation to determine the type of value.
+    "duration": 30,
+    // Do not set duration (above) if you want to provide a random range.
+    "durationMin": 90,
+    "durationMax": 240,
+    // Extra ACE-Step v1.5 properties begin here. Only use these if using
+    // txt2music workflows with ACE-Step v1.5. Ollama integration with a model
+    // supporting structured requests is required to automatically fill in the
+    // below values. Otherwise they have to be hardcoded.
+    "bpm": 140,
+    "keyScale": "Bb major",
+    "timeSignature": 4
+  }
   // The exported  ComfyUI (API) workflow nodes should begin here.
 }
 ```
 
-* `prompt`: The text prompt given to the model that instructs it what to create.
-* `prompt2`: A secondary prompt placeholder used for models that support it.
-   Optional.
-* `promptNegative`: The negative prompt used to "remove" things from the model
-   output. Optional.
-* `workflow`: The workflow being used, those this is only used during JSON
+- `prompt`: The text prompt given to the model that instructs it what to create.
+- `prompt2`: A secondary prompt placeholder used for models that support it.
+  Optional.
+- `promptNegative`: The negative prompt used to "remove" things from the model
+  output. Optional.
+- `workflow`: The workflow being used, those this is only used during JSON
   prompts delivered via Discord. This can be set to an empty string in
   templates.
-* `seed`: A number used for randomization in the model - `-1` can be used as a
-   placeholder, but this is always overridden by Musebot at this time.
-* `width`: The resolution of any graphical output - this is usually dependent on
-   the model being used.
-* `height`: The resolution of any graphical output - this is usually dependent
-   on the model being used.
-* `sampler`: The sampler algorithm that should be used - feel free to experiment
-   with available samplers in ComfyUI for best results. Some models may
-   recommend particular samplers.
-* `scheduler`: The scheduler algorithm that should be used - feel free to
-   experiment with available schedulers in ComfyUI for best results. Some models
-   may recommend particular schedulers.
-* `cfgScale`: This is generally how strictly the selected model follows the text
-   prompt. Some models may recommend a specific CFG scale.
-* `steps`: This is how many iterations the models should sample its output. Some
-   models may recommend a particular number of steps.
-* `num`: This is how many images or videos to output at a time. Consider your
-   hardware's average processing time before doing more than one output at a
-   time.
-* `duration`: The length of time used for certain outputs types. This usually
-   applies to animations, audio, music, or video. Unit can vary based on model,
-   so refer to your model documentation to understand the units this duration
-   applies to. If you wish to set a random duration for your workflow, do not
-   define or set this value.
-* `durationMin`: The minimum duration to select a random duration from. Do not
-   use in conjunction with `duration`.
-* `durationMax`: The maximum duration to select a random duration from. Do not
-   use in conjunction with `duration`.
-* `label` **(img2img and img2vid workflows only)**: This is used for the
-   displayed text on your custom Musebot button.
-* `title` **(img2img and img2vid workflows only)**: This is used for the title
+- `seed`: A number used for randomization in the model - `-1` can be used as a
+  placeholder, but this is always overridden by Musebot at this time.
+- `width`: The resolution of any graphical output - this is usually dependent on
+  the model being used.
+- `height`: The resolution of any graphical output - this is usually dependent
+  on the model being used.
+- `sampler`: The sampler algorithm that should be used - feel free to experiment
+  with available samplers in ComfyUI for best results. Some models may
+  recommend particular samplers.
+- `scheduler`: The scheduler algorithm that should be used - feel free to
+  experiment with available schedulers in ComfyUI for best results. Some models
+  may recommend particular schedulers.
+- `cfgScale`: This is generally how strictly the selected model follows the text
+  prompt. Some models may recommend a specific CFG scale.
+- `steps`: This is how many iterations the models should sample its output. Some
+  models may recommend a particular number of steps.
+- `num`: This is how many images or videos to output at a time. Consider your
+  hardware's average processing time before doing more than one output at a
+  time.
+- `duration`: The length of time used for certain outputs types. This usually
+  applies to animations, audio, music, or video. Unit can vary based on model,
+  so refer to your model documentation to understand the units this duration
+  applies to. If you wish to set a random duration for your workflow, do not
+  define or set this value.
+- `durationMin`: The minimum duration to select a random duration from. Do not
+  use in conjunction with `duration`.
+- `durationMax`: The maximum duration to select a random duration from. Do not
+  use in conjunction with `duration`.
+- `label` **(img2img and img2vid workflows only)**: This is used for the
+  displayed text on your custom Musebot button.
+- `title` **(img2img and img2vid workflows only)**: This is used for the title
   (context tooltip) text for the button and the button title in the generated
   help article. Optional, but the help article will call it out if it's missing.
-* `helpText` **(img2img and img2vid workflows only)**: This is used as the
+- `helpText` **(img2img and img2vid workflows only)**: This is used as the
   descriptive help text in the generated help article. Optional, but the help
   article will call it out if it's missing.
-* `image` **(img2img and img2vid workflows only)**: A base64 encoded image used
+- `image` **(img2img and img2vid workflows only)**: A base64 encoded image used
   in `img2img` and `img2vid` workflows.
-* `maxWidth` **(img2img and img2vid workflows only)**: Some workflows based on
+- `maxWidth` **(img2img and img2vid workflows only)**: Some workflows based on
   existing imagery may have resolution limits, particularly in the case of
   video models that output to specific resolutions. This places an upper limit
   on the width of the image input. Both `maxWidth` and `maxHeight` must be
   specified before this feature will work. Image aspect ratio will always be
   preserved.
-* `maxHeight` **(img2img and img2vid workflows only)** Some workflows based on
+- `maxHeight` **(img2img and img2vid workflows only)** Some workflows based on
   existing imagery may have resolution limits, particularly in the case of
   video models that output to specific resolutions. This places an upper limit
   on the height of the image input. Both `maxWidth` and `maxHeight` must be
@@ -386,20 +396,17 @@ even if it's numeric. Let's look at two examples:
 
 ```json
 {
-   // ...
-   "6": {
+  // ...
+  "6": {
     "inputs": {
       "text": "{{{ prompt }}}",
-      "clip": [
-        "4",
-        1
-      ]
+      "clip": ["4", 1]
     },
     "class_type": "CLIPTextEncode",
     "_meta": {
       "title": "CLIP Text Encode (Prompt)"
     }
-  },
+  }
   // ...
 }
 ```
@@ -408,8 +415,8 @@ even if it's numeric. Let's look at two examples:
 
 ```json
 {
-   // ...
-   "10": {
+  // ...
+  "10": {
     "inputs": {
       "noise_seed": "{{{ seed }}}",
       "steps": "{{{ steps }}}",
@@ -428,28 +435,16 @@ even if it's numeric. Let's look at two examples:
       "previews": "default",
       "tile_sample": false,
       "tile_size": 1024,
-      "model": [
-        "4",
-        0
-      ],
-      "positive": [
-        "6",
-        0
-      ],
-      "negative": [
-        "100",
-        0
-      ],
-      "latent_image": [
-        "5",
-        0
-      ]
+      "model": ["4", 0],
+      "positive": ["6", 0],
+      "negative": ["100", 0],
+      "latent_image": ["5", 0]
     },
     "class_type": "SwarmKSampler",
     "_meta": {
       "title": "SwarmKSampler"
     }
-  },
+  }
   // ...
 }
 ```

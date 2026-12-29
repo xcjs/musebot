@@ -91,13 +91,13 @@ src/services/clients/llm/
 
 ### Components
 
-| Component                       | Responsibility                                                                                                                                                                                                                      |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ILlmClient`                    | Same method surface as today's `OllamaClient`: `host`, `model`, `generate`, `generateStructured`, `sendMessage`, `sendMessageAndGetStream`, `embed`, `embedBatch`, `interpretImages`, `free`, `isModelLoaded`, `waitForModelUnload`, `hasVisionCapability`. Consumers switch from `OllamaClient` to `ILlmClient`. |
-| `LlmClient`                     | Concrete implementation. Constructor picks one random host + one random model (as today). All protocol methods use direct `fetch` against `{url}/v1/*` with `Authorization: Bearer <token>` when a token is present. All lifecycle methods delegate to the host's strategy. |
-| `LlmHostFlavorRegistry`         | Singleton per bot container. Probes each configured host once at startup. Classification is **priority-ordered** to handle overlapping endpoints (llama.cpp router also answers `/props`): 1. `GET /api/ps` → 200 ⇒ `ollama`; 2. `GET /models` (non-`/v1`) → 200 ⇒ `llamacpp-router`; 3. `GET /props` → 200 ⇒ `llamacpp-single`; 4. else ⇒ `generic`. Also resolves `isLocal` (see below). Caches `host → {flavor, isLocal}`. Needed because `llmClient` is transient — each access constructs a new instance with a new random host, so probing must happen once, up front. |
-| `ILlmLifecycleStrategy`         | `free()`, `isModelLoaded()`, `waitForModelUnload(intervalMs?)`, `getContextWindow()`, `hasVisionCapability(model?)` — all per-host.                                                                                                                                                  |
-| Four strategy classes           | See Lifecycle Strategies section.                                                                                                                                                                                                     |
+| Component               | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ILlmClient`            | Same method surface as today's `OllamaClient`: `host`, `model`, `generate`, `generateStructured`, `sendMessage`, `sendMessageAndGetStream`, `embed`, `embedBatch`, `interpretImages`, `free`, `isModelLoaded`, `waitForModelUnload`, `hasVisionCapability`. Consumers switch from `OllamaClient` to `ILlmClient`.                                                                                                                                                                                                                                                            |
+| `LlmClient`             | Concrete implementation. Constructor picks one random host + one random model (as today). All protocol methods use direct `fetch` against `{url}/v1/*` with `Authorization: Bearer <token>` when a token is present. All lifecycle methods delegate to the host's strategy.                                                                                                                                                                                                                                                                                                  |
+| `LlmHostFlavorRegistry` | Singleton per bot container. Probes each configured host once at startup. Classification is **priority-ordered** to handle overlapping endpoints (llama.cpp router also answers `/props`): 1. `GET /api/ps` → 200 ⇒ `ollama`; 2. `GET /models` (non-`/v1`) → 200 ⇒ `llamacpp-router`; 3. `GET /props` → 200 ⇒ `llamacpp-single`; 4. else ⇒ `generic`. Also resolves `isLocal` (see below). Caches `host → {flavor, isLocal}`. Needed because `llmClient` is transient — each access constructs a new instance with a new random host, so probing must happen once, up front. |
+| `ILlmLifecycleStrategy` | `free()`, `isModelLoaded()`, `waitForModelUnload(intervalMs?)`, `getContextWindow()`, `hasVisionCapability(model?)` — all per-host.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Four strategy classes   | See Lifecycle Strategies section.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ### Why a registry is needed
 
@@ -132,7 +132,7 @@ each transient client construction is cheap and deterministic.
   optional per host.
 - **`IConfigurationService` renames:** `ollamaHosts: URL[]` →
   `llmHosts: ILlmHost[]` where `ILlmHost = { url: URL, token: string | null,
-  isLocal: boolean | null }` (registry fills `isLocal`); `ollamaModels` →
+isLocal: boolean | null }` (registry fills `isLocal`); `ollamaModels` →
   `llmModels`; `ollamaSystemPrompt` → `llmSystemPrompt`; `ollamaStreamsResponse`
   → `llmStreamsResponse`; `ollamaEmbeddingModel` → `llmEmbeddingModel`;
   `ollamaTopK` → `llmTopK`; `ollamaContextWindow` → `llmContextWindow`;
@@ -152,15 +152,15 @@ each transient client construction is cheap and deterministic.
 
 ### Neutral DTOs (new, under `models/`)
 
-| New type                  | Replaces                | Shape & notes                                                                                                                                                                        |
-| ------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `LlmRole`                 | `OllamaRole`            | string enum: `user` / `system` / `assistant`. Value-compatible.                                                                                                                         |
-| `LlmMessage`              | `Message`               | `{ role: LlmRole, content: string, images?: string[] (base64) }` — internal canonical form. Converted to OpenAI content parts only at the wire layer inside `LlmClient`.                |
-| `LlmGenerateResult`       | `GenerateResponse`      | `{ content: string, totalTokens?, promptTokens?, completionTokens?, tokensPerSecond? }` — populated from OpenAI `usage` when present.                                                    |
-| `LlmChatResult`           | `ChatResponse`          | `{ message: LlmMessage, totalTokens?, promptTokens?, completionTokens? }` — `.message.content` preserved so reply-service logic translates nearly unchanged.                              |
-| `LlmStreamChunk`          | streamed `ChatResponse` | `{ content: string, done: boolean, promptTokens?, completionTokens? }` — usage only guaranteed on the final chunk (`stream_options: { include_usage: true }`).                          |
-| `LlmEmbeddingResult`      | embed response          | Internal wire DTO for `POST /v1/embeddings` (`data[].embedding` in input order). The public `embed`/`embedBatch` API keeps plain `number[]` / `number[][]` returns.                                    |
-| `LlmStructuredRequestData` | `IStructuredRequestData`| `{ systemPrompt: string, schema: object }`; wire format: `response_format: { type: 'json_schema', json_schema: { name: 'result', schema } }`.                                          |
+| New type                   | Replaces                 | Shape & notes                                                                                                                                                            |
+| -------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `LlmRole`                  | `OllamaRole`             | string enum: `user` / `system` / `assistant`. Value-compatible.                                                                                                          |
+| `LlmMessage`               | `Message`                | `{ role: LlmRole, content: string, images?: string[] (base64) }` — internal canonical form. Converted to OpenAI content parts only at the wire layer inside `LlmClient`. |
+| `LlmGenerateResult`        | `GenerateResponse`       | `{ content: string, totalTokens?, promptTokens?, completionTokens?, tokensPerSecond? }` — populated from OpenAI `usage` when present.                                    |
+| `LlmChatResult`            | `ChatResponse`           | `{ message: LlmMessage, totalTokens?, promptTokens?, completionTokens? }` — `.message.content` preserved so reply-service logic translates nearly unchanged.             |
+| `LlmStreamChunk`           | streamed `ChatResponse`  | `{ content: string, done: boolean, promptTokens?, completionTokens? }` — usage only guaranteed on the final chunk (`stream_options: { include_usage: true }`).           |
+| `LlmEmbeddingResult`       | embed response           | Internal wire DTO for `POST /v1/embeddings` (`data[].embedding` in input order). The public `embed`/`embedBatch` API keeps plain `number[]` / `number[][]` returns.      |
+| `LlmStructuredRequestData` | `IStructuredRequestData` | `{ systemPrompt: string, schema: object }`; wire format: `response_format: { type: 'json_schema', json_schema: { name: 'result', schema } }`.                            |
 
 All consumers keep receiving `IHttpExchange<Req, Resp>` envelopes with the
 neutral types — `IHttpExchange` itself is untouched.
@@ -205,12 +205,12 @@ interface ILlmLifecycleStrategy {
 }
 ```
 
-| Strategy                          | `free()`                              | `isModelLoaded()` / wait                                            | Context window                                      | Vision                                            |
-| --------------------------------- | ------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------- |
-| `OllamaLifecycleStrategy`         | `POST /api/generate` `keep_alive: 0` | `GET /api/ps` poll until model absent                               | `POST /api/show` → `model_info['*.context_length']` | `/api/show` capabilities `includes('vision')`      |
-| `LlamaCppRouterLifecycleStrategy` | `POST /models/unload` `{"model": n}`  | `GET /models` poll until `status.value === 'unloaded'`                | `null`                                              | config `llmVisionModels` contains model            |
-| `LlamaCppSingleLifecycleStrategy`  | no-op (`true`; nothing can force it)  | `GET /props` poll until `is_sleeping === true`                        | `null`                                              | config `llmVisionModels` contains model            |
-| `NullLifecycleStrategy`           | no-op `true`                          | `false` — wait returns immediately (nothing local to wait out)     | `null`                                              | config `llmVisionModels` contains model            |
+| Strategy                          | `free()`                             | `isModelLoaded()` / wait                                       | Context window                                      | Vision                                        |
+| --------------------------------- | ------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------- | --------------------------------------------- |
+| `OllamaLifecycleStrategy`         | `POST /api/generate` `keep_alive: 0` | `GET /api/ps` poll until model absent                          | `POST /api/show` → `model_info['*.context_length']` | `/api/show` capabilities `includes('vision')` |
+| `LlamaCppRouterLifecycleStrategy` | `POST /models/unload` `{"model": n}` | `GET /models` poll until `status.value === 'unloaded'`         | `null`                                              | config `llmVisionModels` contains model       |
+| `LlamaCppSingleLifecycleStrategy` | no-op (`true`; nothing can force it) | `GET /props` poll until `is_sleeping === true`                 | `null`                                              | config `llmVisionModels` contains model       |
+| `NullLifecycleStrategy`           | no-op `true`                         | `false` — wait returns immediately (nothing local to wait out) | `null`                                              | config `llmVisionModels` contains model       |
 
 **Selection logic** (in `LlmClient` constructor, from registry results):
 
@@ -272,24 +272,24 @@ Detection results are logged at startup.
 
 ### Client layer
 
-| Today                                              | After                                                                |
-| -------------------------------------------------- | -------------------------------------------------------------------- |
-| `ollama/OllamaClient`                              | `ILlmClient` + `LlmClient`                                              |
-| `ollama/constants/OllamaConstants`                 | `LlmConstants` (temperature defaults unchanged)                      |
-| `ollama/enums/OllamaRole`                          | `LlmRole`                                                             |
-| ollama-js DTO imports (~25 files)                  | `models/` neutral DTOs                                                |
-| —                                                  | `lifecycle/` (interface + 4 strategies) + `LlmHostFlavorRegistry`      |
-| `ollama/tasks/OllamaBaseTask`                      | `LlmBaseTask` (channel prefix `ResourceType.LargeLanguageModel` unchanged) |
-| `.../OllamaMessageTask`                            | `LlmMessageTask`                                                     |
-| `.../OllamaGenerateTask`                           | `LlmGenerateTask`                                                    |
-| `.../OllamaGenerateStructuredTask`                 | `LlmGenerateStructuredTask`                                          |
-| `.../OllamaEmojiReactionTask`                      | `LlmEmojiReactionTask`                                                |
-| `.../OllamaEmbedTask`                              | `LlmEmbedTask`                                                       |
-| `.../OllamaTaskChannelPostProcessor`               | `LlmTaskChannelPostProcessor`                                         |
-| `chat/discord/ollama/OllamaReplyService`          | `LlmReplyService`                                                     |
-| `chat/discord/ollama/OllamaStreamingReplyService`  | `LlmStreamingReplyService`                                            |
-| `DiscordOllamaContextMessageFactory`              | `DiscordLlmContextMessageFactory`                                     |
-| `services.ollamaClient` (transient)               | `services.llmClient` (transient)                                     |
+| Today                                             | After                                                                      |
+| ------------------------------------------------- | -------------------------------------------------------------------------- |
+| `ollama/OllamaClient`                             | `ILlmClient` + `LlmClient`                                                 |
+| `ollama/constants/OllamaConstants`                | `LlmConstants` (temperature defaults unchanged)                            |
+| `ollama/enums/OllamaRole`                         | `LlmRole`                                                                  |
+| ollama-js DTO imports (~25 files)                 | `models/` neutral DTOs                                                     |
+| —                                                 | `lifecycle/` (interface + 4 strategies) + `LlmHostFlavorRegistry`          |
+| `ollama/tasks/OllamaBaseTask`                     | `LlmBaseTask` (channel prefix `ResourceType.LargeLanguageModel` unchanged) |
+| `.../OllamaMessageTask`                           | `LlmMessageTask`                                                           |
+| `.../OllamaGenerateTask`                          | `LlmGenerateTask`                                                          |
+| `.../OllamaGenerateStructuredTask`                | `LlmGenerateStructuredTask`                                                |
+| `.../OllamaEmojiReactionTask`                     | `LlmEmojiReactionTask`                                                     |
+| `.../OllamaEmbedTask`                             | `LlmEmbedTask`                                                             |
+| `.../OllamaTaskChannelPostProcessor`              | `LlmTaskChannelPostProcessor`                                              |
+| `chat/discord/ollama/OllamaReplyService`          | `LlmReplyService`                                                          |
+| `chat/discord/ollama/OllamaStreamingReplyService` | `LlmStreamingReplyService`                                                 |
+| `DiscordOllamaContextMessageFactory`              | `DiscordLlmContextMessageFactory`                                          |
+| `services.ollamaClient` (transient)               | `services.llmClient` (transient)                                           |
 
 **Not renamed:** `LlmChatMessage`, factory method names
 (`getLlmGenerateTask` etc. — already neutral), `ContextMessage`,
@@ -317,7 +317,7 @@ changes).
 - `FeatureService` — probes via `ILlmClient.hasVisionCapability`.
 - `GenerativeAiChannelPostProcessor` — frees via `ILlmClient.free`.
 - `GenerativeChatClient` — `IContextMessageFactory<DiscordMessage,
-  LlmMessage>`; system prompt via renamed config accessors.
+LlmMessage>`; system prompt via renamed config accessors.
 - Filters (`DiscordMemoryInputFilter`, `DiscordCodeBlockExtractFilter`) and
   `IMemoryService` — re-typed to `LlmMessage`.
 
@@ -339,7 +339,7 @@ changes).
 
 - **`LlmClient.test.ts`** (replaces `OllamaClient.test.ts`): mock
   `global.fetch`. Asserts `/v1/chat/completions` bodies, `Authorization:
-  Bearer` header injection, SSE stream parsing (mock `ReadableStream` of
+Bearer` header injection, SSE stream parsing (mock `ReadableStream` of
   `data:` lines), embeddings mapping, structured `response_format`,
   `interpretImages` single-user-message chat completions. No module mock
   needed — the `ollama` package is gone.

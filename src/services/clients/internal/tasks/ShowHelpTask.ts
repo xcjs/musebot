@@ -1,11 +1,21 @@
-﻿import { Attachment, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+﻿import {
+  Attachment,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 
 import { IHelpService } from '../../../help/IHelpService.js';
-import { IBotServiceContainer } from "../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../IBotServiceContainer.js';
 import { BaseTask } from '../../../tasks/models/BaseTask.js';
 import { IReplyService } from '../../chat/IReplyService.js';
 
-type DiscordReplyService = IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+>;
 
 export class ShowHelpTask extends BaseTask<void> {
   get taskChannel(): string {
@@ -27,6 +37,10 @@ export class ShowHelpTask extends BaseTask<void> {
   }
 
   async process(): Promise<void> {
-    await this.#replyService.reply(this.#interaction, { content: await this.#helpService.buildHelpArticle(this.#interaction) }, false);
+    await this.#replyService.reply(
+      this.#interaction,
+      { content: await this.#helpService.buildHelpArticle(this.#interaction) },
+      false
+    );
   }
 }

@@ -15,7 +15,9 @@ export class ModelsCatalog {
 
     const contextLength = entry?.context_length;
 
-    return typeof contextLength === 'number' && Number.isFinite(contextLength) ? contextLength : null;
+    return typeof contextLength === 'number' && Number.isFinite(contextLength)
+      ? contextLength
+      : null;
   }
 
   async inputModalities(model: string): Promise<string[] | null> {
@@ -26,14 +28,18 @@ export class ModelsCatalog {
       return null;
     }
 
-    const modalities = (Array.isArray(rawModalities) ? rawModalities : rawModalities.split(/\s+/))
-      .filter(modality => modality.length > 0)
-      .map(modality => modality.toLowerCase());
+    const modalities = (
+      Array.isArray(rawModalities) ? rawModalities : rawModalities.split(/\s+/)
+    )
+      .filter((modality) => modality.length > 0)
+      .map((modality) => modality.toLowerCase());
 
     return modalities.length > 0 ? modalities : null;
   }
 
-  async #fetchModelEntry(model: string): Promise<OpenAiModelsEntry | undefined> {
+  async #fetchModelEntry(
+    model: string
+  ): Promise<OpenAiModelsEntry | undefined> {
     const headers: Record<string, string> = {};
     if (this.#token !== null) {
       headers['Authorization'] = `Bearer ${this.#token}`;
@@ -44,8 +50,8 @@ export class ModelsCatalog {
       return undefined;
     }
 
-    const payload = await response.json() as OpenAiModelsResponse;
+    const payload = (await response.json()) as OpenAiModelsResponse;
 
-    return payload.data?.find(entry => entry.id === model);
+    return payload.data?.find((entry) => entry.id === model);
   }
 }

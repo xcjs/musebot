@@ -1,7 +1,14 @@
-﻿import { Attachment, BaseMessageOptions, ButtonInteraction, Message, MessageReaction, User } from 'discord.js';
+﻿import {
+  Attachment,
+  BaseMessageOptions,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+  User,
+} from 'discord.js';
 
 import { ContentType } from '../../../../../enums/ContentType.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { IReplyService } from '../../IReplyService.js';
 import { DiscordAttachmentService } from '../services/DiscordAttachmentService.js';
 import { DiscordMentionService } from '../services/DiscordMentionService.js';
@@ -9,7 +16,12 @@ import { DiscordMessageExtractor } from '../services/DiscordMessageExtractor.js'
 import { DiscordReplyFilter } from './DiscordReplyFilter.js';
 import { DiscordReplySender } from './DiscordReplySender.js';
 
-export class DiscordReplyService implements IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction> {
+export class DiscordReplyService implements IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+> {
   readonly #filter: DiscordReplyFilter;
   readonly #sender: DiscordReplySender;
   readonly #mentionService: DiscordMentionService;
@@ -36,7 +48,9 @@ export class DiscordReplyService implements IReplyService<Message, MessageReacti
     await this.#sender.reply(interaction, reply, isEdit);
   }
 
-  async replyWithError(interaction: Message | ButtonInteraction): Promise<void> {
+  async replyWithError(
+    interaction: Message | ButtonInteraction
+  ): Promise<void> {
     return this.#sender.replyWithError(interaction);
   }
 
@@ -44,7 +58,11 @@ export class DiscordReplyService implements IReplyService<Message, MessageReacti
     const botMention = this.mention(message.client.user) ?? '';
     const botRoleMention = this.#getBotRoleMention(message) ?? '';
 
-    return this.#mentionService.getMessageWithoutBotMentions(message.content, botMention, botRoleMention);
+    return this.#mentionService.getMessageWithoutBotMentions(
+      message.content,
+      botMention,
+      botRoleMention
+    );
   }
 
   mention(user: User | null | undefined): string {
@@ -67,7 +85,10 @@ export class DiscordReplyService implements IReplyService<Message, MessageReacti
     interaction: Message | ButtonInteraction,
     contentTypes: ContentType[] | undefined
   ): Attachment[] {
-    return this.#attachmentService.getAttachmentsByType(interaction, contentTypes ?? []);
+    return this.#attachmentService.getAttachmentsByType(
+      interaction,
+      contentTypes ?? []
+    );
   }
 
   getAudioAttachments(interaction: Message | ButtonInteraction): Attachment[] {
@@ -86,16 +107,26 @@ export class DiscordReplyService implements IReplyService<Message, MessageReacti
     return this.#attachmentService.getJsonAttachments(interaction);
   }
 
-  getAttachmentsByName(interaction: Message | ButtonInteraction, name: string): Attachment[] {
+  getAttachmentsByName(
+    interaction: Message | ButtonInteraction,
+    name: string
+  ): Attachment[] {
     return this.#attachmentService.getAttachmentsByName(interaction, name);
   }
 
-  async getAttachedImagesAsBase64(interaction: Message | ButtonInteraction): Promise<string[]> {
+  async getAttachedImagesAsBase64(
+    interaction: Message | ButtonInteraction
+  ): Promise<string[]> {
     return this.#attachmentService.getAttachedImagesAsBase64(interaction);
   }
 
   #getBotRoleMention(message: Message): string | null {
-    const botRole = message.guild?.members.resolve(message.client.user)?.roles.botRole || null;
-    return message.mentions.roles.find(x => x.id === botRole?.id)?.toString() ?? null;
+    const botRole =
+      message.guild?.members.resolve(message.client.user)?.roles.botRole ||
+      null;
+    return (
+      message.mentions.roles.find((x) => x.id === botRole?.id)?.toString() ??
+      null
+    );
   }
 }

@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { BotMode } from '../../../../enums/BotMode.js';
 import { NodeEnvironment } from '../../../../enums/NodeEnvironment.js';
@@ -37,7 +44,9 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockConfigurationService(overrides: Partial<IConfigurationService> = {}): IConfigurationService {
+function createMockConfigurationService(
+  overrides: Partial<IConfigurationService> = {}
+): IConfigurationService {
   return {
     packageName: 'musebot',
     version: '9.0.12',
@@ -96,7 +105,10 @@ function createMockConfigurationService(overrides: Partial<IConfigurationService
   };
 }
 
-function createMockServices(config: IConfigurationService, logger: jest.Mocked<ILogger>): IBotServiceContainer {
+function createMockServices(
+  config: IConfigurationService,
+  logger: jest.Mocked<ILogger>
+): IBotServiceContainer {
   return {
     configurationService: config,
     agentMediaStore: null as never,
@@ -132,19 +144,44 @@ function createMockServices(config: IConfigurationService, logger: jest.Mocked<I
     llmReplyService: null as never,
     llmStreamingReplyService: null as never,
     actionRowBuilderFactory: null as never,
-    getChatMessageFilters: () => [], getInputChatMessageFilters: () => [],
-    getChatMessageFactory: () => null as never, getLlmChatMessageFactory: () => null as never, getMemoryService: () => null as never,
+    getChatMessageFilters: () => [],
+    getInputChatMessageFilters: () => [],
+    getChatMessageFactory: () => null as never,
+    getLlmChatMessageFactory: () => null as never,
+    getMemoryService: () => null as never,
   };
 }
 
-function createDeviceStats(vramTotal: number, vramFree: number): { name: string; type: string; index: number; vram_total: number; vram_free: number; torch_vram_total: number; torch_vram_free: number } {
-  return { name: 'cuda:0', type: 'cuda', index: 0, vram_total: vramTotal, vram_free: vramFree, torch_vram_total: vramTotal, torch_vram_free: vramFree };
+function createDeviceStats(
+  vramTotal: number,
+  vramFree: number
+): {
+  name: string;
+  type: string;
+  index: number;
+  vram_total: number;
+  vram_free: number;
+  torch_vram_total: number;
+  torch_vram_free: number;
+} {
+  return {
+    name: 'cuda:0',
+    type: 'cuda',
+    index: 0,
+    vram_total: vramTotal,
+    vram_free: vramFree,
+    torch_vram_total: vramTotal,
+    torch_vram_free: vramFree,
+  };
 }
 
 describe('ComfyUiClient', () => {
   let mockConfig: IConfigurationService;
   let mockLogger: jest.Mocked<ILogger>;
-  let mockExtendedClient: { free: jest.Mock<() => Promise<boolean>>; getSystemStats: jest.Mock<() => Promise<unknown>> };
+  let mockExtendedClient: {
+    free: jest.Mock<() => Promise<boolean>>;
+    getSystemStats: jest.Mock<() => Promise<unknown>>;
+  };
   let client: ComfyUiClient;
 
   beforeEach((): void => {
@@ -154,7 +191,9 @@ describe('ComfyUiClient', () => {
       free: jest.fn<() => Promise<boolean>>(),
       getSystemStats: jest.fn<() => Promise<unknown>>(),
     };
-    (ExtendedComfyUIClient as unknown as jest.Mock).mockImplementation(() => mockExtendedClient);
+    (ExtendedComfyUIClient as unknown as jest.Mock).mockImplementation(
+      () => mockExtendedClient
+    );
 
     client = new ComfyUiClient(createMockServices(mockConfig, mockLogger));
   });
@@ -208,7 +247,8 @@ describe('ComfyUiClient', () => {
 
   describe('constructor', () => {
     it('should use a unique ComfyUI client id for each client instance', (): void => {
-      const calls = (ExtendedComfyUIClient as unknown as jest.Mock).mock.calls as [string, string][];
+      const calls = (ExtendedComfyUIClient as unknown as jest.Mock).mock
+        .calls as [string, string][];
 
       new ComfyUiClient(createMockServices(mockConfig, mockLogger));
 

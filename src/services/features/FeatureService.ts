@@ -40,24 +40,37 @@ export class FeatureService implements IFeatureService {
       await registry.probeHost(host);
     }
 
-    if (this.#configurationService.llmHosts.length > 0
-      && this.#configurationService.llmModels.length > 0) {
-        this.#logger.info(`${SupportedFeature.Txt2Txt} supported.`);
-        this.#supportedFeatures.push(SupportedFeature.Txt2Txt);
+    if (
+      this.#configurationService.llmHosts.length > 0 &&
+      this.#configurationService.llmModels.length > 0
+    ) {
+      this.#logger.info(`${SupportedFeature.Txt2Txt} supported.`);
+      this.#supportedFeatures.push(SupportedFeature.Txt2Txt);
 
-        await this.#probeInputCapability(SupportedFeature.Vision, LlmModality.Image);
-        await this.#probeInputCapability(SupportedFeature.AudioInput, LlmModality.Audio);
-        await this.#probeInputCapability(SupportedFeature.VideoInput, LlmModality.Video);
+      await this.#probeInputCapability(
+        SupportedFeature.Vision,
+        LlmModality.Image
+      );
+      await this.#probeInputCapability(
+        SupportedFeature.AudioInput,
+        LlmModality.Audio
+      );
+      await this.#probeInputCapability(
+        SupportedFeature.VideoInput,
+        LlmModality.Video
+      );
     }
 
     // LTM gate widened to agent mode (builder check): the /memory consent
     // flow is mode-independent, so the agent's memory_/* tools reuse it.
-    if ((this.#configurationService.botFunction === BotMode.Chat
-      || this.#configurationService.botFunction === BotMode.Agent)
-      && this.#configurationService.llmHosts.length > 0
-      && this.#configurationService.llmEmbeddingModel !== null) {
-        this.#logger.info(`${SupportedFeature.LongTermMemory} supported.`);
-        this.#supportedFeatures.push(SupportedFeature.LongTermMemory);
+    if (
+      (this.#configurationService.botFunction === BotMode.Chat ||
+        this.#configurationService.botFunction === BotMode.Agent) &&
+      this.#configurationService.llmHosts.length > 0 &&
+      this.#configurationService.llmEmbeddingModel !== null
+    ) {
+      this.#logger.info(`${SupportedFeature.LongTermMemory} supported.`);
+      this.#supportedFeatures.push(SupportedFeature.LongTermMemory);
     }
 
     if (!this.#workflowService.hasWorkflows) {
@@ -65,8 +78,8 @@ export class FeatureService implements IFeatureService {
     }
 
     if (this.#configurationService.comfyUiHosts.length > 0) {
-      for(const feature of Object.values(SupportedFeature)) {
-        if(this.#workflowService.hasWorkflowType(feature)) {
+      for (const feature of Object.values(SupportedFeature)) {
+        if (this.#workflowService.hasWorkflowType(feature)) {
           this.#logger.info(`${feature} supported.`);
           this.#supportedFeatures.push(feature);
         }
@@ -74,7 +87,10 @@ export class FeatureService implements IFeatureService {
     }
   }
 
-  async #probeInputCapability(feature: SupportedFeature, modality: LlmModality): Promise<void> {
+  async #probeInputCapability(
+    feature: SupportedFeature,
+    modality: LlmModality
+  ): Promise<void> {
     const models = this.#configurationService.llmModels;
 
     for (const model of models) {
@@ -83,12 +99,17 @@ export class FeatureService implements IFeatureService {
         const hasModality = await client.hasInputModality(model, modality);
 
         if (hasModality) {
-          this.#logger.info(`${feature} supported (model '${model}' on host '${client.host}').`);
+          this.#logger.info(
+            `${feature} supported (model '${model}' on host '${client.host}').`
+          );
           this.#supportedFeatures.push(feature);
           return;
         }
       } catch (error) {
-        this.#logger.warn(`Failed to probe ${modality} input capability for model '${model}':`, error);
+        this.#logger.warn(
+          `Failed to probe ${modality} input capability for model '${model}':`,
+          error
+        );
       }
     }
 

@@ -13,14 +13,21 @@ function createMockLogger(): ILogger {
     success: jest.fn(),
     warn: jest.fn(),
     error: jest.fn(),
-    fatal: jest.fn()
+    fatal: jest.fn(),
   };
 }
 
-function mockResponse(body: string, contentType?: string, status: number = 200): void {
+function mockResponse(
+  body: string,
+  contentType?: string,
+  status: number = 200
+): void {
   const payload = contentType === undefined ? Buffer.from(body) : body;
-  const headers = contentType === undefined ? undefined : { 'content-type': contentType };
-  jest.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(payload, { status, headers }));
+  const headers =
+    contentType === undefined ? undefined : { 'content-type': contentType };
+  jest
+    .spyOn(global, 'fetch')
+    .mockResolvedValueOnce(new Response(payload, { status, headers }));
 }
 
 afterEach((): void => {
@@ -37,7 +44,9 @@ describe('WebContentService.fetchResource', () => {
       'text/html; charset=utf-8'
     );
 
-    const outcome = await new WebContentService(createMockLogger()).fetchResource(url);
+    const outcome = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
 
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
@@ -47,9 +56,14 @@ describe('WebContentService.fetchResource', () => {
   });
 
   it('pretty-prints JSON and uses its title field', async (): Promise<void> => {
-    mockResponse(JSON.stringify({ title: 'API result', items: [1, 2] }), 'application/json');
+    mockResponse(
+      JSON.stringify({ title: 'API result', items: [1, 2] }),
+      'application/json'
+    );
 
-    const outcome = await new WebContentService(createMockLogger()).fetchResource(url);
+    const outcome = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
 
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
@@ -61,13 +75,15 @@ describe('WebContentService.fetchResource', () => {
 
   it('extracts RSS feed entries as readable XML text', async (): Promise<void> => {
     mockResponse(
-      '<rss version="2.0"><channel><title>News</title>'
-        + '<item><title>First item</title><link>https://example.com/one</link><description>Item summary</description></item>'
-        + '</channel></rss>',
+      '<rss version="2.0"><channel><title>News</title>' +
+        '<item><title>First item</title><link>https://example.com/one</link><description>Item summary</description></item>' +
+        '</channel></rss>',
       'application/rss+xml'
     );
 
-    const outcome = await new WebContentService(createMockLogger()).fetchResource(url);
+    const outcome = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
 
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
@@ -81,7 +97,9 @@ describe('WebContentService.fetchResource', () => {
   it('returns plain text with a Markdown heading title', async (): Promise<void> => {
     mockResponse('# Notes\n\nPlain body text.', 'text/markdown');
 
-    const outcome = await new WebContentService(createMockLogger()).fetchResource(url);
+    const outcome = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
 
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
@@ -94,7 +112,9 @@ describe('WebContentService.fetchResource', () => {
   it('sniffs JSON when the server omits a content type', async (): Promise<void> => {
     mockResponse('{"hello":"world"}');
 
-    const outcome = await new WebContentService(createMockLogger()).fetchResource(url);
+    const outcome = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
 
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
@@ -105,24 +125,33 @@ describe('WebContentService.fetchResource', () => {
   it('reports unsupported binary content types with a binary-mode hint', async (): Promise<void> => {
     mockResponse('%PDF-1.7', 'application/pdf');
 
-    const outcome = await new WebContentService(createMockLogger()).fetchResource(url);
+    const outcome = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
 
     expect(outcome).toEqual({
       ok: false,
-      reason: 'Unsupported content type: application/pdf (use binary=true to download it)'
+      reason:
+        'Unsupported content type: application/pdf (use binary=true to download it)',
     });
   });
 
   it('reports HTTP failures and oversized responses', async (): Promise<void> => {
     mockResponse('missing', 'text/html', 404);
-    const missing = await new WebContentService(createMockLogger()).fetchResource(url);
+    const missing = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
     expect(missing).toEqual({ ok: false, reason: 'HTTP 404' });
 
-    jest.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('small', {
-      status: 200,
-      headers: { 'content-type': 'text/plain', 'content-length': '3000000' }
-    }));
-    const tooLarge = await new WebContentService(createMockLogger()).fetchResource(url);
+    jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+      new Response('small', {
+        status: 200,
+        headers: { 'content-type': 'text/plain', 'content-length': '3000000' },
+      })
+    );
+    const tooLarge = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
     expect(tooLarge.ok).toBe(false);
     if ('reason' in tooLarge) {
       expect(tooLarge.reason).toContain('2000000');
@@ -130,9 +159,15 @@ describe('WebContentService.fetchResource', () => {
   });
 
   it('reports timeouts distinctly', async (): Promise<void> => {
-    jest.spyOn(global, 'fetch').mockRejectedValueOnce(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValueOnce(
+        Object.assign(new Error('aborted'), { name: 'AbortError' })
+      );
 
-    const outcome = await new WebContentService(createMockLogger()).fetchResource(url);
+    const outcome = await new WebContentService(
+      createMockLogger()
+    ).fetchResource(url);
 
     expect(outcome).toEqual({ ok: false, reason: 'Request timed out' });
   });
@@ -141,7 +176,10 @@ describe('WebContentService.fetchResource', () => {
     mockResponse('plain text', 'text/plain');
     const service = new WebContentService(createMockLogger());
 
-    expect(await service.fetchContent(url)).toMatchObject({ url, content: 'plain text' });
+    expect(await service.fetchContent(url)).toMatchObject({
+      url,
+      content: 'plain text',
+    });
 
     mockResponse('nope', 'application/pdf');
     expect(await service.fetchContent(url)).toBeNull();

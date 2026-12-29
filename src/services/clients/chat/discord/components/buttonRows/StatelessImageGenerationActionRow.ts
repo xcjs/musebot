@@ -1,13 +1,16 @@
 ﻿import { ActionRowBuilder, ButtonBuilder } from 'discord.js';
 
-import { IBotServiceContainer } from "../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../IBotServiceContainer.js';
 import { BaseComponent } from '../BaseComponent.js';
 import { HelpButton } from '../buttons/HelpButton.js';
 import { RandomizeButton } from '../buttons/images/RandomizeButton.js';
 import { IActionRowBuilderFactory } from '../IActionRowBuilderFactory.js';
 import { IActionRows } from './IActionRows.js';
 
-export class StatelessImageGenerationActionRow extends BaseComponent<ActionRowBuilder<ButtonBuilder>[]> implements IActionRows {
+export class StatelessImageGenerationActionRow
+  extends BaseComponent<ActionRowBuilder<ButtonBuilder>[]>
+  implements IActionRows
+{
   #buttons: BaseComponent<ButtonBuilder>[] = [];
   get buttons(): BaseComponent<ButtonBuilder>[] {
     return this.#buttons;
@@ -32,7 +35,7 @@ export class StatelessImageGenerationActionRow extends BaseComponent<ActionRowBu
   override build(): ActionRowBuilder<ButtonBuilder>[] {
     const buttons: BaseComponent<ButtonBuilder>[] = [
       new RandomizeButton(this.#services),
-      new HelpButton(this.#services)
+      new HelpButton(this.#services),
     ];
 
     this.#buttons = buttons;

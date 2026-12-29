@@ -8,5 +8,5 @@ export enum ContentType {
   Mp4 = `${ContentTypeCategory.Video}/mp4`,
   Png = `${ContentTypeCategory.Image}/png`,
   Unknown = `${ContentTypeCategory.Application}/octet-stream`,
-  WebP = `${ContentTypeCategory.Image}/webp`
+  WebP = `${ContentTypeCategory.Image}/webp`,
 }

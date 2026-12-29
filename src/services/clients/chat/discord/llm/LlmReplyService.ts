@@ -25,10 +25,11 @@ export class LlmReplyService {
   async reply(
     message: Message,
     exchange: IHttpExchange<ILlmRequest, LlmChatResult>,
-    prependedText: string = ''): Promise<Message[]> {
+    prependedText: string = ''
+  ): Promise<Message[]> {
     const initialMessage: IChatMessage = {
       content: `${prependedText} ${exchange.response.message.content}`,
-      attachments: []
+      attachments: [],
     };
 
     let messages: IChatMessage[] = [initialMessage];

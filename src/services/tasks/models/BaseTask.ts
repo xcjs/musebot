@@ -147,21 +147,38 @@ export abstract class BaseTask<T> {
     this.#onFailure?.(error);
   }
 
-  protected companionChannelNames(resourceType: ResourceType, resourceUrl: URL): string[] {
-    return getCompanionChannelNames(this.parallelizationStrategy, resourceType, resourceUrl);
+  protected companionChannelNames(
+    resourceType: ResourceType,
+    resourceUrl: URL
+  ): string[] {
+    return getCompanionChannelNames(
+      this.parallelizationStrategy,
+      resourceType,
+      resourceUrl
+    );
   }
 
-  protected isCompanionChannelBusy(resourceType: ResourceType, resourceUrl: URL): boolean {
+  protected isCompanionChannelBusy(
+    resourceType: ResourceType,
+    resourceUrl: URL
+  ): boolean {
     const ownChannel = this.taskChannel;
 
-    return this.companionChannelNames(resourceType, resourceUrl)
-      .some(name => name !== ownChannel && this.#taskQueue.isChannelActive(name));
+    return this.companionChannelNames(resourceType, resourceUrl).some(
+      (name) => name !== ownChannel && this.#taskQueue.isChannelActive(name)
+    );
   }
 
-  protected async waitForCompanionChannelDrain(resourceType: ResourceType, resourceUrl: URL, intervalMs: number = 1000): Promise<void> {
+  protected async waitForCompanionChannelDrain(
+    resourceType: ResourceType,
+    resourceUrl: URL,
+    intervalMs: number = 1000
+  ): Promise<void> {
     while (this.isCompanionChannelBusy(resourceType, resourceUrl)) {
-      this.logger.info(`A ${resourceType} response is currently in progress; waiting for it to finish.`);
-      await new Promise(resolve => setTimeout(resolve, intervalMs));
+      this.logger.info(
+        `A ${resourceType} response is currently in progress; waiting for it to finish.`
+      );
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
     }
   }
 

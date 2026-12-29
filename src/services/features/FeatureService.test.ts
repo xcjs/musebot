@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { createMockLogger, createMockServiceContainer } from '../../test-utils/mockBotServiceContainer.js';
+import {
+  createMockLogger,
+  createMockServiceContainer,
+} from '../../test-utils/mockBotServiceContainer.js';
 import { LlmModality } from '../clients/llm/enums/LlmModality.js';
 import type { ILlmHost } from '../clients/llm/models/ILlmHost.js';
 import type { IWorkflowService } from '../clients/media/comfy-ui/services/IWorkflowService.js';
@@ -17,7 +20,9 @@ function createMockRegistry(): { probeHost: jest.Mock } {
   return { probeHost: jest.fn() };
 }
 
-function createMockConfigurationService(overrides: Partial<IConfigurationService> = {}): IConfigurationService {
+function createMockConfigurationService(
+  overrides: Partial<IConfigurationService> = {}
+): IConfigurationService {
   return {
     packageName: 'musebot',
     version: '1.0.0',
@@ -173,17 +178,26 @@ describe('FeatureService', () => {
     });
 
     it('should add workflow features when comfyUiHosts and workflows are configured', async function (this: void): Promise<void> {
-      mockConfigurationService.comfyUiHosts = [new URL('http://localhost:8188')];
+      mockConfigurationService.comfyUiHosts = [
+        new URL('http://localhost:8188'),
+      ];
       mockWorkflowService.hasWorkflows = true;
-      mockHasWorkflowType.mockImplementation((feature: SupportedFeature): boolean => {
-        return feature === SupportedFeature.Txt2Img || feature === SupportedFeature.Txt2Vid;
-      });
+      mockHasWorkflowType.mockImplementation(
+        (feature: SupportedFeature): boolean => {
+          return (
+            feature === SupportedFeature.Txt2Img ||
+            feature === SupportedFeature.Txt2Vid
+          );
+        }
+      );
 
       await service.loadFeatures();
 
       expect(service.supportedFeatures).toContain(SupportedFeature.Txt2Img);
       expect(service.supportedFeatures).toContain(SupportedFeature.Txt2Vid);
-      expect(service.supportedFeatures).not.toContain(SupportedFeature.Txt2Music);
+      expect(service.supportedFeatures).not.toContain(
+        SupportedFeature.Txt2Music
+      );
     });
 
     it('should not add workflow features when comfyUiHosts is empty', async function (this: void): Promise<void> {
@@ -198,11 +212,15 @@ describe('FeatureService', () => {
     it('should add both Txt2Txt and workflow features together', async function (this: void): Promise<void> {
       mockConfigurationService.llmHosts = [createTestHost()];
       mockConfigurationService.llmModels = ['llama3'];
-      mockConfigurationService.comfyUiHosts = [new URL('http://localhost:8188')];
+      mockConfigurationService.comfyUiHosts = [
+        new URL('http://localhost:8188'),
+      ];
       mockWorkflowService.hasWorkflows = true;
-      mockHasWorkflowType.mockImplementation((feature: SupportedFeature): boolean => {
-        return feature === SupportedFeature.Txt2Img;
-      });
+      mockHasWorkflowType.mockImplementation(
+        (feature: SupportedFeature): boolean => {
+          return feature === SupportedFeature.Txt2Img;
+        }
+      );
 
       await service.loadFeatures();
 
@@ -222,9 +240,13 @@ describe('FeatureService', () => {
       mockConfigurationService.llmModels = ['text-only', 'audio-model'];
       const llmClient = {
         host: 'http://localhost:11434/v1',
-        hasInputModality: jest.fn((model: string, modality: LlmModality): Promise<boolean> => {
-          return Promise.resolve(model === 'audio-model' && modality === LlmModality.Audio);
-        }),
+        hasInputModality: jest.fn(
+          (model: string, modality: LlmModality): Promise<boolean> => {
+            return Promise.resolve(
+              model === 'audio-model' && modality === LlmModality.Audio
+            );
+          }
+        ),
       };
       mockContainer.llmClient = llmClient as never;
 
@@ -239,9 +261,11 @@ describe('FeatureService', () => {
       mockConfigurationService.llmModels = ['unlisted'];
       const llmClient = {
         host: 'http://localhost:11434/v1',
-        hasInputModality: jest.fn((_model: string, modality: LlmModality): Promise<boolean> => {
-          return Promise.resolve(modality === LlmModality.Video);
-        }),
+        hasInputModality: jest.fn(
+          (_model: string, modality: LlmModality): Promise<boolean> => {
+            return Promise.resolve(modality === LlmModality.Video);
+          }
+        ),
       };
       mockContainer.llmClient = llmClient as never;
 
@@ -257,7 +281,9 @@ describe('FeatureService', () => {
       mockConfigurationService.llmModels = ['text-only'];
       const llmClient = {
         host: 'http://localhost:11434/v1',
-        hasInputModality: jest.fn((): Promise<boolean> => Promise.resolve(false)),
+        hasInputModality: jest.fn((): Promise<boolean> =>
+          Promise.resolve(false)
+        ),
       };
       mockContainer.llmClient = llmClient as never;
 
@@ -284,8 +310,9 @@ describe('FeatureService', () => {
 
       await service.loadFeatures();
 
-             
-      expect(logger.info).toHaveBeenCalledWith(`${SupportedFeature.Txt2Txt} supported.`);
+      expect(logger.info).toHaveBeenCalledWith(
+        `${SupportedFeature.Txt2Txt} supported.`
+      );
     });
 
     it('should log info for each supported workflow feature', async function (this: void): Promise<void> {
@@ -298,16 +325,21 @@ describe('FeatureService', () => {
       };
       service = new FeatureService(mockContainer);
 
-      mockConfigurationService.comfyUiHosts = [new URL('http://localhost:8188')];
+      mockConfigurationService.comfyUiHosts = [
+        new URL('http://localhost:8188'),
+      ];
       mockWorkflowService.hasWorkflows = true;
-      mockHasWorkflowType.mockImplementation((feature: SupportedFeature): boolean => {
-        return feature === SupportedFeature.Txt2Img;
-      });
+      mockHasWorkflowType.mockImplementation(
+        (feature: SupportedFeature): boolean => {
+          return feature === SupportedFeature.Txt2Img;
+        }
+      );
 
       await service.loadFeatures();
 
-             
-      expect(logger.info).toHaveBeenCalledWith(`${SupportedFeature.Txt2Img} supported.`);
+      expect(logger.info).toHaveBeenCalledWith(
+        `${SupportedFeature.Txt2Img} supported.`
+      );
     });
   });
 });

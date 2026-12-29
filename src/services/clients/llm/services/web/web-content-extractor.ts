@@ -5,7 +5,7 @@ export enum WebContentFormat {
   Html = 'html',
   Json = 'json',
   Xml = 'xml',
-  Text = 'text'
+  Text = 'text',
 }
 
 export interface IExtractedWebContent {
@@ -30,7 +30,7 @@ const BINARY_MIME_PREFIXES = [
   'application/msword',
   'application/vnd.',
   'application/wasm',
-  'application/octet-stream'
+  'application/octet-stream',
 ];
 
 export function mimeTypeOf(contentType: string): string {
@@ -45,22 +45,42 @@ export function isDeclaredBinaryContentType(contentType: string): boolean {
   if (mime.length === 0 || mime === 'application/octet-stream') {
     return false;
   }
-  if (mime.includes('html') || mime.includes('xml') || mime.includes('json') || mime.startsWith('text/')) {
+  if (
+    mime.includes('html') ||
+    mime.includes('xml') ||
+    mime.includes('json') ||
+    mime.startsWith('text/')
+  ) {
     return false;
   }
-  return BINARY_MIME_PREFIXES.some(prefix => mime === prefix || (prefix.endsWith('/') && mime.startsWith(prefix)));
+  return BINARY_MIME_PREFIXES.some(
+    (prefix) =>
+      mime === prefix || (prefix.endsWith('/') && mime.startsWith(prefix))
+  );
 }
 
-export function detectWebContentFormat(contentType: string, body: string): WebContentFormat | null {
+export function detectWebContentFormat(
+  contentType: string,
+  body: string
+): WebContentFormat | null {
   const mime = mimeTypeOf(contentType);
   if (mime.length > 0 && mime !== 'application/octet-stream') {
     if (mime.includes('html') || mime.includes('xhtml')) {
       return WebContentFormat.Html;
     }
-    if (mime === 'application/json' || mime.endsWith('+json') || mime.includes('json')) {
+    if (
+      mime === 'application/json' ||
+      mime.endsWith('+json') ||
+      mime.includes('json')
+    ) {
       return WebContentFormat.Json;
     }
-    if (mime === 'application/xml' || mime === 'text/xml' || mime.endsWith('+xml') || mime.includes('xml')) {
+    if (
+      mime === 'application/xml' ||
+      mime === 'text/xml' ||
+      mime.endsWith('+xml') ||
+      mime.includes('xml')
+    ) {
       return WebContentFormat.Xml;
     }
     if (mime.startsWith('text/')) {
@@ -76,7 +96,11 @@ export function detectWebContentFormat(contentType: string, body: string): WebCo
   if (/^<!doctype\s+html|^<html\b/.test(prefix)) {
     return WebContentFormat.Html;
   }
-  if (/^<\?xml\b|^<rss\b|^<feed\b|^<rdf:rdf\b|^<urlset\b|^<sitemapindex\b/.test(prefix)) {
+  if (
+    /^<\?xml\b|^<rss\b|^<feed\b|^<rdf:rdf\b|^<urlset\b|^<sitemapindex\b/.test(
+      prefix
+    )
+  ) {
     return WebContentFormat.Xml;
   }
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
@@ -93,7 +117,11 @@ export function detectWebContentFormat(contentType: string, body: string): WebCo
   return null;
 }
 
-export function extractWebContent(format: WebContentFormat, body: string, url: string): IExtractedWebContent | null {
+export function extractWebContent(
+  format: WebContentFormat,
+  body: string,
+  url: string
+): IExtractedWebContent | null {
   switch (format) {
     case WebContentFormat.Html:
       return extractHtml(body, url);
@@ -109,10 +137,14 @@ export function extractWebContent(format: WebContentFormat, body: string, url: s
 function extractHtml(body: string, url: string): IExtractedWebContent | null {
   const { document } = parseHTML(body);
   const article = new Readability(document).parse();
-  if (article !== null && typeof article.textContent === 'string' && article.textContent.trim().length > 0) {
+  if (
+    article !== null &&
+    typeof article.textContent === 'string' &&
+    article.textContent.trim().length > 0
+  ) {
     return {
       title: cleanTitle(article.title) || url,
-      content: cap(article.textContent)
+      content: cap(article.textContent),
     };
   }
 
@@ -122,7 +154,7 @@ function extractHtml(body: string, url: string): IExtractedWebContent | null {
   }
   return {
     title: extractTagText(body, 'title') || url,
-    content: cap(stripped)
+    content: cap(stripped),
   };
 }
 
@@ -137,7 +169,7 @@ function extractJson(body: string, url: string): IExtractedWebContent | null {
     const pretty = JSON.stringify(parsed, null, 2);
     return {
       title: extractJsonTitle(parsed) || url,
-      content: cap(pretty)
+      content: cap(pretty),
     };
   } catch {
     // Malformed or truncated JSON: fall back to the raw text so the model can
@@ -148,7 +180,7 @@ function extractJson(body: string, url: string): IExtractedWebContent | null {
     }
     return {
       title: url,
-      content: cap(fallback)
+      content: cap(fallback),
     };
   }
 }
@@ -173,22 +205,33 @@ function extractXml(body: string, url: string): IExtractedWebContent | null {
     return null;
   }
 
-  const feedTitle = cleanTitle(decodeXmlEntities(extractTagText(trimmed, 'title')));
+  const feedTitle = cleanTitle(
+    decodeXmlEntities(extractTagText(trimmed, 'title'))
+  );
   const isFeed = /<(rss|feed|rdf:rdf)\b/i.test(trimmed);
   if (isFeed) {
     const entryPattern = /<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi;
     const entries: string[] = [];
     let match: RegExpExecArray | null;
-    while ((match = entryPattern.exec(trimmed)) !== null && entries.length < 200) {
+    while (
+      (match = entryPattern.exec(trimmed)) !== null &&
+      entries.length < 200
+    ) {
       const entry = match[2] ?? '';
-      const title = cleanTitle(decodeXmlEntities(extractTagText(entry, 'title')));
+      const title = cleanTitle(
+        decodeXmlEntities(extractTagText(entry, 'title'))
+      );
       const link = extractFeedLink(entry);
-      const summary = collapseLines(decodeXmlEntities(stripTags(
-        extractTagText(entry, 'description')
-        || extractTagText(entry, 'summary')
-        || extractTagText(entry, 'content')
-        || extractTagText(entry, 'content:encoded')
-      )));
+      const summary = collapseLines(
+        decodeXmlEntities(
+          stripTags(
+            extractTagText(entry, 'description') ||
+              extractTagText(entry, 'summary') ||
+              extractTagText(entry, 'content') ||
+              extractTagText(entry, 'content:encoded')
+          )
+        )
+      );
       const lines: string[] = [];
       if (title.length > 0) {
         lines.push(title);
@@ -208,23 +251,27 @@ function extractXml(body: string, url: string): IExtractedWebContent | null {
       const header = feedTitle.length > 0 ? `Feed: ${feedTitle}\n\n` : '';
       return {
         title: feedTitle || url,
-        content: cap(header + entries.join('\n\n---\n\n'))
+        content: cap(header + entries.join('\n\n---\n\n')),
       };
     }
   }
 
-  const readable = collapseLines(decodeXmlEntities(stripTags(stripNonContentElements(trimmed))));
+  const readable = collapseLines(
+    decodeXmlEntities(stripTags(stripNonContentElements(trimmed)))
+  );
   if (readable.length === 0) {
     return null;
   }
   return {
     title: feedTitle || url,
-    content: cap(readable)
+    content: cap(readable),
   };
 }
 
 function extractFeedLink(entry: string): string {
-  const hrefMatch = /<link\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>/i.exec(entry);
+  const hrefMatch = /<link\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>/i.exec(
+    entry
+  );
   if (hrefMatch?.[1] !== undefined) {
     return decodeXmlEntities(hrefMatch[1].trim());
   }
@@ -237,7 +284,10 @@ function extractFeedLink(entry: string): string {
 }
 
 function extractText(body: string, url: string): IExtractedWebContent | null {
-  const normalized = body.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  const normalized = body
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
   if (normalized.length === 0) {
     return null;
   }
@@ -247,7 +297,10 @@ function extractText(body: string, url: string): IExtractedWebContent | null {
   if (title.length === 0) {
     try {
       const pathname = new URL(url).pathname;
-      const segment = pathname.split('/').filter(part => part.length > 0).at(-1);
+      const segment = pathname
+        .split('/')
+        .filter((part) => part.length > 0)
+        .at(-1);
       title = segment !== undefined ? decodeURIComponent(segment) : '';
     } catch {
       title = '';
@@ -256,13 +309,16 @@ function extractText(body: string, url: string): IExtractedWebContent | null {
 
   return {
     title: cleanTitle(title) || url,
-    content: cap(normalized)
+    content: cap(normalized),
   };
 }
 
 function extractTagText(body: string, tag: string): string {
   const escapedTag = tag.replace(/[:.]/g, '\\$&');
-  const match = new RegExp(`<${escapedTag}\\b[^>]*>([\\s\\S]*?)<\\/${escapedTag}>`, 'i').exec(body);
+  const match = new RegExp(
+    `<${escapedTag}\\b[^>]*>([\\s\\S]*?)<\\/${escapedTag}>`,
+    'i'
+  ).exec(body);
   if (match?.[1] === undefined) {
     return '';
   }
@@ -284,8 +340,12 @@ function stripTags(value: string): string {
 
 function decodeXmlEntities(value: string): string {
   return value
-    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#([0-9]+);/g, (_match, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) =>
+      String.fromCodePoint(Number.parseInt(hex, 16))
+    )
+    .replace(/&#([0-9]+);/g, (_match, decimal: string) =>
+      String.fromCodePoint(Number.parseInt(decimal, 10))
+    )
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
@@ -294,7 +354,10 @@ function decodeXmlEntities(value: string): string {
 }
 
 function collapseLines(value: string): string {
-  return value.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return value
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function cleanTitle(value: string | null | undefined): string {
@@ -302,7 +365,9 @@ function cleanTitle(value: string | null | undefined): string {
 }
 
 function cap(value: string): string {
-  return value.length > MAX_WEB_CONTENT_EXTRACT_CHARS ? value.slice(0, MAX_WEB_CONTENT_EXTRACT_CHARS) : value;
+  return value.length > MAX_WEB_CONTENT_EXTRACT_CHARS
+    ? value.slice(0, MAX_WEB_CONTENT_EXTRACT_CHARS)
+    : value;
 }
 
 function isMostlyPrintable(body: string): boolean {

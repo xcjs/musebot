@@ -7,12 +7,12 @@ present. Long-term memory gates `memory_*`; skill tools are always available
 
 ### Loop and Turn Limits
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `bots[].agent.maxIterations` | `8` | Maximum LLM iterations per conversational turn. |
-| `bots[].agent.turnTimeoutSeconds` | `120` | Timeout per LLM request; `0` disables. |
-| `bots[].agent.turnRetries` | `2` | Retries on timeout, HTTP 5xx, or HTTP 429 with backoff; other 4xx responses fail the turn immediately. |
-| `bots[].llm.streamsResponse` | `false` | Render agent turns through the chat streaming path. |
+| Key                               | Default | Description                                                                                            |
+| --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `bots[].agent.maxIterations`      | `8`     | Maximum LLM iterations per conversational turn.                                                        |
+| `bots[].agent.turnTimeoutSeconds` | `120`   | Timeout per LLM request; `0` disables.                                                                 |
+| `bots[].agent.turnRetries`        | `2`     | Retries on timeout, HTTP 5xx, or HTTP 429 with backoff; other 4xx responses fail the turn immediately. |
+| `bots[].llm.streamsResponse`      | `false` | Render agent turns through the chat streaming path.                                                    |
 
 When retries are exhausted (or a 4xx response aborts the turn), the loop
 receives an internal `turn_error` envelope instead of posting to the channel.
@@ -29,39 +29,39 @@ is visible are reported as errors. Renders remain queue-native task segments.
 
 ### Context and Access
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `bots[].agent.recentChannelMessages` | `10` | Number of recent messages injected as a `recent_channel` envelope before each normal turn; `0` disables. |
-| `bots[].agent.maxContextChars` | `80000` | Serialized-context budget (roughly 4 characters per token); oldest large non-system messages and envelopes are compacted when exceeded. |
-| `bots[].agent.destructiveToolRoleIds` | `[]` | Guild role IDs allowed to call destructive tools; empty means unrestricted. |
-| `bots[].agent.writeToolRoleIds` | `[]` | Guild role IDs allowed to call create/update (write) tools; empty means unrestricted. |
-| `bots[].agent.excludedTools` | `[]` | Tool names removed from the registry. |
+| Key                                   | Default | Description                                                                                                                             |
+| ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `bots[].agent.recentChannelMessages`  | `10`    | Number of recent messages injected as a `recent_channel` envelope before each normal turn; `0` disables.                                |
+| `bots[].agent.maxContextChars`        | `80000` | Serialized-context budget (roughly 4 characters per token); oldest large non-system messages and envelopes are compacted when exceeded. |
+| `bots[].agent.destructiveToolRoleIds` | `[]`    | Guild role IDs allowed to call destructive tools; empty means unrestricted.                                                             |
+| `bots[].agent.writeToolRoleIds`       | `[]`    | Guild role IDs allowed to call create/update (write) tools; empty means unrestricted.                                                   |
+| `bots[].agent.excludedTools`          | `[]`    | Tool names removed from the registry.                                                                                                   |
 
 ### Media Store
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `bots[].agent.mediaStore.maxObjectMegabytes` | `24` | Maximum size of one stored media object, in MB. |
-| `bots[].agent.mediaStore.maxChannelMegabytes` | `96` | Maximum stored media per channel, in MB. |
-| `bots[].agent.mediaStore.maxEntriesPerChannel` | `100` | Maximum stored media objects per channel. |
-| `bots[].agent.mediaStore.maxTotalMegabytes` | `384` | Maximum stored media across all channels, in MB. |
-| `bots[].agent.mediaStore.idleTtlMinutes` | `1440` | Idle expiry for stored media, in minutes. |
+| Key                                            | Default | Description                                      |
+| ---------------------------------------------- | ------- | ------------------------------------------------ |
+| `bots[].agent.mediaStore.maxObjectMegabytes`   | `24`    | Maximum size of one stored media object, in MB.  |
+| `bots[].agent.mediaStore.maxChannelMegabytes`  | `96`    | Maximum stored media per channel, in MB.         |
+| `bots[].agent.mediaStore.maxEntriesPerChannel` | `100`   | Maximum stored media objects per channel.        |
+| `bots[].agent.mediaStore.maxTotalMegabytes`    | `384`   | Maximum stored media across all channels, in MB. |
+| `bots[].agent.mediaStore.idleTtlMinutes`       | `1440`  | Idle expiry for stored media, in minutes.        |
 
 ### Scratchpad
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `bots[].agent.scratchpad.maxValueChars` | `4096` | Maximum characters per note. |
-| `bots[].agent.scratchpad.maxEntries` | `20` | Maximum notes per channel. |
-| `bots[].agent.scratchpad.maxTotalChars` | `8192` | Maximum characters across all notes in a channel. |
+| Key                                     | Default | Description                                       |
+| --------------------------------------- | ------- | ------------------------------------------------- |
+| `bots[].agent.scratchpad.maxValueChars` | `4096`  | Maximum characters per note.                      |
+| `bots[].agent.scratchpad.maxEntries`    | `20`    | Maximum notes per channel.                        |
+| `bots[].agent.scratchpad.maxTotalChars` | `8192`  | Maximum characters across all notes in a channel. |
 
 ### Jobs and Job Events
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `bots[].agent.jobs.maxHistoryPerChannel` | `100` | Settled job history retained per channel. |
-| `bots[].agent.jobEvents.maxDeliveryAttempts` | `3` | Delivery attempts before a failed follow-up event turn is dead-lettered; `0` means unlimited. |
-| `bots[].agent.jobEvents.retryDelaySeconds` | `30` | Delay between failed follow-up event-turn retries. |
+| Key                                          | Default | Description                                                                                   |
+| -------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `bots[].agent.jobs.maxHistoryPerChannel`     | `100`   | Settled job history retained per channel.                                                     |
+| `bots[].agent.jobEvents.maxDeliveryAttempts` | `3`     | Delivery attempts before a failed follow-up event turn is dead-lettered; `0` means unlimited. |
+| `bots[].agent.jobEvents.retryDelaySeconds`   | `30`    | Delay between failed follow-up event-turn retries.                                            |
 
 ### Runtime Behavior
 

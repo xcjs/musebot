@@ -1,12 +1,11 @@
 export function toTitleCase(text: string): string {
-  if(text === null
-    || text.length === 0) {
+  if (text === null || text.length === 0) {
     return '';
   }
 
   return text.replace(
     /\w\S*/g,
-    text => text.charAt(0).toUpperCase() + text.substring(1).toLowerCase()
+    (text) => text.charAt(0).toUpperCase() + text.substring(1).toLowerCase()
   );
 }
 
@@ -16,13 +15,15 @@ export function splitText(text: string, lineLength: number): string[] {
 
   while (mutableBuffer.length > 0) {
     if (mutableBuffer.length > lineLength) {
-      let splitPosition = mutableBuffer.substring(0, lineLength).lastIndexOf('\n');
+      let splitPosition = mutableBuffer
+        .substring(0, lineLength)
+        .lastIndexOf('\n');
 
-      if(splitPosition === -1) {
+      if (splitPosition === -1) {
         splitPosition = mutableBuffer.substring(0, lineLength).lastIndexOf(' ');
       }
 
-      if(splitPosition === -1) {
+      if (splitPosition === -1) {
         splitPosition = lineLength;
         splitText.push(mutableBuffer.substring(0, splitPosition));
         mutableBuffer = mutableBuffer.substring(splitPosition);
@@ -42,10 +43,13 @@ export function splitText(text: string, lineLength: number): string[] {
 export function wrapText(text: string, lineLength: number): string {
   let wrappedText: string = '';
 
-  while(text.length > 0) {
-    if(text.length > lineLength) {
+  while (text.length > 0) {
+    if (text.length > lineLength) {
       let lineBreakPosition = text.substring(0, lineLength).lastIndexOf('\n');
-      lineBreakPosition = lineBreakPosition > 0 ? lineBreakPosition : text.substring(0, lineLength).lastIndexOf(' ');
+      lineBreakPosition =
+        lineBreakPosition > 0
+          ? lineBreakPosition
+          : text.substring(0, lineLength).lastIndexOf(' ');
 
       // Account for inclusion of white-space character.
       lineBreakPosition++;

@@ -23,9 +23,17 @@ export class LlmTaskChannelPostProcessor implements ITaskChannelPostProcessor {
   }
 
   async postProcess(): Promise<void> {
-    if (hasCompanionChannelTasks(this.#taskQueue, this.#parallelizationStrategy,
-      ResourceType.LargeLanguageModel, this.#llmClient.host)) {
-      this.#logger.info(`Skipping LLM free(): an LLM task is still queued for ${this.#llmClient.host.hostname}.`);
+    if (
+      hasCompanionChannelTasks(
+        this.#taskQueue,
+        this.#parallelizationStrategy,
+        ResourceType.LargeLanguageModel,
+        this.#llmClient.host
+      )
+    ) {
+      this.#logger.info(
+        `Skipping LLM free(): an LLM task is still queued for ${this.#llmClient.host.hostname}.`
+      );
 
       return;
     }

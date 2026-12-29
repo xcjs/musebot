@@ -1,0 +1,10 @@
+.parcel-cache/
+build/
+coverage/
+dist/
+node_modules/
+package-lock.json
+docs/.vuepress/.cache/
+docs/.vuepress/.temp/
+docs/.vuepress/dist/
+workflows/

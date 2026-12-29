@@ -1,6 +1,20 @@
-﻿import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+﻿import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
-import { createMockGlobalContainer, createMockLogger, createMockPostProcessor, createMockServiceContainer, MockContainer, MockGlobalContainer } from '../../test-utils/mockBotServiceContainer.js';
+import {
+  createMockGlobalContainer,
+  createMockLogger,
+  createMockPostProcessor,
+  createMockServiceContainer,
+  MockContainer,
+  MockGlobalContainer,
+} from '../../test-utils/mockBotServiceContainer.js';
 import type { ILogger } from '../ILogger.js';
 import type { ITaskChannelPostProcessor } from '../parallelization/ITaskChannelPostProcessor.js';
 import { ResourceType } from '../parallelization/ResourceType.js';
@@ -28,9 +42,11 @@ class MockTask extends BaseTask<unknown> {
     super(services);
     this.#taskChannelName = taskChannelName;
     this.#resourceType = resourceType ?? ResourceType.None;
-    this.#preProcessMock = preProcessMock ?? ((): Promise<void> => Promise.resolve());
+    this.#preProcessMock =
+      preProcessMock ?? ((): Promise<void> => Promise.resolve());
     this.#processMock = processMock ?? ((): Promise<void> => Promise.resolve());
-    this.#postProcessMock = postProcessMock ?? ((): Promise<void> => Promise.resolve());
+    this.#postProcessMock =
+      postProcessMock ?? ((): Promise<void> => Promise.resolve());
   }
 
   get taskChannel(): string {
@@ -120,7 +136,12 @@ describe('TaskQueue', () => {
     it('should return true when the named channel is busy', async function (this: void): Promise<void> {
       const queue = new TaskQueue(mockGlobalServices);
       const processMock = (): Promise<void> => new Promise<void>(() => {});
-      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        processMock
+      );
 
       queue.add(task);
       await drainMicrotasks();
@@ -140,7 +161,12 @@ describe('TaskQueue', () => {
     it('should return true when a task is queued', async function (this: void): Promise<void> {
       const queue = new TaskQueue(mockGlobalServices);
       const processMock = (): Promise<void> => new Promise<void>(() => {});
-      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        processMock
+      );
 
       queue.add(task);
       await drainMicrotasks();
@@ -166,41 +192,93 @@ describe('TaskQueue', () => {
     it('should return false when no channels exist', function (this: void): void {
       const queue = new TaskQueue(mockGlobalServices);
 
-      expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.None)).toBe(false);
+      expect(
+        queue.hasChannelTaskMatching(
+          'testChannel',
+          (queuedTask) => queuedTask.resourceType === ResourceType.None
+        )
+      ).toBe(false);
     });
 
     it('should return true only for queued tasks whose resource type satisfies the predicate', async function (this: void): Promise<void> {
       const queue = new TaskQueue(mockGlobalServices);
       const processMock = (): Promise<void> => new Promise<void>(() => {});
-      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock, undefined, ResourceType.Media);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        processMock,
+        undefined,
+        ResourceType.Media
+      );
 
       queue.add(task);
       await drainMicrotasks();
 
       expect(task.taskStatus).toBe(TaskStatus.Busy);
-      expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.Media)).toBe(true);
-      expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.LargeLanguageModel)).toBe(false);
-      expect(queue.hasChannelTaskMatching('otherChannel', (queuedTask) => queuedTask.resourceType === ResourceType.Media)).toBe(false);
+      expect(
+        queue.hasChannelTaskMatching(
+          'testChannel',
+          (queuedTask) => queuedTask.resourceType === ResourceType.Media
+        )
+      ).toBe(true);
+      expect(
+        queue.hasChannelTaskMatching(
+          'testChannel',
+          (queuedTask) =>
+            queuedTask.resourceType === ResourceType.LargeLanguageModel
+        )
+      ).toBe(false);
+      expect(
+        queue.hasChannelTaskMatching(
+          'otherChannel',
+          (queuedTask) => queuedTask.resourceType === ResourceType.Media
+        )
+      ).toBe(false);
     });
 
     it('should return false after the task completes and is cleaned from the channel', async function (this: void): Promise<void> {
       const queue = new TaskQueue(mockGlobalServices);
-      const task = new MockTask(mockBotServices, 'testChannel', undefined, undefined, undefined, ResourceType.Media);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        undefined,
+        undefined,
+        ResourceType.Media
+      );
 
       queue.add(task);
       await drainMicrotasks();
 
       expect(task.taskStatus).toBe(TaskStatus.Successful);
-      expect(queue.hasChannelTaskMatching('testChannel', (queuedTask) => queuedTask.resourceType === ResourceType.Media)).toBe(false);
+      expect(
+        queue.hasChannelTaskMatching(
+          'testChannel',
+          (queuedTask) => queuedTask.resourceType === ResourceType.Media
+        )
+      ).toBe(false);
     });
   });
 
   describe('terminal task errors', () => {
     it('should mark a task dead without retrying when it ends on a terminal error', async function (this: void): Promise<void> {
       const queue = new TaskQueue(mockGlobalServices);
-      const processMock = jest.fn<() => Promise<void>>().mockRejectedValue(new TerminalTaskError('The reply message was deleted.'));
-      const postProcessMock = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
-      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock, postProcessMock);
+      const processMock = jest
+        .fn<() => Promise<void>>()
+        .mockRejectedValue(
+          new TerminalTaskError('The reply message was deleted.')
+        );
+      const postProcessMock = jest
+        .fn<() => Promise<void>>()
+        .mockResolvedValue(undefined);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        processMock,
+        postProcessMock
+      );
 
       queue.add(task);
       await drainMicrotasks();
@@ -220,7 +298,6 @@ describe('TaskQueue', () => {
 
       queue.add(task);
 
-             
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.stringContaining('Adding task')
       );
@@ -232,7 +309,6 @@ describe('TaskQueue', () => {
 
       queue.add(task);
 
-             
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.stringContaining('Created a new task channel')
       );
@@ -246,8 +322,8 @@ describe('TaskQueue', () => {
       queue.add(task1);
       queue.add(task2);
 
-      const createCalls = mockLogger.info.mock.calls.filter(
-        ([msg]) => msg.includes('Created a new task channel')
+      const createCalls = mockLogger.info.mock.calls.filter(([msg]) =>
+        msg.includes('Created a new task channel')
       );
       expect(createCalls).toHaveLength(1);
     });
@@ -259,8 +335,8 @@ describe('TaskQueue', () => {
       queue.add(task);
       queue.add(task);
 
-      const addCalls = mockLogger.info.mock.calls.filter(
-        ([msg]) => msg.includes('Adding task')
+      const addCalls = mockLogger.info.mock.calls.filter(([msg]) =>
+        msg.includes('Adding task')
       );
       expect(addCalls.length).toBeGreaterThanOrEqual(2);
     });
@@ -282,7 +358,8 @@ describe('TaskQueue', () => {
 
       queue.add(task);
 
-      const taskServicesField = (task as unknown as { services?: unknown }).services;
+      const taskServicesField = (task as unknown as { services?: unknown })
+        .services;
       expect(taskServicesField).toBeDefined();
       expect(taskServicesField).toBe(task.services);
     });
@@ -300,8 +377,18 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(mockGlobalServices);
-      const backgroundTask = new BackgroundMockTask(mockBotServices, 'testChannel', undefined, backgroundProcessMock);
-      const normalTask = new MockTask(mockBotServices, 'testChannel', undefined, normalProcessMock);
+      const backgroundTask = new BackgroundMockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        backgroundProcessMock
+      );
+      const normalTask = new MockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        normalProcessMock
+      );
 
       queue.add(backgroundTask);
       queue.add(normalTask);
@@ -339,7 +426,12 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(mockGlobalServices);
-      const task = new MockTask(mockBotServices, 'testChannel', preProcessMock, processMock);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        preProcessMock,
+        processMock
+      );
 
       queue.add(task);
 
@@ -357,7 +449,13 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(mockGlobalServices);
-      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock, postProcessMock);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        processMock,
+        postProcessMock
+      );
 
       queue.add(task);
 
@@ -378,7 +476,12 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(mockGlobalServices);
-      const task = new MockTask(mockBotServices, 'testChannel', preProcessMock, processMock);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        preProcessMock,
+        processMock
+      );
 
       queue.add(task);
 
@@ -401,7 +504,12 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(mockGlobalServices);
-      const task = new MockTask(mockBotServices, 'testChannel', preProcessMock, processMock);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        preProcessMock,
+        processMock
+      );
 
       queue.add(task);
 
@@ -456,14 +564,19 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(mockGlobalServices);
-      const task = new MockTask(mockBotServices, 'testChannel', undefined, processMock);
+      const task = new MockTask(
+        mockBotServices,
+        'testChannel',
+        undefined,
+        processMock
+      );
 
       queue.add(task);
 
       await jest.runAllTimersAsync();
 
       expect(callCount).toBe(2);
-             
+
       expect(mockLogger.error).toHaveBeenCalled();
     });
 
@@ -485,7 +598,13 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(globalServices);
-      const task = new MockTask(botServices, 'testChannel', undefined, processMock, postProcessMock);
+      const task = new MockTask(
+        botServices,
+        'testChannel',
+        undefined,
+        processMock,
+        postProcessMock
+      );
 
       queue.add(task);
 
@@ -503,7 +622,6 @@ describe('TaskQueue', () => {
 
       await jest.runAllTimersAsync();
 
-             
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.stringContaining('Processing the task queue')
       );
@@ -517,7 +635,6 @@ describe('TaskQueue', () => {
 
       await jest.runAllTimersAsync();
 
-              
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.stringContaining('Retrieving the next tasks')
       );
@@ -543,7 +660,12 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(globalServices);
-      const task = new MockTask(botServices, 'testChannel', undefined, processMock);
+      const task = new MockTask(
+        botServices,
+        'testChannel',
+        undefined,
+        processMock
+      );
 
       queue.add(task);
 
@@ -582,11 +704,21 @@ describe('TaskQueue', () => {
         return Promise.resolve();
       };
       const queue = new TaskQueue(globalServices);
-      const task = new MockTask(botServices, 'testChannel', undefined, processMock);
-      const otherTask = new MockTask(botServices, 'testChannel', undefined, (): Promise<void> => {
-        otherRan = true;
-        return Promise.resolve();
-      });
+      const task = new MockTask(
+        botServices,
+        'testChannel',
+        undefined,
+        processMock
+      );
+      const otherTask = new MockTask(
+        botServices,
+        'testChannel',
+        undefined,
+        (): Promise<void> => {
+          otherRan = true;
+          return Promise.resolve();
+        }
+      );
 
       queue.add(task);
 

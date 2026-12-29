@@ -67,7 +67,8 @@ async function trimToInk(buf) {
   let bottom = -1;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      if (data[(y * width + x) * channels + channels - 1] < ALPHA_FLOOR) continue;
+      if (data[(y * width + x) * channels + channels - 1] < ALPHA_FLOOR)
+        continue;
       if (y < top) top = y;
       if (y > bottom) bottom = y;
       if (x < left) left = x;
@@ -98,7 +99,7 @@ async function buildOgCard() {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}">
        <text x="0" y="104" font-family="${FONTS}" font-size="104" font-weight="700" fill="#FAFCFB">${TITLE}</text>
        <text x="4" y="176" font-family="${FONTS}" font-size="40" font-weight="300" fill="#CBD3E8">${TAGLINE}</text>
-     </svg>`,
+     </svg>`
   );
   const text = await trimToInk(await sharp(textSvg).png().toBuffer());
   const { width: tw, height: th } = await sharp(text).metadata();
@@ -131,10 +132,17 @@ async function buildOgCard() {
          </linearGradient>
        </defs>
        <rect width="${CARD_W}" height="${CARD_H}" fill="url(#g)"/>
-     </svg>`,
+     </svg>`
   );
 
-  const out = join(ROOT, 'docs', '.vuepress', 'public', 'images', 'og-card.png');
+  const out = join(
+    ROOT,
+    'docs',
+    '.vuepress',
+    'public',
+    'images',
+    'og-card.png'
+  );
   await sharp(background)
     .composite([
       { input: gradient, top: 0, left: 0 },

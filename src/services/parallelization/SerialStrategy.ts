@@ -8,17 +8,23 @@ export class SerialStrategy implements IParallelizationStrategy {
     this.#includeHostname = includeHostname;
   }
 
-  getTaskChannel(resourceType: ResourceType, isChild: boolean, resourceUrl: URL | null = null): string {
+  getTaskChannel(
+    resourceType: ResourceType,
+    isChild: boolean,
+    resourceUrl: URL | null = null
+  ): string {
     const parts: string[] = [];
 
-    if (resourceType === ResourceType.LargeLanguageModel
-      || resourceType === ResourceType.Media) {
+    if (
+      resourceType === ResourceType.LargeLanguageModel ||
+      resourceType === ResourceType.Media
+    ) {
       resourceType = ResourceType.GenerativeAI;
     }
 
     parts.push(resourceType);
 
-    if(isChild) {
+    if (isChild) {
       parts.push(CHILD_TASK_CHANNEL_SUFFIX);
     }
 

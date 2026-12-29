@@ -28,10 +28,7 @@ export interface IToolParameters {
 
 // Optional variation mutators on the workflow execution tool (Decision 23).
 export type ExecutionMutator =
-  | 'retry'
-  | 'randomize_prompt'
-  | 'expand_prompt'
-  | 'adjust_guidance';
+  'retry' | 'randomize_prompt' | 'expand_prompt' | 'adjust_guidance';
 
 // Web-search pagination vocabulary (Decision 64): page number or opaque cursor.
 export interface ISearchPagination {
@@ -76,7 +73,9 @@ export interface IAgentMediaStoreHandle {
   readonly map: Map<string, IMediaRecord>;
   allocateId(): string;
   register(record: IMediaRecord): string | null;
-  registerBatch(records: Array<Omit<IMediaRecord, 'id'>>): { records: IMediaRecord[] } | { error: string };
+  registerBatch(
+    records: Array<Omit<IMediaRecord, 'id'>>
+  ): { records: IMediaRecord[] } | { error: string };
   touch(id: string): void;
   isPinned(id: string): boolean;
   pin(id: string, jobId: string): string | null;
@@ -115,7 +114,10 @@ export interface IAgentTool {
   readonly write?: boolean;
 
   // Executes the tool. `context` carries per-call channel/user/provenance data.
-  execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult>;
+  execute(
+    input: Record<string, unknown>,
+    context: IToolContext
+  ): Promise<IToolResult>;
 }
 
 // A ComfyUI render submitted by the agent during this conversation session.
@@ -181,14 +183,18 @@ export function tryRegisterMedia(
     return context.mediaStore.register(record);
   }
 
-  const held = Array.from(context.mediaRegistry.values())
-    .reduce((sum, held) => sum + held.bytes.length, 0);
+  const held = Array.from(context.mediaRegistry.values()).reduce(
+    (sum, held) => sum + held.bytes.length,
+    0
+  );
   const total = held + record.bytes.length;
 
   if (total > maxBytes) {
-    return `The media registry would exceed its ${maxBytes} byte total budget `
-      + `(holding ${held}, adding ${record.bytes.length}). Release records `
-      + 'with the media_release tool first.';
+    return (
+      `The media registry would exceed its ${maxBytes} byte total budget ` +
+      `(holding ${held}, adding ${record.bytes.length}). Release records ` +
+      'with the media_release tool first.'
+    );
   }
 
   context.mediaRegistry.set(record.id, record);
@@ -197,7 +203,10 @@ export function tryRegisterMedia(
 
 // Allocates the next integer media id from the channel store when available,
 // otherwise returns the legacy tool-specific fallback id (unit-test maps).
-export function allocateMediaId(context: IToolContext, fallback: string): string {
+export function allocateMediaId(
+  context: IToolContext,
+  fallback: string
+): string {
   return context.mediaStore !== undefined
     ? context.mediaStore.allocateId()
     : fallback;
@@ -209,7 +218,8 @@ export function mediaCleanupNudge(context: IToolContext): string {
 
 export function mediaObjectCapBytes(context: IToolContext): number {
   try {
-    const cap = context.services?.configurationService?.agentMediaStoreMaxObjectBytes;
+    const cap =
+      context.services?.configurationService?.agentMediaStoreMaxObjectBytes;
     if (typeof cap === 'number' && Number.isFinite(cap) && cap >= 0) {
       return cap;
     }
@@ -225,8 +235,13 @@ export function collectMediaStoreReferences(value: unknown): string[] {
   const found = new Set<string>();
   const walk = (node: unknown): void => {
     if (typeof node === 'string') {
-      const pattern = /(?<!\\)\{\{\s*mediaStore\.(\d+)(?:\.[A-Za-z0-9_]+)?\s*\}\}/g;
-      for (let match = pattern.exec(node); match !== null; match = pattern.exec(node)) {
+      const pattern =
+        /(?<!\\)\{\{\s*mediaStore\.(\d+)(?:\.[A-Za-z0-9_]+)?\s*\}\}/g;
+      for (
+        let match = pattern.exec(node);
+        match !== null;
+        match = pattern.exec(node)
+      ) {
         found.add(match[1]);
       }
       return;
@@ -247,7 +262,10 @@ export function collectMediaStoreReferences(value: unknown): string[] {
   return Array.from(found);
 }
 
-export function getMediaRecord(context: IToolContext, id: string): IMediaRecord | undefined {
+export function getMediaRecord(
+  context: IToolContext,
+  id: string
+): IMediaRecord | undefined {
   const record = context.mediaRegistry.get(id);
   if (record !== undefined) {
     context.mediaStore?.touch(id);
@@ -265,8 +283,7 @@ export interface IStoreTextMediaOptions {
 }
 
 export type StoreTextMediaResult =
-  | { record: IMediaRecord; reference: string }
-  | { error: string };
+  { record: IMediaRecord; reference: string } | { error: string };
 
 let fallbackTextMediaCounter = 0;
 
@@ -280,10 +297,15 @@ export function storeTextMedia(
   const bytes = Buffer.from(options.text, 'utf8');
   const cap = mediaObjectCapBytes(context);
   if (bytes.length > cap) {
-    return { error: `The stored object is ${bytes.length} bytes, over the ${cap} byte cap.` };
+    return {
+      error: `The stored object is ${bytes.length} bytes, over the ${cap} byte cap.`,
+    };
   }
 
-  const contentType = resolveContentType(options.contentType ?? '', options.filename);
+  const contentType = resolveContentType(
+    options.contentType ?? '',
+    options.filename
+  );
   const id = allocateMediaId(
     context,
     `${options.sourceTool}-${Date.now()}-${fallbackTextMediaCounter++}`
@@ -296,10 +318,10 @@ export function storeTextMedia(
     sourceTool: options.sourceTool,
     sourceDetail: {
       ...(options.sourceDetail ?? {}),
-      characters: options.text.length
+      characters: options.text.length,
     },
     description: options.description,
-    requestedBy: { userId: context.userId, username: context.username }
+    requestedBy: { userId: context.userId, username: context.username },
   };
 
   const registryError = tryRegisterMedia(context, record);
@@ -320,7 +342,7 @@ export function formatStoredTextMediaResult(
     `reference: ${stored.reference}`,
     `filename: ${stored.record.filename}`,
     `contentType: ${stored.record.contentType}`,
-    `size: ${stored.record.bytes.length} bytes (${note})`
+    `size: ${stored.record.bytes.length} bytes (${note})`,
   ];
   const nudge = mediaCleanupNudge(context);
   if (nudge.length > 0) {
@@ -355,12 +377,12 @@ export function truncateTextWithMediaStore(
     contentType: options.contentType,
     sourceTool: options.sourceTool,
     description: options.description,
-    sourceDetail: options.sourceDetail
+    sourceDetail: options.sourceDetail,
   });
   if ('error' in stored) {
     return {
       ok: false,
-      content: `The full result is ${text.length} characters and could not be stored in the media store: ${stored.error}`
+      content: `The full result is ${text.length} characters and could not be stored in the media store: ${stored.error}`,
     };
   }
 
@@ -372,6 +394,6 @@ export function truncateTextWithMediaStore(
   return {
     ok: true,
     media: header.media,
-    content: `${header.content}\n\n${text.slice(0, options.inlineLimit)}`
+    content: `${header.content}\n\n${text.slice(0, options.inlineLimit)}`,
   };
 }

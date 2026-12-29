@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Client as DiscordClient, Message as DiscordMessage } from 'discord.js';
 
-import { createMockLogger, createMockServiceContainer, MockContainer } from '../../../../test-utils/mockBotServiceContainer.js';
+import {
+  createMockLogger,
+  createMockServiceContainer,
+  MockContainer,
+} from '../../../../test-utils/mockBotServiceContainer.js';
 import { SupportedFeature } from '../../../features/enum/SupportedFeature.js';
 import { IFeatureService } from '../../../features/IFeatureService.js';
 import { IBotServiceContainer } from '../../../IBotServiceContainer.js';
@@ -21,9 +25,16 @@ interface Harness {
   readonly emitMessageCreate: (message: DiscordMessage) => Promise<void>;
 }
 
-function createMessage(overrides: Partial<Record<string, unknown>> = {}): DiscordMessage {
+function createMessage(
+  overrides: Partial<Record<string, unknown>> = {}
+): DiscordMessage {
   return {
-    author: { id: 'user-1', username: 'tester', displayName: 'Tester', bot: false },
+    author: {
+      id: 'user-1',
+      username: 'tester',
+      displayName: 'Tester',
+      bot: false,
+    },
     content: 'hello there',
     guild: { id: 'guild-1' },
     guildId: 'guild-1',
@@ -52,8 +63,10 @@ function createHarness(services: IBotServiceContainer): Harness {
   const client = new GenerativeChatClient(services);
   (container as { discordClient: unknown }).discordClient = original;
 
-  const taskQueue = (services as unknown as { taskQueue: { add: jest.Mock } }).taskQueue;
-  const getEmbedTask = (services as unknown as { getEmbedTask: jest.Mock }).getEmbedTask;
+  const taskQueue = (services as unknown as { taskQueue: { add: jest.Mock } })
+    .taskQueue;
+  const getEmbedTask = (services as unknown as { getEmbedTask: jest.Mock })
+    .getEmbedTask;
 
   return {
     client,
@@ -73,15 +86,25 @@ describe('GenerativeChatClient passive memory storage', () => {
   let featureService: { hasFeature: jest.Mock };
   let replyService: { shouldReply: jest.Mock };
 
-  function buildServices(discordChannels: string[], disallowed: string[]): IBotServiceContainer {
+  function buildServices(
+    discordChannels: string[],
+    disallowed: string[]
+  ): IBotServiceContainer {
     memoryService = { isEnabled: true };
     featureService = {
-      hasFeature: jest.fn((feature: SupportedFeature): boolean => feature === SupportedFeature.LongTermMemory),
+      hasFeature: jest.fn(
+        (feature: SupportedFeature): boolean =>
+          feature === SupportedFeature.LongTermMemory
+      ),
     };
     replyService = { shouldReply: jest.fn((): boolean => false) };
 
     const base = createMockServiceContainer();
-    const configuration = { ...base.configurationService, discordChannels, discordChannelsDisallowed: disallowed };
+    const configuration = {
+      ...base.configurationService,
+      discordChannels,
+      discordChannelsDisallowed: disallowed,
+    };
 
     const taskQueue = { add: jest.fn() };
     const contextMessageFactory = { fromSystemPrompt: jest.fn(() => ({})) };
@@ -92,9 +115,20 @@ describe('GenerativeChatClient passive memory storage', () => {
       configurationService: configuration,
       featureService: featureService as unknown as IFeatureService,
       taskQueue,
-      getContextMessageFactory: () => contextMessageFactory as unknown as IContextMessageFactory<DiscordMessage, never>,
-      getContextService: () => contextService as unknown as IContextService<DiscordMessage, never>,
-      getReplyService: () => replyService as unknown as IReplyService<DiscordMessage, never, never, never>,
+      getContextMessageFactory: () =>
+        contextMessageFactory as unknown as IContextMessageFactory<
+          DiscordMessage,
+          never
+        >,
+      getContextService: () =>
+        contextService as unknown as IContextService<DiscordMessage, never>,
+      getReplyService: () =>
+        replyService as unknown as IReplyService<
+          DiscordMessage,
+          never,
+          never,
+          never
+        >,
       getMemoryService: () => memoryService as unknown as IMemoryService,
       getLlmChatMessageFactory: () => ({ create: jest.fn(() => ({})) }),
       getEmbedTask: jest.fn(() => ({ status: 0 })),
@@ -110,19 +144,31 @@ describe('GenerativeChatClient passive memory storage', () => {
     });
 
     it('stores messages from allowed channels', async () => {
-      await harness.emitMessageCreate(createMessage({ channelId: 'allowed-channel', channel: { id: 'allowed-channel' } }));
+      await harness.emitMessageCreate(
+        createMessage({
+          channelId: 'allowed-channel',
+          channel: { id: 'allowed-channel' },
+        })
+      );
 
       expect(harness.taskQueue.add).toHaveBeenCalledTimes(1);
     });
 
     it('does not store messages from channels outside the allow-list', async () => {
-      await harness.emitMessageCreate(createMessage({ channelId: 'other-channel', channel: { id: 'other-channel' } }));
+      await harness.emitMessageCreate(
+        createMessage({
+          channelId: 'other-channel',
+          channel: { id: 'other-channel' },
+        })
+      );
 
       expect(harness.taskQueue.add).not.toHaveBeenCalled();
     });
 
     it('does not store direct messages', async () => {
-      await harness.emitMessageCreate(createMessage({ guild: null, guildId: null }));
+      await harness.emitMessageCreate(
+        createMessage({ guild: null, guildId: null })
+      );
 
       expect(harness.taskQueue.add).not.toHaveBeenCalled();
     });
@@ -136,13 +182,23 @@ describe('GenerativeChatClient passive memory storage', () => {
     });
 
     it('does not store messages from disallowed channels', async () => {
-      await harness.emitMessageCreate(createMessage({ channelId: 'blocked-channel', channel: { id: 'blocked-channel' } }));
+      await harness.emitMessageCreate(
+        createMessage({
+          channelId: 'blocked-channel',
+          channel: { id: 'blocked-channel' },
+        })
+      );
 
       expect(harness.taskQueue.add).not.toHaveBeenCalled();
     });
 
     it('stores messages from other channels when no allow-list is configured', async () => {
-      await harness.emitMessageCreate(createMessage({ channelId: 'open-channel', channel: { id: 'open-channel' } }));
+      await harness.emitMessageCreate(
+        createMessage({
+          channelId: 'open-channel',
+          channel: { id: 'open-channel' },
+        })
+      );
 
       expect(harness.taskQueue.add).toHaveBeenCalledTimes(1);
     });

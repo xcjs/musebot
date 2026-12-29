@@ -18,11 +18,16 @@ export class LlmHostFlavorRegistry {
     this.#logger = logger;
   }
 
-  async probeHost(host: ILlmHost, probeTimeoutMs: number = 2000): Promise<void> {
+  async probeHost(
+    host: ILlmHost,
+    probeTimeoutMs: number = 2000
+  ): Promise<void> {
     const flavor = await this.#probeFlavor(host, probeTimeoutMs);
     const isLocal = await this.#resolveIsLocal(host);
     this.#classifications.set(host.url.toString(), { flavor, isLocal });
-    this.#logger.info(`LLM host ${host.url} classified as '${flavor}' (isLocal: ${isLocal}).`);
+    this.#logger.info(
+      `LLM host ${host.url} classified as '${flavor}' (isLocal: ${isLocal}).`
+    );
   }
 
   resolve(host: ILlmHost): IHostClassification {
@@ -45,11 +50,14 @@ export class LlmHostFlavorRegistry {
     this.#classifications.clear();
   }
 
-  async #probeFlavor(host: ILlmHost, probeTimeoutMs: number): Promise<LlmHostFlavor> {
-    const probes: Array<{ path: string, flavor: LlmHostFlavor }> = [
+  async #probeFlavor(
+    host: ILlmHost,
+    probeTimeoutMs: number
+  ): Promise<LlmHostFlavor> {
+    const probes: Array<{ path: string; flavor: LlmHostFlavor }> = [
       { path: '/api/ps', flavor: LlmHostFlavor.Ollama },
       { path: '/models', flavor: LlmHostFlavor.LlamaCppRouter },
-      { path: '/props', flavor: LlmHostFlavor.LlamaCppSingle }
+      { path: '/props', flavor: LlmHostFlavor.LlamaCppSingle },
     ];
 
     for (const probe of probes) {
@@ -61,13 +69,16 @@ export class LlmHostFlavorRegistry {
 
         const response = await fetch(joinUrl(host.url, probe.path), {
           headers,
-          signal: AbortSignal.timeout(probeTimeoutMs)
+          signal: AbortSignal.timeout(probeTimeoutMs),
         });
 
         // require-json: reverse proxies (e.g. Open WebUI's SPA catch-all)
         // answer unknown routes with 200 text/html, which would otherwise
         // impersonate the first probe in the list.
-        if (response.ok && response.headers.get('content-type')?.includes('json')) {
+        if (
+          response.ok &&
+          response.headers.get('content-type')?.includes('json')
+        ) {
           return probe.flavor;
         }
       } catch {
@@ -85,7 +96,11 @@ export class LlmHostFlavorRegistry {
 
     const hostname = host.url.hostname;
 
-    if (hostname === 'localhost' || hostname.startsWith('127.') || hostname === '::1') {
+    if (
+      hostname === 'localhost' ||
+      hostname.startsWith('127.') ||
+      hostname === '::1'
+    ) {
       return true;
     }
 
@@ -102,19 +117,28 @@ export class LlmHostFlavorRegistry {
     if (address.includes(':')) {
       // IPv6 ULA fc00::/7 or link-local fe80::/10
       const lower = address.toLowerCase();
-      return lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80');
+      return (
+        lower.startsWith('fc') ||
+        lower.startsWith('fd') ||
+        lower.startsWith('fe80')
+      );
     }
 
     const octets = address.split('.').map(Number);
 
-    if (octets.length !== 4 || octets.some(o => !Number.isInteger(o) || o < 0 || o > 255)) {
+    if (
+      octets.length !== 4 ||
+      octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)
+    ) {
       return false;
     }
 
-    return octets[0] === 10
-      || (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31)
-      || (octets[0] === 192 && octets[1] === 168)
-      || (octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127)   // Tailscale CGNAT
-      || (octets[0] === 169 && octets[1] === 254);                     // link-local
+    return (
+      octets[0] === 10 ||
+      (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+      (octets[0] === 192 && octets[1] === 168) ||
+      (octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127) || // Tailscale CGNAT
+      (octets[0] === 169 && octets[1] === 254)
+    ); // link-local
   }
 }

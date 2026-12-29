@@ -8,7 +8,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { BufferEncoding } from '../../../enums/BufferEncoding.js';
-import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+import {
+  IAgentTool,
+  IToolContext,
+  IToolParameters,
+  IToolResult,
+} from './IAgentTool.js';
 
 const SKILL_FILE = 'SKILL.md';
 
@@ -41,7 +46,9 @@ interface ISkillIndexEntry {
 
 // Walks the skills tree and indexes packs (SKILL.md files inside their own
 // directories). Empty-tolerant (Decision 19).
-export async function indexSkills(botId: string | null): Promise<ISkillIndexEntry[]> {
+export async function indexSkills(
+  botId: string | null
+): Promise<ISkillIndexEntry[]> {
   // Decision 14 (amended): the skills tree is instance-scoped — exactly one
   // root applies. The per-bot `workflows/<botId>/txt2txt/skills/` tree when
   // botId is configured; the botId-less `workflows/txt2txt/skills/` root otherwise (mirroring
@@ -80,7 +87,7 @@ async function indexSkillsTree(basePath: string): Promise<ISkillIndexEntry[]> {
             name: path.relative(basePath, dir).replaceAll('\\', '/'),
             dir,
             filePath,
-            frontMatter: extractFrontMatter(content)
+            frontMatter: extractFrontMatter(content),
           });
         } catch {
           continue;
@@ -98,40 +105,60 @@ function extractFrontMatter(content: string): string {
   return match?.[1] ?? '';
 }
 
-function findSkill(entries: ISkillIndexEntry[], name: string): ISkillIndexEntry | undefined {
+function findSkill(
+  entries: ISkillIndexEntry[],
+  name: string
+): ISkillIndexEntry | undefined {
   const needle = name.replaceAll('\\', '/').replace(/(^\/|\/$)/gu, '');
-  return entries.find(entry => entry.name === needle || entry.name === `${needle}/${SKILL_FILE.replace('.md', '')}`);
+  return entries.find(
+    (entry) =>
+      entry.name === needle ||
+      entry.name === `${needle}/${SKILL_FILE.replace('.md', '')}`
+  );
 }
 
 export class SkillListTool implements IAgentTool {
   readonly name = 'skill_list';
   readonly parallelSafe = true;
-  readonly description = 'List available skill packs with their front matter (name, description, metadata). Full bodies are only read via skill_read.';
+  readonly description =
+    'List available skill packs with their front matter (name, description, metadata). Full bodies are only read via skill_read.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {},
     required: [],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
   readonly #services: import('../../IBotServiceContainer.js').IBotServiceContainer;
 
-  constructor(services: import('../../IBotServiceContainer.js').IBotServiceContainer) {
+  constructor(
+    services: import('../../IBotServiceContainer.js').IBotServiceContainer
+  ) {
     this.#services = services;
   }
 
-  async execute(_input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(
+    _input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const botId = this.#services.configurationService.botId || null;
     const entries = await indexSkills(botId);
 
     if (entries.length === 0) {
-      return { ok: true, content: 'No skill packs installed under the skills tree.' };
+      return {
+        ok: true,
+        content: 'No skill packs installed under the skills tree.',
+      };
     }
 
-    const lines = entries.map(entry =>
+    const lines = entries.map((entry) =>
       entry.frontMatter.length > 0
-        ? `- ${entry.name}\n${entry.frontMatter.split('\n').map(line => `  ${line}`).join('\n')}`
-        : `- ${entry.name}`);
+        ? `- ${entry.name}\n${entry.frontMatter
+            .split('\n')
+            .map((line) => `  ${line}`)
+            .join('\n')}`
+        : `- ${entry.name}`
+    );
 
     return { ok: true, content: lines.join('\n').slice(0, 20000) };
   }
@@ -140,29 +167,37 @@ export class SkillListTool implements IAgentTool {
 export class SkillReadTool implements IAgentTool {
   readonly name = 'skill_read';
   readonly parallelSafe = true;
-  readonly description = 'Read a skill pack\'s full markdown body (SKILL.md).';
+  readonly description = "Read a skill pack's full markdown body (SKILL.md).";
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'Skill pack name from skill_list.' }
+      name: { type: 'string', description: 'Skill pack name from skill_list.' },
     },
     required: ['name'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
   readonly #services: import('../../IBotServiceContainer.js').IBotServiceContainer;
 
-  constructor(services: import('../../IBotServiceContainer.js').IBotServiceContainer) {
+  constructor(
+    services: import('../../IBotServiceContainer.js').IBotServiceContainer
+  ) {
     this.#services = services;
   }
 
-  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const botId = this.#services.configurationService.botId || null;
     const entries = await indexSkills(botId);
     const entry = findSkill(entries, asString(input['name']));
 
     if (entry === undefined) {
-      return { ok: false, content: `Skill '${asString(input['name'])}' was not found. Use skill_list first.` };
+      return {
+        ok: false,
+        content: `Skill '${asString(input['name'])}' was not found. Use skill_list first.`,
+      };
     }
 
     const content = await fs.readFile(entry.filePath, BufferEncoding.UTF8);
@@ -173,23 +208,29 @@ export class SkillReadTool implements IAgentTool {
 export class SkillSearchTool implements IAgentTool {
   readonly name = 'skill_search';
   readonly parallelSafe = true;
-  readonly description = 'Search skill packs (names, front matter, bodies) for a text match; returns matching packs and excerpts.';
+  readonly description =
+    'Search skill packs (names, front matter, bodies) for a text match; returns matching packs and excerpts.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      query: { type: 'string', description: 'Case-insensitive text to match.' }
+      query: { type: 'string', description: 'Case-insensitive text to match.' },
     },
     required: ['query'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
   readonly #services: import('../../IBotServiceContainer.js').IBotServiceContainer;
 
-  constructor(services: import('../../IBotServiceContainer.js').IBotServiceContainer) {
+  constructor(
+    services: import('../../IBotServiceContainer.js').IBotServiceContainer
+  ) {
     this.#services = services;
   }
 
-  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const query = asString(input['query']).toLowerCase();
     if (query.length === 0) {
       return { ok: false, content: 'The query parameter is required.' };
@@ -201,7 +242,8 @@ export class SkillSearchTool implements IAgentTool {
     const lines: string[] = [];
     for (const entry of entries) {
       const content = await fs.readFile(entry.filePath, BufferEncoding.UTF8);
-      const haystack = `${entry.name}\n${entry.frontMatter}\n${content}`.toLowerCase();
+      const haystack =
+        `${entry.name}\n${entry.frontMatter}\n${content}`.toLowerCase();
 
       const index = haystack.indexOf(query);
       if (index === -1) {
@@ -224,24 +266,36 @@ export class SkillSearchTool implements IAgentTool {
 export class SkillCreateTool implements IAgentTool {
   readonly name = 'skill_create';
   readonly write = true;
-  readonly description = 'Create a new skill pack (SKILL.md name + markdown body) under the skills tree.';
+  readonly description =
+    'Create a new skill pack (SKILL.md name + markdown body) under the skills tree.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'Pack directory name (letters, digits, dashes).' },
-      body: { type: 'string', description: 'The full SKILL.md markdown body (front matter optional).' }
+      name: {
+        type: 'string',
+        description: 'Pack directory name (letters, digits, dashes).',
+      },
+      body: {
+        type: 'string',
+        description: 'The full SKILL.md markdown body (front matter optional).',
+      },
     },
     required: ['name', 'body'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
   readonly #services: import('../../IBotServiceContainer.js').IBotServiceContainer;
 
-  constructor(services: import('../../IBotServiceContainer.js').IBotServiceContainer) {
+  constructor(
+    services: import('../../IBotServiceContainer.js').IBotServiceContainer
+  ) {
     this.#services = services;
   }
 
-  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const name = asString(input['name']).replaceAll(/[^A-Za-z0-9_-]/gu, '-');
     const body = asString(input['body']);
 
@@ -257,12 +311,18 @@ export class SkillCreateTool implements IAgentTool {
     const filePath = path.join(dir, SKILL_FILE);
 
     if (await isReadonly(filePath)) {
-      return { ok: false, content: 'A readonly pack already occupies that name.' };
+      return {
+        ok: false,
+        content: 'A readonly pack already occupies that name.',
+      };
     }
 
     try {
       await fs.access(filePath);
-      return { ok: false, content: `Skill '${name}' already exists. Use skill_update to edit it.` };
+      return {
+        ok: false,
+        content: `Skill '${name}' already exists. Use skill_update to edit it.`,
+      };
     } catch {
       // New pack.
     }
@@ -270,44 +330,63 @@ export class SkillCreateTool implements IAgentTool {
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(filePath, body, BufferEncoding.UTF8);
 
-    return { ok: true, content: `Skill pack '${name}' created at ${dir}/${SKILL_FILE}.` };
+    return {
+      ok: true,
+      content: `Skill pack '${name}' created at ${dir}/${SKILL_FILE}.`,
+    };
   }
 }
 
 export class SkillUpdateTool implements IAgentTool {
   readonly name = 'skill_update';
   readonly write = true;
-  readonly description = 'Edit an existing pack in place (body and/or front matter). Readonly packs are rejected.';
+  readonly description =
+    'Edit an existing pack in place (body and/or front matter). Readonly packs are rejected.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       name: { type: 'string', description: 'Pack name from skill_list.' },
-      body: { type: 'string', description: 'The full new SKILL.md content.' }
+      body: { type: 'string', description: 'The full new SKILL.md content.' },
     },
     required: ['name', 'body'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
   readonly #services: import('../../IBotServiceContainer.js').IBotServiceContainer;
 
-  constructor(services: import('../../IBotServiceContainer.js').IBotServiceContainer) {
+  constructor(
+    services: import('../../IBotServiceContainer.js').IBotServiceContainer
+  ) {
     this.#services = services;
   }
 
-  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const botId = this.#services.configurationService.botId || null;
     const entries = await indexSkills(botId);
     const entry = findSkill(entries, asString(input['name']));
 
     if (entry === undefined) {
-      return { ok: false, content: `Skill '${asString(input['name'])}' was not found.` };
+      return {
+        ok: false,
+        content: `Skill '${asString(input['name'])}' was not found.`,
+      };
     }
 
     if (await isReadonly(entry.filePath)) {
-      return { ok: false, content: 'This pack is readonly and cannot be updated.' };
+      return {
+        ok: false,
+        content: 'This pack is readonly and cannot be updated.',
+      };
     }
 
-    await fs.writeFile(entry.filePath, asString(input['body']), BufferEncoding.UTF8);
+    await fs.writeFile(
+      entry.filePath,
+      asString(input['body']),
+      BufferEncoding.UTF8
+    );
 
     return { ok: true, content: `Skill pack '${entry.name}' updated.` };
   }
@@ -316,33 +395,45 @@ export class SkillUpdateTool implements IAgentTool {
 export class SkillDeleteTool implements IAgentTool {
   readonly name = 'skill_delete';
   readonly destructive = true;
-  readonly description = 'Delete a skill pack directory. Readonly packs (bundled or locked) are rejected.';
+  readonly description =
+    'Delete a skill pack directory. Readonly packs (bundled or locked) are rejected.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      name: { type: 'string', description: 'Pack name from skill_list.' }
+      name: { type: 'string', description: 'Pack name from skill_list.' },
     },
     required: ['name'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
   readonly #services: import('../../IBotServiceContainer.js').IBotServiceContainer;
 
-  constructor(services: import('../../IBotServiceContainer.js').IBotServiceContainer) {
+  constructor(
+    services: import('../../IBotServiceContainer.js').IBotServiceContainer
+  ) {
     this.#services = services;
   }
 
-  async execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const botId = this.#services.configurationService.botId || null;
     const entries = await indexSkills(botId);
     const entry = findSkill(entries, asString(input['name']));
 
     if (entry === undefined) {
-      return { ok: false, content: `Skill '${asString(input['name'])}' was not found.` };
+      return {
+        ok: false,
+        content: `Skill '${asString(input['name'])}' was not found.`,
+      };
     }
 
     if (await isReadonly(entry.filePath)) {
-      return { ok: false, content: 'This pack is readonly and cannot be deleted.' };
+      return {
+        ok: false,
+        content: 'This pack is readonly and cannot be deleted.',
+      };
     }
 
     // Remove the SKILL.md; if the pack dir is empty

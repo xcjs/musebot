@@ -1,6 +1,6 @@
 ﻿import { ActionRowBuilder, ButtonBuilder } from 'discord.js';
 
-import { IBotServiceContainer } from "../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../IBotServiceContainer.js';
 import { SerializableRenderRequest } from '../../../../media/comfy-ui/models/SerializableRenderRequest.js';
 import { BaseComponent } from '../BaseComponent.js';
 import { HelpButton } from '../buttons/HelpButton.js';
@@ -13,7 +13,10 @@ import { ShowSourceButton } from '../buttons/images/ShowSourceButton.js';
 import { IActionRowBuilderFactory } from '../IActionRowBuilderFactory.js';
 import { IActionRows } from './IActionRows.js';
 
-export class StatefulImageGenerationActionRows extends BaseComponent<ActionRowBuilder<ButtonBuilder>[]> implements IActionRows {
+export class StatefulImageGenerationActionRows
+  extends BaseComponent<ActionRowBuilder<ButtonBuilder>[]>
+  implements IActionRows
+{
   #buttons: BaseComponent<ButtonBuilder>[] = [];
   get buttons(): BaseComponent<ButtonBuilder>[] {
     return this.#buttons;
@@ -29,8 +32,10 @@ export class StatefulImageGenerationActionRows extends BaseComponent<ActionRowBu
 
   #renderRequest: SerializableRenderRequest | null;
 
-  constructor(services: IBotServiceContainer,
-    renderRequest: SerializableRenderRequest | null) {
+  constructor(
+    services: IBotServiceContainer,
+    renderRequest: SerializableRenderRequest | null
+  ) {
     super(services);
     this.#services = services;
 
@@ -47,7 +52,7 @@ export class StatefulImageGenerationActionRows extends BaseComponent<ActionRowBu
       new ShowSourceButton(this.#services, this.#renderRequest),
       new HelpButton(this.#services),
       new ExpandPromptButton(this.#services),
-      new RandomizeButton(this.#services)
+      new RandomizeButton(this.#services),
     ];
 
     return this.#actionRowBuilderFactory.buildActionRows(this.#buttons);

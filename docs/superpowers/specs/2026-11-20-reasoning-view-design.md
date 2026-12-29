@@ -71,7 +71,7 @@ Two more issues observed in Discord, both applied directly with TDD:
 
 4. **Discord wraps long quote lines** — the `> ` quote block reflows long
    reasoning lines instead of scrolling horizontally. **Wrap the view body
-   in a ```` ```markdown ```` code block instead** (code blocks keep
+   in a ` ```markdown ` code block instead** (code blocks keep
    horizontal scroll, no reflow). The existing backtick-run neutralization
    (runs of 3+ backticks → `…`), previously an optimization, becomes load
    bearing: it protects the outer fence from embedded fences.

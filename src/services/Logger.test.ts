@@ -1,4 +1,11 @@
-import { afterEach,beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { Logger } from './Logger.js';
 
@@ -12,7 +19,7 @@ describe('Logger', () => {
 
   beforeEach(() => {
     logger = new Logger('TestLogger');
-    
+
     // Suppress console output during tests
     consoleDebugSpy = jest.spyOn(console, 'debug').mockImplementation(() => {});
     consoleInfoSpy = jest.spyOn(console, 'info').mockImplementation(() => {});
@@ -37,11 +44,13 @@ describe('Logger', () => {
 
     it('should update longestPrefix when a longer prefix is used', () => {
       const originalLength = Logger.longestPrefix;
-      
+
       new Logger('VeryLongPrefixName');
-      
-      expect(Logger.longestPrefix).toBeGreaterThanOrEqual('VeryLongPrefixName'.length);
-      
+
+      expect(Logger.longestPrefix).toBeGreaterThanOrEqual(
+        'VeryLongPrefixName'.length
+      );
+
       // Restore original length for other tests
       Logger.longestPrefix = originalLength;
     });
@@ -53,11 +62,13 @@ describe('Logger', () => {
 
     it('should update longestBotId when a longer botId is used', () => {
       const originalLength = Logger.longestBotId;
-      
+
       new Logger('Prefix', 'VeryLongBotId');
-      
-      expect(Logger.longestBotId).toBeGreaterThanOrEqual('VeryLongBotId'.length);
-      
+
+      expect(Logger.longestBotId).toBeGreaterThanOrEqual(
+        'VeryLongBotId'.length
+      );
+
       Logger.longestBotId = originalLength;
     });
   });
@@ -65,7 +76,7 @@ describe('Logger', () => {
   describe('info()', () => {
     it('should call console.info with formatted message', () => {
       logger.info('Test message');
-      
+
       expect(consoleInfoSpy).toHaveBeenCalledTimes(1);
       expect(consoleInfoSpy).toHaveBeenCalledWith(
         expect.stringContaining('Test message')
@@ -74,14 +85,14 @@ describe('Logger', () => {
 
     it('should call console.info with args when provided', () => {
       logger.info('Test message', { key: 'value' });
-      
+
       expect(consoleInfoSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should include prefix in message', () => {
       const testLogger = new Logger('MyApp');
       testLogger.info('Hello');
-      
+
       expect(consoleInfoSpy).toHaveBeenCalledWith(
         expect.stringContaining('MyApp')
       );
@@ -89,7 +100,7 @@ describe('Logger', () => {
 
     it('should include timestamp in message', () => {
       logger.info('Test');
-      
+
       expect(consoleInfoSpy).toHaveBeenCalledWith(
         expect.stringMatching(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)
       );
@@ -100,37 +111,37 @@ describe('Logger', () => {
     it('should not call console.debug when NODE_ENV is not development', () => {
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'production';
-      
+
       logger.debug('Test message');
-      
+
       expect(consoleDebugSpy).not.toHaveBeenCalled();
-      
+
       process.env.NODE_ENV = originalEnv;
     });
 
     it('should call console.debug with message when NODE_ENV is development', () => {
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'development';
-      
+
       logger.debug('Test message');
-      
+
       expect(consoleDebugSpy).toHaveBeenCalledTimes(1);
-      
+
       process.env.NODE_ENV = originalEnv;
     });
 
     it('should call console.debug with args when NODE_ENV is development', () => {
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'development';
-      
+
       logger.debug('Test message', { key: 'value' });
-      
+
       expect(consoleDebugSpy).toHaveBeenCalledTimes(1);
       expect(consoleDebugSpy).toHaveBeenCalledWith(
         expect.stringContaining('Test message'),
         { key: 'value' }
       );
-      
+
       process.env.NODE_ENV = originalEnv;
     });
   });
@@ -138,7 +149,7 @@ describe('Logger', () => {
   describe('success()', () => {
     it('should call console.log with formatted message', () => {
       logger.success('Test message');
-      
+
       expect(consoleLogSpy).toHaveBeenCalledTimes(1);
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('Test message')
@@ -147,13 +158,13 @@ describe('Logger', () => {
 
     it('should handle multiple args', () => {
       logger.success('Test', 'arg1', 'arg2');
-      
+
       expect(consoleLogSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should handle args with objects', () => {
       logger.success('Test message', { key: 'value' });
-      
+
       expect(consoleLogSpy).toHaveBeenCalledTimes(1);
       // Args are either passed directly or JSON stringified depending on isDebug
       expect(consoleLogSpy).toHaveBeenCalled();
@@ -163,7 +174,7 @@ describe('Logger', () => {
   describe('warn()', () => {
     it('should call console.warn with formatted message', () => {
       logger.warn('Warning message');
-      
+
       expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
       expect(consoleWarnSpy).toHaveBeenCalledWith(
         expect.stringContaining('Warning message')
@@ -172,7 +183,7 @@ describe('Logger', () => {
 
     it('should handle args', () => {
       logger.warn('Warning', { detail: 'info' });
-      
+
       expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
     });
   });
@@ -180,7 +191,7 @@ describe('Logger', () => {
   describe('error()', () => {
     it('should call console.error with formatted message', () => {
       logger.error('Error message');
-      
+
       expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining('Error message')
@@ -189,7 +200,7 @@ describe('Logger', () => {
 
     it('should handle args', () => {
       logger.error('Error', new Error('test'));
-      
+
       expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
     });
   });
@@ -197,7 +208,7 @@ describe('Logger', () => {
   describe('fatal()', () => {
     it('should call console.error with formatted message', () => {
       logger.fatal('Fatal message');
-      
+
       expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining('Fatal message')
@@ -209,9 +220,9 @@ describe('Logger', () => {
     it('should pad shorter prefixes to match longest prefix', () => {
       Logger.longestPrefix = 10;
       const shortLogger = new Logger('Ab');
-      
+
       shortLogger.info('Test');
-      
+
       // The prefix should be padded
       expect(consoleInfoSpy).toHaveBeenCalled();
     });
@@ -219,7 +230,7 @@ describe('Logger', () => {
     it('should include botId in prefix when provided', () => {
       const botLogger = new Logger('Svc', 'MyBot');
       botLogger.info('Test');
-      
+
       expect(consoleInfoSpy).toHaveBeenCalledWith(
         expect.stringContaining('MyBot')
       );
@@ -230,7 +241,7 @@ describe('Logger', () => {
       Logger.longestPrefix = 0;
       const plainLogger = new Logger('Svc');
       plainLogger.info('Test');
-      
+
       const callArg = consoleInfoSpy.mock.calls[0][0] as string;
       expect(callArg).not.toContain('| MyBot');
       expect(callArg).toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2} \| Svc \|/);
@@ -240,9 +251,9 @@ describe('Logger', () => {
       Logger.longestBotId = 10;
       Logger.longestPrefix = 0;
       const botLogger = new Logger('Svc', 'Short');
-      
+
       botLogger.info('Test');
-      
+
       const callArg = consoleInfoSpy.mock.calls[0][0] as string;
       expect(callArg).toContain('Short');
     });
@@ -252,7 +263,7 @@ describe('Logger', () => {
       Logger.longestPrefix = 0;
       const botLogger = new Logger('TestSvc', 'Bot1');
       botLogger.info('Hello');
-      
+
       const callArg = consoleInfoSpy.mock.calls[0][0] as string;
       expect(callArg).toContain('Bot1');
       expect(callArg).toContain('TestSvc');
@@ -264,7 +275,7 @@ describe('Logger', () => {
     it('should handle objects in args', () => {
       const obj = { name: 'test', value: 123 };
       logger.info('Message', obj);
-      
+
       // Args are either passed directly or JSON stringified
       expect(consoleInfoSpy).toHaveBeenCalledTimes(1);
       expect(consoleInfoSpy).toHaveBeenCalledWith(
@@ -275,13 +286,13 @@ describe('Logger', () => {
 
     it('should handle multiple args', () => {
       logger.info('Message', { a: 1 }, { b: 2 });
-      
+
       expect(consoleInfoSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should handle arrays in args', () => {
       logger.info('Message', [1, 2, 3]);
-      
+
       // Args are either passed directly or JSON stringified
       expect(consoleInfoSpy).toHaveBeenCalledTimes(1);
       expect(consoleInfoSpy).toHaveBeenCalledWith(

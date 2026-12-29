@@ -17,4 +17,5 @@ export interface ILlmVideoSegment {
   mediaType: string;
 }
 
-export type ILlmMediaSegment = ILlmImageSegment | ILlmAudioSegment | ILlmVideoSegment;
+export type ILlmMediaSegment =
+  ILlmImageSegment | ILlmAudioSegment | ILlmVideoSegment;

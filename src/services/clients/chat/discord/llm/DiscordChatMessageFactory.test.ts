@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import { Message } from 'discord.js';
 
 import { BotMode } from '../../../../../enums/BotMode.js';
@@ -69,7 +76,9 @@ describe('DiscordChatMessageFactory', () => {
 
   describe('updateMessages', () => {
     it('throws a TerminalTaskError when an edit finds the reply message deleted', async (): Promise<void> => {
-      const edit = jest.fn<(payload: unknown) => Promise<unknown>>().mockRejectedValue(createCodedError());
+      const edit = jest
+        .fn<(payload: unknown) => Promise<unknown>>()
+        .mockRejectedValue(createCodedError());
       const existing = createMessageStub('reply-1', edit);
       const target = createReplyStub('target-1', jest.fn());
 
@@ -78,7 +87,9 @@ describe('DiscordChatMessageFactory', () => {
         throw new Error('should have thrown');
       } catch (error) {
         expect(error).toBeInstanceOf(TerminalTaskError);
-        expect((error as TerminalTaskError).message).toContain('deleted while responding');
+        expect((error as TerminalTaskError).message).toContain(
+          'deleted while responding'
+        );
         expect((error as TerminalTaskError).cause).toBeInstanceOf(Error);
       }
     });
@@ -88,16 +99,20 @@ describe('DiscordChatMessageFactory', () => {
       const staleTwo = {
         id: 'reply-2',
         edit: jest.fn(),
-        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined)
+        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined),
       } as unknown as Message;
       const staleThree = {
         id: 'reply-3',
         edit: jest.fn(),
-        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined)
+        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined),
       } as unknown as Message;
       const target = createReplyStub('target-1', jest.fn());
 
-      const updated = await factory.updateMessages(target, [existing, staleTwo, staleThree], [chatMessage]);
+      const updated = await factory.updateMessages(
+        target,
+        [existing, staleTwo, staleThree],
+        [chatMessage]
+      );
 
       expect(staleTwo.delete).toHaveBeenCalledTimes(1);
       expect(staleThree.delete).toHaveBeenCalledTimes(1);
@@ -110,16 +125,22 @@ describe('DiscordChatMessageFactory', () => {
       const staleTwo = {
         id: 'reply-2',
         edit: jest.fn(),
-        delete: jest.fn<() => Promise<unknown>>().mockRejectedValue(new Error('boom'))
+        delete: jest
+          .fn<() => Promise<unknown>>()
+          .mockRejectedValue(new Error('boom')),
       } as unknown as Message;
       const staleThree = {
         id: 'reply-3',
         edit: jest.fn(),
-        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined)
+        delete: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined),
       } as unknown as Message;
       const target = createReplyStub('target-1', jest.fn());
 
-      const updated = await factory.updateMessages(target, [existing, staleTwo, staleThree], [chatMessage]);
+      const updated = await factory.updateMessages(
+        target,
+        [existing, staleTwo, staleThree],
+        [chatMessage]
+      );
 
       expect(mockLogger.warn).toHaveBeenCalled();
       expect(staleThree.delete).toHaveBeenCalledTimes(1);
@@ -127,7 +148,9 @@ describe('DiscordChatMessageFactory', () => {
     });
 
     it('throws a TerminalTaskError when creating a reply finds the target message deleted', async (): Promise<void> => {
-      const reply = jest.fn<(payload: unknown) => Promise<unknown>>().mockRejectedValue(createCodedError());
+      const reply = jest
+        .fn<(payload: unknown) => Promise<unknown>>()
+        .mockRejectedValue(createCodedError());
       const target = createReplyStub('target-1', reply);
 
       try {
@@ -135,14 +158,20 @@ describe('DiscordChatMessageFactory', () => {
         throw new Error('should have thrown');
       } catch (error) {
         expect(error).toBeInstanceOf(TerminalTaskError);
-        expect((error as TerminalTaskError).message).toContain('deleted while responding');
+        expect((error as TerminalTaskError).message).toContain(
+          'deleted while responding'
+        );
       }
     });
 
     it('passes edit errors through unchanged when they are not unknown-message errors', async (): Promise<void> => {
       const original = new Error('network down');
-      const existing = createMessageStub('reply-1',
-        jest.fn<(payload: unknown) => Promise<unknown>>().mockRejectedValue(original));
+      const existing = createMessageStub(
+        'reply-1',
+        jest
+          .fn<(payload: unknown) => Promise<unknown>>()
+          .mockRejectedValue(original)
+      );
       const target = createReplyStub('target-1', jest.fn());
 
       try {
@@ -154,7 +183,9 @@ describe('DiscordChatMessageFactory', () => {
     });
 
     it('sends content within the Discord message length limit unchanged', async (): Promise<void> => {
-      const edit = jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue({ id: 'reply-1' });
+      const edit = jest
+        .fn<(payload: unknown) => Promise<unknown>>()
+        .mockResolvedValue({ id: 'reply-1' });
       const existing = createMessageStub('reply-1', edit);
       const target = createReplyStub('target-1', jest.fn());
 
@@ -166,12 +197,18 @@ describe('DiscordChatMessageFactory', () => {
     });
 
     it('truncates reply content that exceeds the Discord message length limit', async (): Promise<void> => {
-      const edit = jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue({ id: 'reply-1' });
+      const edit = jest
+        .fn<(payload: unknown) => Promise<unknown>>()
+        .mockResolvedValue({ id: 'reply-1' });
       const existing = createMessageStub('reply-1', edit);
       const target = createReplyStub('target-1', jest.fn());
       const oversized = 'x'.repeat(2500);
 
-      await factory.updateMessages(target, [existing], [{ content: oversized, attachments: [] }]);
+      await factory.updateMessages(
+        target,
+        [existing],
+        [{ content: oversized, attachments: [] }]
+      );
 
       const payload = edit.mock.calls[0][0] as { content: string };
       expect(payload.content.length).toBe(DiscordConstants.ContentMaxLength);
@@ -184,11 +221,19 @@ describe('DiscordChatMessageFactory', () => {
     });
 
     it('returns the updated messages on success', async (): Promise<void> => {
-      const existing = createMessageStub('reply-1',
-        jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue({ id: 'reply-1' }));
+      const existing = createMessageStub(
+        'reply-1',
+        jest
+          .fn<(payload: unknown) => Promise<unknown>>()
+          .mockResolvedValue({ id: 'reply-1' })
+      );
       const target = createReplyStub('target-1', jest.fn());
 
-      const updated = await factory.updateMessages(target, [existing], [chatMessage]);
+      const updated = await factory.updateMessages(
+        target,
+        [existing],
+        [chatMessage]
+      );
 
       expect(updated.length).toBe(1);
       expect(updated[0]).toEqual({ id: 'reply-1' });
@@ -197,8 +242,12 @@ describe('DiscordChatMessageFactory', () => {
 
   describe('action bar by bot mode', () => {
     it('attaches the chat action row to the last message in chat mode', async (): Promise<void> => {
-      const chatFactory = new DiscordChatMessageFactory(createMockServices(mockLogger, BotMode.Chat));
-      const reply = jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue({ id: 'reply-1' });
+      const chatFactory = new DiscordChatMessageFactory(
+        createMockServices(mockLogger, BotMode.Chat)
+      );
+      const reply = jest
+        .fn<(payload: unknown) => Promise<unknown>>()
+        .mockResolvedValue({ id: 'reply-1' });
       const target = createReplyStub('target-1', reply);
 
       await chatFactory.createMessages(target, [chatMessage]);
@@ -207,21 +256,32 @@ describe('DiscordChatMessageFactory', () => {
       expect(firstPayload.components).toEqual(['action-row']);
     });
 
-    it.each([BotMode.Agent, BotMode.Media])('omits the action bar in %s mode', async (botFunction): Promise<void> => {
-      const nonChatFactory = new DiscordChatMessageFactory(createMockServices(mockLogger, botFunction));
-      const reply = jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue({ id: 'reply-1' });
-      const target = createReplyStub('target-1', reply);
+    it.each([BotMode.Agent, BotMode.Media])(
+      'omits the action bar in %s mode',
+      async (botFunction): Promise<void> => {
+        const nonChatFactory = new DiscordChatMessageFactory(
+          createMockServices(mockLogger, botFunction)
+        );
+        const reply = jest
+          .fn<(payload: unknown) => Promise<unknown>>()
+          .mockResolvedValue({ id: 'reply-1' });
+        const target = createReplyStub('target-1', reply);
 
-      await nonChatFactory.createMessages(target, [chatMessage]);
+        await nonChatFactory.createMessages(target, [chatMessage]);
 
-      const firstPayload = reply.mock.calls[0][0] as { components: unknown[] };
-      expect(firstPayload.components).toEqual([]);
-    });
+        const firstPayload = reply.mock.calls[0][0] as {
+          components: unknown[];
+        };
+        expect(firstPayload.components).toEqual([]);
+      }
+    );
   });
 
   describe('createMessages', () => {
     it('throws a TerminalTaskError when creating a reply finds the target message deleted', async (): Promise<void> => {
-      const reply = jest.fn<(payload: unknown) => Promise<unknown>>().mockRejectedValue(createCodedError());
+      const reply = jest
+        .fn<(payload: unknown) => Promise<unknown>>()
+        .mockRejectedValue(createCodedError());
       const target = createReplyStub('target-1', reply);
 
       try {
@@ -229,14 +289,20 @@ describe('DiscordChatMessageFactory', () => {
         throw new Error('should have thrown');
       } catch (error) {
         expect(error).toBeInstanceOf(TerminalTaskError);
-        expect((error as TerminalTaskError).message).toContain('deleted while responding');
+        expect((error as TerminalTaskError).message).toContain(
+          'deleted while responding'
+        );
       }
     });
 
     it('returns the created replies on success', async (): Promise<void> => {
       const created = { id: 'reply-1' };
-      const target = createReplyStub('target-1',
-        jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue(created));
+      const target = createReplyStub(
+        'target-1',
+        jest
+          .fn<(payload: unknown) => Promise<unknown>>()
+          .mockResolvedValue(created)
+      );
 
       const replies = await factory.createMessages(target, [chatMessage]);
 

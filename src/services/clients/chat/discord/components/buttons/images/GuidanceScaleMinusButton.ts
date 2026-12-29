@@ -3,7 +3,7 @@
 import { BotInteraction } from '../../../../../../../enums/BotInteraction.js';
 import { IConfigurationService } from '../../../../../../environment-settings/IConfigurationService.js';
 import { SupportedFeature } from '../../../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../../IBotServiceContainer.js';
 import { SerializableRenderRequest } from '../../../../../media/comfy-ui/models/SerializableRenderRequest.js';
 import { guidanceScaleMin } from '../../../../../media/stable-diffusion/constants/constants.js';
 import { BaseComponent } from '../../BaseComponent.js';
@@ -16,18 +16,21 @@ export class GuidanceScaleMinusButton extends BaseComponent<ButtonBuilder> {
   override get isSupported(): boolean {
     let isSupported = true;
 
-    isSupported = this.featureService.hasFeature(SupportedFeature.Txt2Audio)
-      || this.featureService.hasFeature(SupportedFeature.Txt2Img)
-      || this.featureService.hasFeature(SupportedFeature.Txt2Music)
-      || this.featureService.hasFeature(SupportedFeature.Txt2Vid);
+    isSupported =
+      this.featureService.hasFeature(SupportedFeature.Txt2Audio) ||
+      this.featureService.hasFeature(SupportedFeature.Txt2Img) ||
+      this.featureService.hasFeature(SupportedFeature.Txt2Music) ||
+      this.featureService.hasFeature(SupportedFeature.Txt2Vid);
 
-    if(this.#renderRequest === null) {
+    if (this.#renderRequest === null) {
       return false;
     }
 
-    isSupported = isSupported
-      && this.#renderRequest.cfgScale - this.#configurationService.comfyUiGuidanceScaleInterval
-      >= guidanceScaleMin;
+    isSupported =
+      isSupported &&
+      this.#renderRequest.cfgScale -
+        this.#configurationService.comfyUiGuidanceScaleInterval >=
+        guidanceScaleMin;
 
     return isSupported;
   }
@@ -37,14 +40,19 @@ export class GuidanceScaleMinusButton extends BaseComponent<ButtonBuilder> {
   }
 
   override get helpText(): string {
-    return 'Decreases the guidance scale of your prompt.'
-      + ' A lower guidance scale gives the bot more creative freedom with your prompt.';
+    return (
+      'Decreases the guidance scale of your prompt.' +
+      ' A lower guidance scale gives the bot more creative freedom with your prompt.'
+    );
   }
 
   #configurationService: IConfigurationService;
   #renderRequest: SerializableRenderRequest | null;
 
-  constructor(services: IBotServiceContainer, renderRequest: SerializableRenderRequest | null) {
+  constructor(
+    services: IBotServiceContainer,
+    renderRequest: SerializableRenderRequest | null
+  ) {
     super(services);
     this.#configurationService = services.configurationService;
     this.#renderRequest = renderRequest;

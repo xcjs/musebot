@@ -1,6 +1,9 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-import { createMockLogger, createMockServiceContainer } from '../../../../test-utils/mockBotServiceContainer.js';
+import {
+  createMockLogger,
+  createMockServiceContainer,
+} from '../../../../test-utils/mockBotServiceContainer.js';
 import { LlmChatMessage } from '../models/LlmChatMessage.js';
 import { LlmEmbedTask } from './LlmEmbedTask.js';
 
@@ -18,12 +21,14 @@ function createMessage(): LlmChatMessage {
     thread: null,
     server: { id: 'server-1', name: 'server' },
     mentions: { users: [], roles: [], everyone: false },
-    attachments: [{
-      filename: 'https://example.com/page',
-      url: 'https://example.com/page',
-      type: 'web',
-      interpretation: ''
-    }]
+    attachments: [
+      {
+        filename: 'https://example.com/page',
+        url: 'https://example.com/page',
+        type: 'web',
+        interpretation: '',
+      },
+    ],
   };
 }
 
@@ -33,14 +38,18 @@ describe('LlmEmbedTask web attachment indexing', () => {
     const logger = createMockLogger();
     const memoryService = {
       hasMessage: jest.fn(() => Promise.resolve(false)),
-      store: jest.fn((_message: LlmChatMessage, _ownerUserId?: string) => Promise.resolve())
+      store: jest.fn((_message: LlmChatMessage, _ownerUserId?: string) =>
+        Promise.resolve()
+      ),
     };
     const webContentService = {
-      fetchContent: jest.fn(() => Promise.resolve({
-        url: 'https://example.com/page',
-        title: 'Example Page',
-        content: 'Fetched page content.'
-      }))
+      fetchContent: jest.fn(() =>
+        Promise.resolve({
+          url: 'https://example.com/page',
+          title: 'Example Page',
+          content: 'Fetched page content.',
+        })
+      ),
     };
     const indexPage = jest.fn();
     Object.assign(services, {
@@ -48,19 +57,21 @@ describe('LlmEmbedTask web attachment indexing', () => {
       getMemoryService: () => memoryService,
       webContentService,
       webIndexService: { indexPage },
-      featureService: { hasFeature: () => false }
+      featureService: { hasFeature: () => false },
     });
 
     const message = createMessage();
     await new LlmEmbedTask(services, message, 'owner-1').process();
 
-    expect(message.attachments[0]?.interpretation).toBe('Fetched page content.');
+    expect(message.attachments[0]?.interpretation).toBe(
+      'Fetched page content.'
+    );
     expect(indexPage).toHaveBeenCalledWith({
       url: 'https://example.com/page',
       title: 'Example Page',
       content: 'Fetched page content.',
       source: 'chat_link',
-      originUserId: 'owner-1'
+      originUserId: 'owner-1',
     });
     expect(memoryService.store).toHaveBeenCalledWith(message, 'owner-1');
   });
@@ -70,27 +81,37 @@ describe('LlmEmbedTask web attachment indexing', () => {
     const logger = createMockLogger();
     const memoryService = {
       hasMessage: jest.fn(() => Promise.resolve(false)),
-      store: jest.fn((_message: LlmChatMessage, _ownerUserId?: string) => Promise.resolve())
+      store: jest.fn((_message: LlmChatMessage, _ownerUserId?: string) =>
+        Promise.resolve()
+      ),
     };
     const webContentService = {
-      fetchContent: jest.fn(() => Promise.resolve({
-        url: 'https://example.com/page',
-        title: 'Example Page',
-        content: 'Fetched page content.'
-      }))
+      fetchContent: jest.fn(() =>
+        Promise.resolve({
+          url: 'https://example.com/page',
+          title: 'Example Page',
+          content: 'Fetched page content.',
+        })
+      ),
     };
     Object.assign(services, {
       getLogger: () => logger,
       getMemoryService: () => memoryService,
       webContentService,
-      webIndexService: { indexPage: jest.fn(() => { throw new Error('index unavailable'); }) },
-      featureService: { hasFeature: () => false }
+      webIndexService: {
+        indexPage: jest.fn(() => {
+          throw new Error('index unavailable');
+        }),
+      },
+      featureService: { hasFeature: () => false },
     });
 
     const message = createMessage();
     await new LlmEmbedTask(services, message).process();
 
-    expect(message.attachments[0]?.interpretation).toBe('Fetched page content.');
+    expect(message.attachments[0]?.interpretation).toBe(
+      'Fetched page content.'
+    );
     expect(memoryService.store).toHaveBeenCalledWith(message, undefined);
   });
 });

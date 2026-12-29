@@ -10,13 +10,19 @@ export class DiscordMessageExtractor {
       return '';
     }
 
-    const secondLastBacktickIndex = messageContent.lastIndexOf('`', lastBacktickIndex - 1);
+    const secondLastBacktickIndex = messageContent.lastIndexOf(
+      '`',
+      lastBacktickIndex - 1
+    );
 
     if (secondLastBacktickIndex === -1) {
       return '';
     }
 
-    return messageContent.substring(secondLastBacktickIndex + 1, lastBacktickIndex);
+    return messageContent.substring(
+      secondLastBacktickIndex + 1,
+      lastBacktickIndex
+    );
   }
 
   getPreviousMessage(message: Message): Promise<Message | null> {

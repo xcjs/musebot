@@ -24,7 +24,11 @@ describe('ParallelStrategy', () => {
     });
 
     it('should not modify LargeLanguageModel resource type', () => {
-      const result = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, null);
+      const result = strategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        null
+      );
       expect(result).toBe('LargeLanguageModel');
     });
 
@@ -42,8 +46,16 @@ describe('ParallelStrategy', () => {
       const testStrategy = new ParallelStrategy();
       const url1 = new URL('http://localhost:11434');
       const url2 = new URL('http://otherhost:11435');
-      const result1 = testStrategy.getTaskChannel(ResourceType.LargeLanguageModel, false, url1);
-      const result2 = testStrategy.getTaskChannel(ResourceType.LargeLanguageModel, false, url2);
+      const result1 = testStrategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        url1
+      );
+      const result2 = testStrategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        url2
+      );
 
       expect(result1).not.toBe(result2);
       expect(result1).toContain('localhost');
@@ -51,7 +63,11 @@ describe('ParallelStrategy', () => {
     });
 
     it('should handle GenerativeAI resource type', () => {
-      const result = strategy.getTaskChannel(ResourceType.GenerativeAI, false, null);
+      const result = strategy.getTaskChannel(
+        ResourceType.GenerativeAI,
+        false,
+        null
+      );
       expect(result).toBe('GenerativeAI');
     });
 
@@ -70,8 +86,16 @@ describe('ParallelStrategy', () => {
 
   describe('comparison with SerialStrategy', () => {
     it('should keep LLM and Media separate in ParallelStrategy', () => {
-      const llmChannel = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, null);
-      const mediaChannel = strategy.getTaskChannel(ResourceType.Media, false, null);
+      const llmChannel = strategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        null
+      );
+      const mediaChannel = strategy.getTaskChannel(
+        ResourceType.Media,
+        false,
+        null
+      );
 
       expect(llmChannel).not.toBe(mediaChannel);
     });
@@ -80,8 +104,16 @@ describe('ParallelStrategy', () => {
       const testStrategy = new ParallelStrategy();
       const url1 = new URL('http://localhost:11434');
       const url2 = new URL('http://otherhost:11435');
-      const result1 = testStrategy.getTaskChannel(ResourceType.LargeLanguageModel, false, url1);
-      const result2 = testStrategy.getTaskChannel(ResourceType.LargeLanguageModel, false, url2);
+      const result1 = testStrategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        url1
+      );
+      const result2 = testStrategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        url2
+      );
 
       expect(result1).not.toBe(result2);
     });
@@ -90,8 +122,16 @@ describe('ParallelStrategy', () => {
       const parallel = new ParallelStrategy();
       const serial = new ParallelStrategy();
 
-      const parallelResult = parallel.getTaskChannel(ResourceType.Chat, false, null);
-      const serialResult = serial.getTaskChannel(ResourceType.Chat, false, null);
+      const parallelResult = parallel.getTaskChannel(
+        ResourceType.Chat,
+        false,
+        null
+      );
+      const serialResult = serial.getTaskChannel(
+        ResourceType.Chat,
+        false,
+        null
+      );
 
       expect(parallelResult).toBe(serialResult);
     });
@@ -100,8 +140,16 @@ describe('ParallelStrategy', () => {
       const parallel = new ParallelStrategy();
       const serial = new ParallelStrategy();
 
-      const parallelResult = parallel.getTaskChannel(ResourceType.None, false, null);
-      const serialResult = serial.getTaskChannel(ResourceType.None, false, null);
+      const parallelResult = parallel.getTaskChannel(
+        ResourceType.None,
+        false,
+        null
+      );
+      const serialResult = serial.getTaskChannel(
+        ResourceType.None,
+        false,
+        null
+      );
 
       expect(parallelResult).toBe(serialResult);
     });

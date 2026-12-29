@@ -48,7 +48,7 @@ describe('ActionRowBuilderFactory.buildActionRows', () => {
       new StubButton(true),
       new StubButton(true),
       new StubButton(false),
-      new StubButton(false)
+      new StubButton(false),
     ];
 
     const rows = factory.buildActionRows(buttons);

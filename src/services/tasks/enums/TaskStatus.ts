@@ -4,5 +4,5 @@ export enum TaskStatus {
   Dead = 'dead',
   Failed = 'failed',
   Idle = 'idle',
-  Successful = 'successful'
+  Successful = 'successful',
 }

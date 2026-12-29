@@ -4,5 +4,8 @@ export interface ITokenCountSample {
 }
 
 export interface IContextCompressionService {
-  compressIfNeeded(channelId: string, tokenCountSample?: ITokenCountSample): Promise<void>;
+  compressIfNeeded(
+    channelId: string,
+    tokenCountSample?: ITokenCountSample
+  ): Promise<void>;
 }

@@ -5,17 +5,20 @@ import { SupportedFeature } from '../../../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../../../IBotServiceContainer.js';
 import { MediaHelpService } from './MediaHelpService.js';
 
-function createMockServices(hasFeature: (feature: SupportedFeature) => boolean): IBotServiceContainer {
+function createMockServices(
+  hasFeature: (feature: SupportedFeature) => boolean
+): IBotServiceContainer {
   const replyService = {
-    mention: jest.fn().mockReturnValue('@mention')
+    mention: jest.fn().mockReturnValue('@mention'),
   };
 
   return {
     configurationService: { applicationName: 'TestApp' },
     featureService: { hasFeature: jest.fn(hasFeature) },
     discordClient: { user: 'bot-user' },
-    getReplyService: (() => replyService) as unknown as IBotServiceContainer['getReplyService'],
-    actionRowBuilderFactory: { buildActionRows: jest.fn().mockReturnValue([]) }
+    getReplyService: (() =>
+      replyService) as unknown as IBotServiceContainer['getReplyService'],
+    actionRowBuilderFactory: { buildActionRows: jest.fn().mockReturnValue([]) },
   } as unknown as IBotServiceContainer;
 }
 
@@ -26,10 +29,13 @@ function createInteraction(): Interaction {
 describe('MediaHelpService', () => {
   describe('buildHelpArticle', () => {
     test('documents the video generation button bar when Txt2Vid is supported', async () => {
-      const services = createMockServices(feature => feature === SupportedFeature.Txt2Vid);
+      const services = createMockServices(
+        (feature) => feature === SupportedFeature.Txt2Vid
+      );
       const helpService = new MediaHelpService(services);
 
-      const helpArticle = await helpService.buildHelpArticle(createInteraction());
+      const helpArticle =
+        await helpService.buildHelpArticle(createInteraction());
 
       expect(helpArticle).toContain('## Video Generation');
       expect(helpArticle).toContain('Retry');
@@ -45,17 +51,24 @@ describe('MediaHelpService', () => {
       const services = createMockServices(() => false);
       const helpService = new MediaHelpService(services);
 
-      const helpArticle = await helpService.buildHelpArticle(createInteraction());
+      const helpArticle =
+        await helpService.buildHelpArticle(createInteraction());
 
       expect(helpArticle).not.toContain('## Video Generation');
     });
 
     test('documents the video generation button bar separately from the image generation button bar', async () => {
-      const supportedFeatures = [SupportedFeature.Txt2Img, SupportedFeature.Txt2Vid];
-      const services = createMockServices(feature => supportedFeatures.includes(feature));
+      const supportedFeatures = [
+        SupportedFeature.Txt2Img,
+        SupportedFeature.Txt2Vid,
+      ];
+      const services = createMockServices((feature) =>
+        supportedFeatures.includes(feature)
+      );
       const helpService = new MediaHelpService(services);
 
-      const helpArticle = await helpService.buildHelpArticle(createInteraction());
+      const helpArticle =
+        await helpService.buildHelpArticle(createInteraction());
 
       const imageSection = helpArticle.indexOf('## Image Generation');
       const videoSection = helpArticle.indexOf('## Video Generation');

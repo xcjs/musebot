@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { BotMode } from '../../enums/BotMode.js';
 import { NodeEnvironment } from '../../enums/NodeEnvironment.js';
@@ -7,8 +14,8 @@ import { ConfigurationService } from './ConfigurationService.js';
 
 jest.mock('./ConfigLoader.js', () => ({
   ConfigLoader: {
-    load: jest.fn()
-  }
+    load: jest.fn(),
+  },
 }));
 
 import { ConfigLoader } from './ConfigLoader.js';
@@ -27,21 +34,21 @@ const validChatBotConfig = {
     discord: {
       token: mockToken,
       channels: ['1234567891234567892'],
-      privateMessageUsers: ['user2']
-    }
+      privateMessageUsers: ['user2'],
+    },
   },
   llm: {
     hosts: [
       { url: 'http://localhost:11434' },
-      { url: 'https://api.example.com', token: 'secret', isLocal: false }
+      { url: 'https://api.example.com', token: 'secret', isLocal: false },
     ],
     models: ['model1', 'model2'],
     systemPrompt: 'You are a helpful assistant',
-    streamsResponse: false
+    streamsResponse: false,
   },
   comfyUi: {
-    hosts: []
-  }
+    hosts: [],
+  },
 };
 
 const globalConfig = {
@@ -49,31 +56,37 @@ const globalConfig = {
     numAttempts: 10,
     retryDelayMs: 1000,
     strategy: 'serial',
-    forceSerialAcrossHosts: false
-  }
+    forceSerialAcrossHosts: false,
+  },
 };
 
 beforeEach(() => {
   (ConfigLoader.load as jest.Mock).mockReturnValue({
     global: globalConfig,
-    bots: [validChatBotConfig]
+    bots: [validChatBotConfig],
   });
 
-  Object.keys(process.env).filter(key => key.startsWith('MUSEBOT_')).forEach(key => {
-    delete process.env[key];
-  });
+  Object.keys(process.env)
+    .filter((key) => key.startsWith('MUSEBOT_'))
+    .forEach((key) => {
+      delete process.env[key];
+    });
 });
 
 afterEach(() => {
   jest.restoreAllMocks();
-  Object.keys(process.env).filter(key => key.startsWith('MUSEBOT_')).forEach(key => {
-    delete process.env[key];
-  });
+  Object.keys(process.env)
+    .filter((key) => key.startsWith('MUSEBOT_'))
+    .forEach((key) => {
+      delete process.env[key];
+    });
 });
 
 describe('ConfigurationService (llm section)', () => {
   it('parses host objects into ILlmHost with defaults', () => {
-    const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      validChatBotConfig as unknown as IBotConfig
+    );
 
     expect(service.llmHosts).toHaveLength(2);
     expect(service.llmHosts[0].url).toEqual(new URL('http://localhost:11434'));
@@ -89,18 +102,20 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        hosts: ['http://localhost:11434' as unknown as { url: string }]
-      }
+        hosts: ['http://localhost:11434' as unknown as { url: string }],
+      },
     };
 
     (ConfigLoader.load as jest.Mock).mockReturnValue({
       global: globalConfig,
-      bots: [bareStringConfig]
+      bots: [bareStringConfig],
     });
 
     expect(() => {
       new ConfigurationService(bareStringConfig as unknown as IBotConfig);
-    }).toThrow('Bare-string hosts are no longer supported; wrap each host as { "url": "..." }. See docs/musebot/04-migration-v10.md.');
+    }).toThrow(
+      'Bare-string hosts are no longer supported; wrap each host as { "url": "..." }. See docs/musebot/04-migration-v10.md.'
+    );
   });
 
   it('warns when the removed llm.visionModels key is still configured', () => {
@@ -108,11 +123,13 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        visionModels: ['llava']
-      }
+        visionModels: ['llava'],
+      },
     };
 
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warnSpy = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
 
     new ConfigurationService(legacyConfig as unknown as IBotConfig);
 
@@ -124,7 +141,9 @@ describe('ConfigurationService (llm section)', () => {
   });
 
   it('exposes llm accessors for the rest of the section', () => {
-    const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      validChatBotConfig as unknown as IBotConfig
+    );
 
     expect(service.llmModels).toEqual(['model1', 'model2']);
     expect(service.llmSystemPrompt).toBe('You are a helpful assistant');
@@ -136,7 +155,9 @@ describe('ConfigurationService (llm section)', () => {
   });
 
   it('defaults llmTimeoutMinutes to 0 (wait indefinitely) when not set', () => {
-    const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      validChatBotConfig as unknown as IBotConfig
+    );
 
     expect(service.llmTimeoutMinutes).toBe(0);
   });
@@ -146,11 +167,13 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        timeoutMinutes: 10
-      }
+        timeoutMinutes: 10,
+      },
     };
 
-    const service = new ConfigurationService(configWithTimeout as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      configWithTimeout as unknown as IBotConfig
+    );
 
     expect(service.llmTimeoutMinutes).toBe(10);
   });
@@ -160,11 +183,13 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        models: ['model1', { name: 'model2' }]
-      }
+        models: ['model1', { name: 'model2' }],
+      },
     };
 
-    const service = new ConfigurationService(mixedConfig as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      mixedConfig as unknown as IBotConfig
+    );
 
     expect(service.llmModels).toEqual(['model1', 'model2']);
     expect(service.llmModelConfigs[0].name).toBe('model1');
@@ -176,16 +201,26 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        models: ['model1', { name: 'model2' }]
-      }
+        models: ['model1', { name: 'model2' }],
+      },
     };
 
-    const service = new ConfigurationService(mixedConfig as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      mixedConfig as unknown as IBotConfig
+    );
 
-    expect(service.llmModelConfigs[0].inputModalities).toEqual([LlmModality.Text]);
-    expect(service.llmModelConfigs[0].outputModalities).toEqual([LlmModality.Text]);
-    expect(service.llmModelConfigs[1].inputModalities).toEqual([LlmModality.Text]);
-    expect(service.llmModelConfigs[1].outputModalities).toEqual([LlmModality.Text]);
+    expect(service.llmModelConfigs[0].inputModalities).toEqual([
+      LlmModality.Text,
+    ]);
+    expect(service.llmModelConfigs[0].outputModalities).toEqual([
+      LlmModality.Text,
+    ]);
+    expect(service.llmModelConfigs[1].inputModalities).toEqual([
+      LlmModality.Text,
+    ]);
+    expect(service.llmModelConfigs[1].outputModalities).toEqual([
+      LlmModality.Text,
+    ]);
   });
 
   it('normalizes configured modalities case-insensitively', () => {
@@ -193,18 +228,27 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        models: [{
-          name: 'gemma4-12b-qat',
-          inputModalities: ['TEXT', 'Image'],
-          outputModalities: ['Text']
-        }]
-      }
+        models: [
+          {
+            name: 'gemma4-12b-qat',
+            inputModalities: ['TEXT', 'Image'],
+            outputModalities: ['Text'],
+          },
+        ],
+      },
     };
 
-    const service = new ConfigurationService(modalityConfig as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      modalityConfig as unknown as IBotConfig
+    );
 
-    expect(service.llmModelConfigs[0].inputModalities).toEqual([LlmModality.Text, LlmModality.Image]);
-    expect(service.llmModelConfigs[0].outputModalities).toEqual([LlmModality.Text]);
+    expect(service.llmModelConfigs[0].inputModalities).toEqual([
+      LlmModality.Text,
+      LlmModality.Image,
+    ]);
+    expect(service.llmModelConfigs[0].outputModalities).toEqual([
+      LlmModality.Text,
+    ]);
   });
 
   it('throws for unknown modalities during configuration load', () => {
@@ -212,13 +256,15 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        models: [{ name: 'model1', inputModalities: ['smell'] }]
-      }
+        models: [{ name: 'model1', inputModalities: ['smell'] }],
+      },
     };
 
     expect(() => {
       new ConfigurationService(invalidModalityConfig as unknown as IBotConfig);
-    }).toThrow("Unknown LLM model modality 'smell'. Valid modalities (case-insensitive): text, image, video, audio.");
+    }).toThrow(
+      "Unknown LLM model modality 'smell'. Valid modalities (case-insensitive): text, image, video, audio."
+    );
   });
 
   it('joins array system prompts with newlines', () => {
@@ -226,11 +272,13 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        systemPrompt: ['Line one.', 'Line two.']
-      }
+        systemPrompt: ['Line one.', 'Line two.'],
+      },
     };
 
-    const service = new ConfigurationService(arrayPromptConfig as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      arrayPromptConfig as unknown as IBotConfig
+    );
 
     expect(service.llmSystemPrompt).toBe('Line one.\nLine two.');
   });
@@ -240,13 +288,15 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        hosts: []
-      }
+        hosts: [],
+      },
     };
 
     expect(() => {
       new ConfigurationService(noHostsConfig as unknown as IBotConfig);
-    }).toThrow('Chat mode requires at least one LLM host configured in llm.hosts.');
+    }).toThrow(
+      'Chat mode requires at least one LLM host configured in llm.hosts.'
+    );
   });
 
   it('chat mode warns (not throws) when no models configured', () => {
@@ -254,11 +304,13 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        models: []
-      }
+        models: [],
+      },
     };
 
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warnSpy = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
 
     expect(() => {
       new ConfigurationService(noModelsConfig as unknown as IBotConfig);
@@ -271,11 +323,15 @@ describe('ConfigurationService (llm section)', () => {
   });
 
   it('logs an info note when serial strategy is combined with a non-local host', () => {
-    const infoSpy = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+    const infoSpy = jest
+      .spyOn(console, 'info')
+      .mockImplementation(() => undefined);
 
     new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
     expect(infoSpy).toHaveBeenCalledWith(
-      expect.stringContaining('model-unload waiting is skipped for non-local hosts')
+      expect.stringContaining(
+        'model-unload waiting is skipped for non-local hosts'
+      )
     );
 
     infoSpy.mockClear();
@@ -284,8 +340,8 @@ describe('ConfigurationService (llm section)', () => {
       ...validChatBotConfig,
       llm: {
         ...validChatBotConfig.llm,
-        hosts: [{ url: 'http://localhost:11434', isLocal: true }]
-      }
+        hosts: [{ url: 'http://localhost:11434', isLocal: true }],
+      },
     };
     new ConfigurationService(localOnlyConfig as unknown as IBotConfig);
     expect(infoSpy).not.toHaveBeenCalled();
@@ -294,7 +350,7 @@ describe('ConfigurationService (llm section)', () => {
 
     const parallelConfig = {
       ...validChatBotConfig,
-      taskQueue: { strategy: 'parallel' }
+      taskQueue: { strategy: 'parallel' },
     };
     new ConfigurationService(parallelConfig as unknown as IBotConfig);
     expect(infoSpy).not.toHaveBeenCalled();
@@ -303,7 +359,9 @@ describe('ConfigurationService (llm section)', () => {
   });
 
   it('nodeEnvironment test suppresses configuration logging', () => {
-    const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+    const service = new ConfigurationService(
+      validChatBotConfig as unknown as IBotConfig
+    );
 
     expect(service.nodeEnvironment).toBe(NodeEnvironment.Test);
   });

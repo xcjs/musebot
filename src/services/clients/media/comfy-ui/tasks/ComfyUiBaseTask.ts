@@ -1,10 +1,15 @@
-﻿import { Attachment, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+﻿import {
+  Attachment,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 
 import { TaskQueueStrategy } from '../../../../../enums/TaskQueueStrategy.js';
 import { IConfigurationService } from '../../../../environment-settings/IConfigurationService.js';
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
 import { IFeatureService } from '../../../../features/IFeatureService.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ResourceType } from '../../../../parallelization/ResourceType.js';
 import { BaseTask } from '../../../../tasks/models/BaseTask.js';
 import { ComfyUiReplyService } from '../../../chat/discord/comfy-ui/ComfyUiReplyService.js';
@@ -15,7 +20,11 @@ import { IWorkflowService } from '../services/IWorkflowService.js';
 
 export abstract class ComfyUiBaseTask extends BaseTask<void> {
   override get taskChannel(): string {
-    return this.parallelizationStrategy.getTaskChannel(this.resourceType, this.isChild, this.comfyUiClient.host);
+    return this.parallelizationStrategy.getTaskChannel(
+      this.resourceType,
+      this.isChild,
+      this.comfyUiClient.host
+    );
   }
 
   override get resourceType(): ResourceType {
@@ -26,7 +35,12 @@ export abstract class ComfyUiBaseTask extends BaseTask<void> {
   readonly comfyUiClient: ComfyUiClient;
   readonly workflowService: IWorkflowService;
   readonly comfyUiReplyService: ComfyUiReplyService;
-  readonly replyService: IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+  readonly replyService: IReplyService<
+    Message,
+    MessageReaction,
+    Attachment,
+    Message | ButtonInteraction
+  >;
   readonly #featureService: IFeatureService;
   readonly #llmClient: ILlmClient;
 
@@ -45,19 +59,34 @@ export abstract class ComfyUiBaseTask extends BaseTask<void> {
   override async preProcess(): Promise<void> {
     await super.preProcess();
 
-    if (this.configurationService.taskQueueStrategy !== TaskQueueStrategy.Serial
-      || !this.#featureService.hasFeature(SupportedFeature.Txt2Txt)) {
+    if (
+      this.configurationService.taskQueueStrategy !==
+        TaskQueueStrategy.Serial ||
+      !this.#featureService.hasFeature(SupportedFeature.Txt2Txt)
+    ) {
       return;
     }
 
-    if (this.isCompanionChannelBusy(ResourceType.LargeLanguageModel, this.#llmClient.host)) {
-      this.logger.info('Waiting for the LLM response to finish before starting this render.');
-      await this.waitForCompanionChannelDrain(ResourceType.LargeLanguageModel, this.#llmClient.host);
+    if (
+      this.isCompanionChannelBusy(
+        ResourceType.LargeLanguageModel,
+        this.#llmClient.host
+      )
+    ) {
+      this.logger.info(
+        'Waiting for the LLM response to finish before starting this render.'
+      );
+      await this.waitForCompanionChannelDrain(
+        ResourceType.LargeLanguageModel,
+        this.#llmClient.host
+      );
     }
 
     const freed = await this.#llmClient.free();
     if (!freed) {
-      throw new Error('LLM VRAM could not be freed; aborting to prevent ComfyUI VRAM contention.');
+      throw new Error(
+        'LLM VRAM could not be freed; aborting to prevent ComfyUI VRAM contention.'
+      );
     }
   }
 

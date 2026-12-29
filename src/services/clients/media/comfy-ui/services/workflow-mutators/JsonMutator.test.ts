@@ -1,5 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { Attachment, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
+import {
+  Attachment,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 
 import { BotInteraction } from '../../../../../../enums/BotInteraction.js';
 import { SupportedFeature } from '../../../../../features/enum/SupportedFeature.js';
@@ -23,15 +35,24 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-type DiscordReplyService = IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+>;
 
-function createMockReplyService(promptWithoutMentions: string): jest.Mocked<DiscordReplyService> {
+function createMockReplyService(
+  promptWithoutMentions: string
+): jest.Mocked<DiscordReplyService> {
   return {
     getMessageWithoutBotMentions: jest.fn(() => promptWithoutMentions),
   } as unknown as jest.Mocked<DiscordReplyService>;
 }
 
-function createMockServices(replyService: jest.Mocked<DiscordReplyService>): IBotServiceContainer {
+function createMockServices(
+  replyService: jest.Mocked<DiscordReplyService>
+): IBotServiceContainer {
   return {
     configurationService: null as never,
     agentMediaStore: null as never,
@@ -44,9 +65,12 @@ function createMockServices(replyService: jest.Mocked<DiscordReplyService>): IBo
     workflowService: null as never,
     webContentService: null as never,
     llmHostFlavorRegistry: null as never,
-    parallelizationStrategy: { getTaskChannel: jest.fn(() => 'test') } as unknown as IParallelizationStrategy,
+    parallelizationStrategy: {
+      getTaskChannel: jest.fn(() => 'test'),
+    } as unknown as IParallelizationStrategy,
     getLogger: jest.fn(() => createMockLogger()),
-    getTaskChannelPostProcessor: (() => null as never) as unknown as () => ITaskChannelPostProcessor,
+    getTaskChannelPostProcessor: (() =>
+      null as never) as unknown as () => ITaskChannelPostProcessor,
     getContextMessageFactory: () => null as never,
     getContextService: () => null as never,
     getContextCompressionService: () => null as never,
@@ -59,7 +83,8 @@ function createMockServices(replyService: jest.Mocked<DiscordReplyService>): IBo
     getAttachmentTask: () => null as never,
     getCustomInteractionTask: () => null as never,
     getWorkflowMutator: () => null as never,
-    getReplyService: (() => replyService) as unknown as IBotServiceContainer['getReplyService'],
+    getReplyService: (() =>
+      replyService) as unknown as IBotServiceContainer['getReplyService'],
     contentTypeService: null as never,
     comfyUiClient: null as never,
     comfyUiReplyService: null as never,
@@ -67,12 +92,17 @@ function createMockServices(replyService: jest.Mocked<DiscordReplyService>): IBo
     llmReplyService: null as never,
     llmStreamingReplyService: null as never,
     actionRowBuilderFactory: null as never,
-    getChatMessageFilters: () => [], getInputChatMessageFilters: () => [],
-    getChatMessageFactory: () => null as never, getLlmChatMessageFactory: () => null as never, getMemoryService: () => null as never,
+    getChatMessageFilters: () => [],
+    getInputChatMessageFilters: () => [],
+    getChatMessageFactory: () => null as never,
+    getLlmChatMessageFactory: () => null as never,
+    getMemoryService: () => null as never,
   };
 }
 
-function createBaseRenderRequest(overrides: Partial<SerializableRenderRequest> = {}): SerializableRenderRequest {
+function createBaseRenderRequest(
+  overrides: Partial<SerializableRenderRequest> = {}
+): SerializableRenderRequest {
   const request = new SerializableRenderRequest();
   request.prompt = null;
   request.promptNegative = null;
@@ -121,7 +151,7 @@ describe('JsonMutator', () => {
         SupportedFeature.Txt2Audio,
         SupportedFeature.Txt2Img,
         SupportedFeature.Txt2Music,
-        SupportedFeature.Txt2Vid
+        SupportedFeature.Txt2Vid,
       ]);
     });
 
@@ -136,12 +166,18 @@ describe('JsonMutator', () => {
 
   describe('mutate() — success path', () => {
     it('should parse valid JSON from the prompt and return a mutated request', async (): Promise<void> => {
-      const json = JSON.stringify(createBaseRenderRequest({ prompt: 'a cat', workflow: 'json-workflow' }));
+      const json = JSON.stringify(
+        createBaseRenderRequest({ prompt: 'a cat', workflow: 'json-workflow' })
+      );
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => json);
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
       const renderRequest = createBaseRenderRequest();
-      const result = await mutator.mutate(renderRequest, mockMessage, {} as never);
+      const result = await mutator.mutate(
+        renderRequest,
+        mockMessage,
+        {} as never
+      );
 
       expect(result).not.toBeNull();
       expect(result?.prompt).toBe('a cat');
@@ -149,22 +185,34 @@ describe('JsonMutator', () => {
     });
 
     it('should ceil fractional height and width', async (): Promise<void> => {
-      const json = JSON.stringify(createBaseRenderRequest({ height: 512.7, width: 256.2 }));
+      const json = JSON.stringify(
+        createBaseRenderRequest({ height: 512.7, width: 256.2 })
+      );
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => json);
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result?.height).toBe(513);
       expect(result?.width).toBe(257);
     });
 
     it('should leave integer height and width unchanged after ceil', async (): Promise<void> => {
-      const json = JSON.stringify(createBaseRenderRequest({ height: 512, width: 256 }));
+      const json = JSON.stringify(
+        createBaseRenderRequest({ height: 512, width: 256 })
+      );
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => json);
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result?.height).toBe(512);
       expect(result?.width).toBe(256);
@@ -175,7 +223,11 @@ describe('JsonMutator', () => {
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => json);
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result?.seed).not.toBe(-1);
       expect(result?.seed).toBeGreaterThanOrEqual(0);
@@ -186,7 +238,11 @@ describe('JsonMutator', () => {
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => json);
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result?.seed).toBe(999);
     });
@@ -196,9 +252,15 @@ describe('JsonMutator', () => {
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => json);
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
-      expect(result?.num).toBe(DiscordConstants.MaxMediaAttachmentsPerMessage - 1);
+      expect(result?.num).toBe(
+        DiscordConstants.MaxMediaAttachmentsPerMessage - 1
+      );
     });
 
     it('should not clamp num when within the limit', async (): Promise<void> => {
@@ -206,7 +268,11 @@ describe('JsonMutator', () => {
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => json);
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result?.num).toBe(5);
     });
@@ -217,7 +283,11 @@ describe('JsonMutator', () => {
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => json);
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result?.num).toBe(limit);
     });
@@ -229,37 +299,57 @@ describe('JsonMutator', () => {
 
       await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
 
-      expect(mockReplyService.getMessageWithoutBotMentions).toHaveBeenCalledWith(mockMessage);
+      expect(
+        mockReplyService.getMessageWithoutBotMentions
+      ).toHaveBeenCalledWith(mockMessage);
     });
   });
 
   describe('mutate() — failure path', () => {
     it('should reply with an insult and return null when prompt is not valid JSON', async (): Promise<void> => {
-      mockReplyService.getMessageWithoutBotMentions = jest.fn(() => 'not json at all');
+      mockReplyService.getMessageWithoutBotMentions = jest.fn(
+        () => 'not json at all'
+      );
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result).toBeNull();
       expect(mockMessage.reply).toHaveBeenCalledTimes(1);
-      expect(mockMessage.reply).toHaveBeenCalledWith('You call that JSON? My grandmother could knit better JSON.');
+      expect(mockMessage.reply).toHaveBeenCalledWith(
+        'You call that JSON? My grandmother could knit better JSON.'
+      );
     });
 
     it('should reply with an insult and return null when prompt is empty string', async (): Promise<void> => {
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => '');
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result).toBeNull();
       expect(mockMessage.reply).toHaveBeenCalledTimes(1);
     });
 
     it('should reply with an insult and return null when prompt is partial JSON', async (): Promise<void> => {
-      mockReplyService.getMessageWithoutBotMentions = jest.fn(() => '{ "prompt": "incomplete"');
+      mockReplyService.getMessageWithoutBotMentions = jest.fn(
+        () => '{ "prompt": "incomplete"'
+      );
       mutator = new JsonMutator(createMockServices(mockReplyService));
 
-      const result = await mutator.mutate(createBaseRenderRequest(), mockMessage, {} as never);
+      const result = await mutator.mutate(
+        createBaseRenderRequest(),
+        mockMessage,
+        {} as never
+      );
 
       expect(result).toBeNull();
       expect(mockMessage.reply).toHaveBeenCalledTimes(1);

@@ -22,7 +22,9 @@ function createLlmChatMessage(): LlmMessage {
   return { role: LlmRole.User, content: JSON.stringify({ message: 'hello' }) };
 }
 
-function createMockContainer(logger: jest.Mocked<ILogger>): IBotServiceContainer {
+function createMockContainer(
+  logger: jest.Mocked<ILogger>
+): IBotServiceContainer {
   return {
     getLogger: jest.fn(() => logger),
     getLlmChatMessageFactory: () => ({ create: () => ({ message: 'hello' }) }),
@@ -82,9 +84,18 @@ describe('DiscordLlmContextMessageFactory', () => {
 
   describe('fromLlmMessage()', () => {
     it('carries the association metadata straight into the context message', (): void => {
-      const llmMessage: LlmMessage = { role: LlmRole.Assistant, content: 'response' };
+      const llmMessage: LlmMessage = {
+        role: LlmRole.Assistant,
+        content: 'response',
+      };
 
-      const result = factory.fromLlmMessage(llmMessage, 'user-1', 'server-1', 'channel-1', 'msg-1');
+      const result = factory.fromLlmMessage(
+        llmMessage,
+        'user-1',
+        'server-1',
+        'channel-1',
+        'msg-1'
+      );
 
       expect(result.messageId).toBeNull();
       expect(result.associatedMessageId).toBe('msg-1');

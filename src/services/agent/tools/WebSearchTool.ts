@@ -5,9 +5,23 @@
 // policy kept simple per Decision 62).
 
 import { WebIndexSource } from '../../clients/llm/services/web/WebIndexService.js';
-import { IAgentTool, ISearchPagination, IToolContext, IToolParameters, IToolResult, truncateTextWithMediaStore } from './IAgentTool.js';
-import { ISearchProvider, ISearchRequest } from './web-search/ISearchProvider.js';
-import { HackerNewsSearchProvider, StackExchangeSearchProvider, WikipediaSearchProvider } from './web-search/VerticalSearchProviders.js';
+import {
+  IAgentTool,
+  ISearchPagination,
+  IToolContext,
+  IToolParameters,
+  IToolResult,
+  truncateTextWithMediaStore,
+} from './IAgentTool.js';
+import {
+  ISearchProvider,
+  ISearchRequest,
+} from './web-search/ISearchProvider.js';
+import {
+  HackerNewsSearchProvider,
+  StackExchangeSearchProvider,
+  WikipediaSearchProvider,
+} from './web-search/VerticalSearchProviders.js';
 
 export class WebSearchTool implements IAgentTool {
   readonly name = 'web_search';
@@ -21,7 +35,7 @@ export class WebSearchTool implements IAgentTool {
   readonly #providers: ISearchProvider[] = [
     new WikipediaSearchProvider(),
     new StackExchangeSearchProvider(),
-    new HackerNewsSearchProvider()
+    new HackerNewsSearchProvider(),
   ];
 
   // Snapshot for web_search_list_providers: provider names + availability,
@@ -32,9 +46,11 @@ export class WebSearchTool implements IAgentTool {
   }
 
   get description(): string {
-    return 'Search the web. Each result is annotated with its source provider '
-      + '(general web or a scoped vertical). Omit providers to fan out across all; '
-      + 'paginate with page/cursor.';
+    return (
+      'Search the web. Each result is annotated with its source provider ' +
+      '(general web or a scoped vertical). Omit providers to fan out across all; ' +
+      'paginate with page/cursor.'
+    );
   }
 
   readonly parameters: IToolParameters = {
@@ -47,14 +63,22 @@ export class WebSearchTool implements IAgentTool {
         description: 'Provider names to query (subset); omit for all.',
       },
       page: { type: 'number', description: '1-based page of results.' },
-      cursor: { type: 'string', description: 'Opaque next-page cursor from a prior result.' }
+      cursor: {
+        type: 'string',
+        description: 'Opaque next-page cursor from a prior result.',
+      },
     },
     required: ['query'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
-    const query = (typeof input['query'] === 'string' ? input['query'] : '').trim();
+  async execute(
+    input: Record<string, unknown>,
+    context: IToolContext
+  ): Promise<IToolResult> {
+    const query = (
+      typeof input['query'] === 'string' ? input['query'] : ''
+    ).trim();
     if (query.length === 0) {
       return { ok: false, content: 'The query parameter is required.' };
     }
@@ -73,23 +97,32 @@ export class WebSearchTool implements IAgentTool {
     }
 
     const requested = Array.isArray(input['providers'])
-      ? (input['providers'] as unknown[]).map(p => (typeof p === 'string' ? p.toLowerCase() : ''))
+      ? (input['providers'] as unknown[]).map((p) =>
+          typeof p === 'string' ? p.toLowerCase() : ''
+        )
       : null;
 
-    const unknown = (requested ?? []).filter(name =>
-      !this.#providers.some(provider => provider.name === name));
+    const unknown = (requested ?? []).filter(
+      (name) => !this.#providers.some((provider) => provider.name === name)
+    );
 
-    const selected = this.#providers.filter(provider =>
-      requested === null || requested.includes(provider.name));
+    const selected = this.#providers.filter(
+      (provider) => requested === null || requested.includes(provider.name)
+    );
 
     if (requested !== null && selected.length === 0) {
-      const known = this.#providers.map(provider => provider.name).join(', ');
-      return { ok: false, content: `No matching providers. Unknown: ${unknown.join(', ')}. Available: ${known}.` };
+      const known = this.#providers.map((provider) => provider.name).join(', ');
+      return {
+        ok: false,
+        content: `No matching providers. Unknown: ${unknown.join(', ')}. Available: ${known}.`,
+      };
     }
 
     const request: ISearchRequest = { query, pagination };
 
-    const settled = await Promise.allSettled(selected.map(provider => provider.search(request)));
+    const settled = await Promise.allSettled(
+      selected.map((provider) => provider.search(request))
+    );
 
     const successful: string[] = [];
     const failed: string[] = [];
@@ -104,9 +137,11 @@ export class WebSearchTool implements IAgentTool {
           // snippet content, and clipping it here would truncate long raw
           // payloads mid-sentence. Size is guarded by the tool-result cap
           // below instead.
-          annotations.push(result.title.length === 0 && result.url.length === 0
-            ? `- [${result.provider}] ${result.snippet}`
-            : `- [${result.provider}] ${result.title} — ${result.url}\n  ${result.snippet}`);
+          annotations.push(
+            result.title.length === 0 && result.url.length === 0
+              ? `- [${result.provider}] ${result.snippet}`
+              : `- [${result.provider}] ${result.title} — ${result.url}\n  ${result.snippet}`
+          );
           if (result.url.length > 0) {
             try {
               context.services?.webIndexService?.indexPage({
@@ -115,7 +150,7 @@ export class WebSearchTool implements IAgentTool {
                 content: result.snippet,
                 source: WebIndexSource.WebSearch,
                 originChannelId: context.channelId,
-                originUserId: context.userId
+                originUserId: context.userId,
               });
             } catch {
               // Search result metadata indexing is best-effort.
@@ -128,13 +163,16 @@ export class WebSearchTool implements IAgentTool {
     }
 
     if (successful.length === 0 && failed.length > 0) {
-      return { ok: false, content: `All selected providers failed: ${failed.join(', ')}.` };
+      return {
+        ok: false,
+        content: `All selected providers failed: ${failed.join(', ')}.`,
+      };
     }
 
     const lines = [
-      `Query: "${query}" across ${successful.join(', ')}`
-        + (failed.length > 0 ? ` (failed: ${failed.join(', ')})` : ''),
-      ...annotations
+      `Query: "${query}" across ${successful.join(', ')}` +
+        (failed.length > 0 ? ` (failed: ${failed.join(', ')})` : ''),
+      ...annotations,
     ];
 
     return truncateTextWithMediaStore(context, lines.join('\n'), {
@@ -142,7 +180,7 @@ export class WebSearchTool implements IAgentTool {
       filename: 'web-search.txt',
       sourceTool: this.name,
       description: `Web search results for "${query}".`,
-      sourceDetail: { query, providers: successful }
+      sourceDetail: { query, providers: successful },
     });
   }
 }
@@ -151,24 +189,29 @@ export class WebSearchTool implements IAgentTool {
 export class WebSearchListProvidersTool implements IAgentTool {
   readonly name = 'web_search_list_providers';
   readonly parallelSafe = true;
-  readonly description = 'List available web_search providers (names and availability).';
+  readonly description =
+    'List available web_search providers (names and availability).';
   readonly #webSearchTool: WebSearchTool;
 
   parameters: IToolParameters = {
     type: 'object',
     properties: {},
     required: [],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
   constructor(webSearchTool: WebSearchTool) {
     this.#webSearchTool = webSearchTool;
   }
 
-  async execute(_input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  async execute(
+    _input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     await Promise.resolve();
-    const lines = this.#webSearchTool.getProviders()
-      .map(provider => `- ${provider.name}: ${provider.availability}`);
+    const lines = this.#webSearchTool
+      .getProviders()
+      .map((provider) => `- ${provider.name}: ${provider.availability}`);
 
     return { ok: true, content: lines.join('\n') };
   }

@@ -1,15 +1,26 @@
 ﻿import { Prompt } from 'comfy-ui-client';
-import { Attachment, BaseMessageOptions, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+import {
+  Attachment,
+  BaseMessageOptions,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 import sharp from 'sharp';
 
 import { BufferEncoding } from '../../../../../enums/BufferEncoding.js';
 import { IHttpExchange } from '../../../../../models/IHttpExchange.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { TaskStatus } from '../../../../tasks/enums/TaskStatus.js';
 import { ComfyUiReplyService } from '../../../chat/discord/comfy-ui/ComfyUiReplyService.js';
 import { IReplyService } from '../../../chat/IReplyService.js';
 
-type DiscordReplyService = IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+>;
 
 import { ComfyUiClient } from '../ComfyUiClient.js';
 import { MediaCollectionResponse } from '../extensions/MediaResponse.js';
@@ -27,7 +38,11 @@ export class ComfyUiImg2ImgInteractionTask extends ComfyUiBaseTask {
   readonly #interaction: ButtonInteraction;
   readonly #workflow: IWorkflow;
 
-  constructor(services: IBotServiceContainer, interaction: ButtonInteraction, workflow: IWorkflow) {
+  constructor(
+    services: IBotServiceContainer,
+    interaction: ButtonInteraction,
+    workflow: IWorkflow
+  ) {
     super(services);
     this.logger = services.getLogger('ComfyUiImg2ImgInteractionTask');
 
@@ -43,15 +58,21 @@ export class ComfyUiImg2ImgInteractionTask extends ComfyUiBaseTask {
   override async process(): Promise<void> {
     await super.process();
 
-    const imageAttachments = this.#replyService.getImageAttachments(this.#interaction);
+    const imageAttachments = this.#replyService.getImageAttachments(
+      this.#interaction
+    );
     const prompts: Prompt[] = [];
 
     if (imageAttachments.length === 0) {
       await this.#replyService.replyWithError(this.#interaction);
     }
 
-    const imagesAsBase64 = await this.#replyService.getAttachedImagesAsBase64(this.#interaction);
-    const renderRequest = this.#workflowService.getWorkflowDefaults(this.#workflow);
+    const imagesAsBase64 = await this.#replyService.getAttachedImagesAsBase64(
+      this.#interaction
+    );
+    const renderRequest = this.#workflowService.getWorkflowDefaults(
+      this.#workflow
+    );
 
     // eslint-disable-next-line @typescript-eslint/no-base-to-string
     const content = `${this.#interaction.member?.user.toString() || 'You'} ran a custom workflow: \`${renderRequest.label}\``;
@@ -59,8 +80,11 @@ export class ComfyUiImg2ImgInteractionTask extends ComfyUiBaseTask {
     const renderRequests: Array<SerializableRenderRequest> = [];
 
     for (const imageAsBase64 of imagesAsBase64) {
-      const defaults = this.#workflowService.getWorkflowDefaults(this.#workflow);
-      const renderRequest = SerializableRenderRequest.fromSerializableRenderRequest(defaults);
+      const defaults = this.#workflowService.getWorkflowDefaults(
+        this.#workflow
+      );
+      const renderRequest =
+        SerializableRenderRequest.fromSerializableRenderRequest(defaults);
 
       const image = sharp(Buffer.from(imageAsBase64, BufferEncoding.Base64));
       const imageMetadata = await image.metadata();
@@ -70,19 +94,22 @@ export class ComfyUiImg2ImgInteractionTask extends ComfyUiBaseTask {
       renderRequest.width = imageMetadata.width;
       renderRequest.height = imageMetadata.height;
 
-      if(renderRequest.maxWidth !== undefined && renderRequest.maxHeight !== undefined) {
+      if (
+        renderRequest.maxWidth !== undefined &&
+        renderRequest.maxHeight !== undefined
+      ) {
         const maxWidth = renderRequest.maxWidth;
         const maxHeight = renderRequest.maxHeight;
         let width = imageMetadata.width;
         let height = imageMetadata.height;
 
-        if(width > maxWidth ) {
+        if (width > maxWidth) {
           const ratio = maxWidth / width;
           width = maxWidth;
           height = Math.ceil(height * ratio);
         }
 
-        if(height > maxHeight) {
+        if (height > maxHeight) {
           const ratio = maxHeight / height;
           width = Math.ceil(width * ratio);
           height = maxHeight;
@@ -94,18 +121,28 @@ export class ComfyUiImg2ImgInteractionTask extends ComfyUiBaseTask {
 
       renderRequests.push(renderRequest);
 
-      prompts.push(this.#workflowService.renderWorkflow(this.#workflow, renderRequest));
+      prompts.push(
+        this.#workflowService.renderWorkflow(this.#workflow, renderRequest)
+      );
     }
 
     const imagesResponse = await this.#comfyUiClient.render(prompts);
 
     const reply: BaseMessageOptions = { content };
-    const exchange: IHttpExchange<SerializableRenderRequest[], MediaCollectionResponse> = {
+    const exchange: IHttpExchange<
+      SerializableRenderRequest[],
+      MediaCollectionResponse
+    > = {
       request: renderRequests,
-      response: imagesResponse
+      response: imagesResponse,
     };
 
-    await this.#comfyUiReplyService.reply(this.#interaction, reply, false, exchange);
+    await this.#comfyUiReplyService.reply(
+      this.#interaction,
+      reply,
+      false,
+      exchange
+    );
   }
 
   override async postProcess(): Promise<void> {

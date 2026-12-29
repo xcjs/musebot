@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import type { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import type { ILogger } from '../../../../ILogger.js';
@@ -26,21 +33,35 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockComfyUiClient(hostUrl: string = 'http://gpu.internal:7860'): jest.Mocked<ComfyUiClient> {
+function createMockComfyUiClient(
+  hostUrl: string = 'http://gpu.internal:7860'
+): jest.Mocked<ComfyUiClient> {
   return {
     host: new URL(hostUrl),
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(true),
   } as unknown as jest.Mocked<ComfyUiClient>;
 }
 
-function createMockTaskQueue(queuedTasks: MockQueuedTask[] = []): jest.Mocked<ITaskQueue> {
+function createMockTaskQueue(
+  queuedTasks: MockQueuedTask[] = []
+): jest.Mocked<ITaskQueue> {
   return {
     hasChannelTasks: jest.fn((channelName: string): boolean =>
-      queuedTasks.some(task => task.channelName === channelName)),
-    hasChannelTaskMatching: jest.fn((channelName: string,
-      predicate: (task: BaseTask<unknown>) => boolean): boolean =>
-      queuedTasks.some(task => task.channelName === channelName
-        && predicate({ resourceType: task.resourceType } as unknown as BaseTask<unknown>))),
+      queuedTasks.some((task) => task.channelName === channelName)
+    ),
+    hasChannelTaskMatching: jest.fn(
+      (
+        channelName: string,
+        predicate: (task: BaseTask<unknown>) => boolean
+      ): boolean =>
+        queuedTasks.some(
+          (task) =>
+            task.channelName === channelName &&
+            predicate({
+              resourceType: task.resourceType,
+            } as unknown as BaseTask<unknown>)
+        )
+    ),
   } as unknown as jest.Mocked<ITaskQueue>;
 }
 
@@ -48,7 +69,8 @@ function createProcessor(
   comfyUiClient: jest.Mocked<ComfyUiClient>,
   taskQueue: jest.Mocked<ITaskQueue>,
   strategy: SerialStrategy | ParallelStrategy,
-  logger: jest.Mocked<ILogger>): ComfyUiTaskChannelPostProcessor {
+  logger: jest.Mocked<ILogger>
+): ComfyUiTaskChannelPostProcessor {
   return new ComfyUiTaskChannelPostProcessor({
     comfyUiClient,
     taskQueue,
@@ -73,20 +95,39 @@ describe('ComfyUiTaskChannelPostProcessor', () => {
   describe('with SerialStrategy', () => {
     it('should free ComfyUI when no companion channels have tasks', async (): Promise<void> => {
       const taskQueue = createMockTaskQueue();
-      const processor = createProcessor(mockComfyUiClient, taskQueue, new SerialStrategy(true), mockLogger);
+      const processor = createProcessor(
+        mockComfyUiClient,
+        taskQueue,
+        new SerialStrategy(true),
+        mockLogger
+      );
 
       await processor.postProcess();
 
-      expect(taskQueue.hasChannelTaskMatching.mock.calls.map((call) => call[0]))
-        .toEqual(expect.arrayContaining(['GenerativeAI_gpu.internal', 'GenerativeAI_Child_gpu.internal']));
+      expect(
+        taskQueue.hasChannelTaskMatching.mock.calls.map((call) => call[0])
+      ).toEqual(
+        expect.arrayContaining([
+          'GenerativeAI_gpu.internal',
+          'GenerativeAI_Child_gpu.internal',
+        ])
+      );
       expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
     });
 
     it('should skip free() when a media task is queued on the shared channel', async (): Promise<void> => {
       const taskQueue = createMockTaskQueue([
-        { channelName: 'GenerativeAI_gpu.internal', resourceType: ResourceType.Media },
+        {
+          channelName: 'GenerativeAI_gpu.internal',
+          resourceType: ResourceType.Media,
+        },
       ]);
-      const processor = createProcessor(mockComfyUiClient, taskQueue, new SerialStrategy(true), mockLogger);
+      const processor = createProcessor(
+        mockComfyUiClient,
+        taskQueue,
+        new SerialStrategy(true),
+        mockLogger
+      );
 
       await processor.postProcess();
 
@@ -96,9 +137,17 @@ describe('ComfyUiTaskChannelPostProcessor', () => {
     describe('resource-aware matching', () => {
       it('should free ComfyUI when only an LLM task is queued on the shared channel', async (): Promise<void> => {
         const taskQueue = createMockTaskQueue([
-          { channelName: 'GenerativeAI_gpu.internal', resourceType: ResourceType.LargeLanguageModel },
+          {
+            channelName: 'GenerativeAI_gpu.internal',
+            resourceType: ResourceType.LargeLanguageModel,
+          },
         ]);
-        const processor = createProcessor(mockComfyUiClient, taskQueue, new SerialStrategy(true), mockLogger);
+        const processor = createProcessor(
+          mockComfyUiClient,
+          taskQueue,
+          new SerialStrategy(true),
+          mockLogger
+        );
 
         await processor.postProcess();
 
@@ -107,9 +156,17 @@ describe('ComfyUiTaskChannelPostProcessor', () => {
 
       it('should skip free() conservatively when an untyped task is queued on the shared channel', async (): Promise<void> => {
         const taskQueue = createMockTaskQueue([
-          { channelName: 'GenerativeAI_gpu.internal', resourceType: ResourceType.None },
+          {
+            channelName: 'GenerativeAI_gpu.internal',
+            resourceType: ResourceType.None,
+          },
         ]);
-        const processor = createProcessor(mockComfyUiClient, taskQueue, new SerialStrategy(true), mockLogger);
+        const processor = createProcessor(
+          mockComfyUiClient,
+          taskQueue,
+          new SerialStrategy(true),
+          mockLogger
+        );
 
         await processor.postProcess();
 
@@ -121,20 +178,39 @@ describe('ComfyUiTaskChannelPostProcessor', () => {
   describe('with ParallelStrategy', () => {
     it('should free ComfyUI when no companion channels have tasks', async (): Promise<void> => {
       const taskQueue = createMockTaskQueue();
-      const processor = createProcessor(mockComfyUiClient, taskQueue, new ParallelStrategy(), mockLogger);
+      const processor = createProcessor(
+        mockComfyUiClient,
+        taskQueue,
+        new ParallelStrategy(),
+        mockLogger
+      );
 
       await processor.postProcess();
 
-      expect(taskQueue.hasChannelTaskMatching.mock.calls.map((call) => call[0]))
-        .toEqual(expect.arrayContaining(['Media_gpu.internal', 'Media_Child_gpu.internal']));
+      expect(
+        taskQueue.hasChannelTaskMatching.mock.calls.map((call) => call[0])
+      ).toEqual(
+        expect.arrayContaining([
+          'Media_gpu.internal',
+          'Media_Child_gpu.internal',
+        ])
+      );
       expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
     });
 
     it('should skip free() when a media task is queued on the child channel', async (): Promise<void> => {
       const taskQueue = createMockTaskQueue([
-        { channelName: 'Media_Child_gpu.internal', resourceType: ResourceType.Media },
+        {
+          channelName: 'Media_Child_gpu.internal',
+          resourceType: ResourceType.Media,
+        },
       ]);
-      const processor = createProcessor(mockComfyUiClient, taskQueue, new ParallelStrategy(), mockLogger);
+      const processor = createProcessor(
+        mockComfyUiClient,
+        taskQueue,
+        new ParallelStrategy(),
+        mockLogger
+      );
 
       await processor.postProcess();
 

@@ -1,4 +1,7 @@
-import { IWorkflowMetadata, IWorkflowSamplerSetting } from '../models/IWorkflowMetadata.js';
+import {
+  IWorkflowMetadata,
+  IWorkflowSamplerSetting,
+} from '../models/IWorkflowMetadata.js';
 
 const NUMERIC_RANGE_FIELDS: Array<[string, string, string]> = [
   ['cfgScale', 'minCfgScale', 'maxCfgScale'],
@@ -6,7 +9,7 @@ const NUMERIC_RANGE_FIELDS: Array<[string, string, string]> = [
   ['width', 'minWidth', 'maxWidth'],
   ['height', 'minHeight', 'maxHeight'],
   ['duration', 'minDuration', 'maxDuration'],
-  ['bpm', 'minBpm', 'maxBpm']
+  ['bpm', 'minBpm', 'maxBpm'],
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -15,7 +18,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 // Extracts the agent-guidance metadata object from workflow template JSON.
 // Returns null when the workflow has no metadata block.
-export function extractWorkflowMetadata(workflowString: string): IWorkflowMetadata | null {
+export function extractWorkflowMetadata(
+  workflowString: string
+): IWorkflowMetadata | null {
   try {
     const parsed = JSON.parse(workflowString) as { $musebotDefaults?: unknown };
     const defaults = parsed.$musebotDefaults;
@@ -42,7 +47,10 @@ export function validateWorkflowMetadata(metadata: unknown): string[] {
   const errors: string[] = [];
   for (const field of ['description', 'bestFor', 'tags'] as const) {
     const value = metadata[field];
-    if (value !== undefined && (!Array.isArray(value) || value.some(item => typeof item !== 'string'))) {
+    if (
+      value !== undefined &&
+      (!Array.isArray(value) || value.some((item) => typeof item !== 'string'))
+    ) {
       errors.push(`metadata.${field} must be an array of strings.`);
     }
   }
@@ -50,22 +58,41 @@ export function validateWorkflowMetadata(metadata: unknown): string[] {
   for (const [label, minField, maxField] of NUMERIC_RANGE_FIELDS) {
     const min = metadata[minField];
     const max = metadata[maxField];
-    if (min !== undefined && (typeof min !== 'number' || !Number.isFinite(min))) {
+    if (
+      min !== undefined &&
+      (typeof min !== 'number' || !Number.isFinite(min))
+    ) {
       errors.push(`metadata.${minField} must be a finite number.`);
     }
-    if (max !== undefined && (typeof max !== 'number' || !Number.isFinite(max))) {
+    if (
+      max !== undefined &&
+      (typeof max !== 'number' || !Number.isFinite(max))
+    ) {
       errors.push(`metadata.${maxField} must be a finite number.`);
     }
-    if (typeof min === 'number' && typeof max === 'number' && Number.isFinite(min) && Number.isFinite(max) && min > max) {
-      errors.push(`metadata.${minField} must be less than or equal to metadata.${maxField} (${label}).`);
+    if (
+      typeof min === 'number' &&
+      typeof max === 'number' &&
+      Number.isFinite(min) &&
+      Number.isFinite(max) &&
+      min > max
+    ) {
+      errors.push(
+        `metadata.${minField} must be less than or equal to metadata.${maxField} (${label}).`
+      );
     }
   }
 
   const modelReleaseDate = metadata['modelReleaseDate'];
   if (modelReleaseDate !== undefined) {
-    if (typeof modelReleaseDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(modelReleaseDate)
-      || Number.isNaN(Date.parse(`${modelReleaseDate}T00:00:00Z`))) {
-      errors.push('metadata.modelReleaseDate must be an ISO-8601 date (YYYY-MM-DD).');
+    if (
+      typeof modelReleaseDate !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(modelReleaseDate) ||
+      Number.isNaN(Date.parse(`${modelReleaseDate}T00:00:00Z`))
+    ) {
+      errors.push(
+        'metadata.modelReleaseDate must be an ISO-8601 date (YYYY-MM-DD).'
+      );
     }
   }
 
@@ -92,14 +119,19 @@ export function validateWorkflowMetadata(metadata: unknown): string[] {
     } else {
       samplerSettings.forEach((entry, index) => {
         const scheduler = isRecord(entry) ? entry['scheduler'] : undefined;
-        const validScheduler = scheduler === undefined
-          || scheduler === null
-          || (typeof scheduler === 'string' && scheduler.trim().length > 0);
-        if (!isRecord(entry)
-          || typeof entry['sampler'] !== 'string'
-          || entry['sampler'].trim().length === 0
-          || !validScheduler) {
-          errors.push(`metadata.samplerSettings[${index}] must have a non-empty sampler and an optional non-empty scheduler.`);
+        const validScheduler =
+          scheduler === undefined ||
+          scheduler === null ||
+          (typeof scheduler === 'string' && scheduler.trim().length > 0);
+        if (
+          !isRecord(entry) ||
+          typeof entry['sampler'] !== 'string' ||
+          entry['sampler'].trim().length === 0 ||
+          !validScheduler
+        ) {
+          errors.push(
+            `metadata.samplerSettings[${index}] must have a non-empty sampler and an optional non-empty scheduler.`
+          );
         }
       });
     }
@@ -108,12 +140,18 @@ export function validateWorkflowMetadata(metadata: unknown): string[] {
   return errors;
 }
 
-export function samplerSettingsSummary(settings: IWorkflowSamplerSetting[] | undefined): string {
+export function samplerSettingsSummary(
+  settings: IWorkflowSamplerSetting[] | undefined
+): string {
   if (settings === undefined || settings.length === 0) {
     return '';
   }
   return settings
     .slice(0, 8)
-    .map(setting => setting.scheduler ? `${setting.sampler}/${setting.scheduler}` : setting.sampler)
+    .map((setting) =>
+      setting.scheduler
+        ? `${setting.sampler}/${setting.scheduler}`
+        : setting.sampler
+    )
     .join(', ');
 }

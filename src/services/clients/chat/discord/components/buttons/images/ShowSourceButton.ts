@@ -12,10 +12,12 @@ export class ShowSourceButton extends BaseComponent<ButtonBuilder> {
   }
 
   override get isSupported(): boolean {
-    if (!this.featureService.hasFeature(SupportedFeature.Txt2Img)
-      && !this.featureService.hasFeature(SupportedFeature.Txt2Vid)
-      && !this.featureService.hasFeature(SupportedFeature.Txt2Music)
-      && !this.featureService.hasFeature(SupportedFeature.Txt2Audio)) {
+    if (
+      !this.featureService.hasFeature(SupportedFeature.Txt2Img) &&
+      !this.featureService.hasFeature(SupportedFeature.Txt2Vid) &&
+      !this.featureService.hasFeature(SupportedFeature.Txt2Music) &&
+      !this.featureService.hasFeature(SupportedFeature.Txt2Audio)
+    ) {
       return false;
     }
 
@@ -27,14 +29,19 @@ export class ShowSourceButton extends BaseComponent<ButtonBuilder> {
   }
 
   override get helpText(): string {
-    return 'Show JSON information used to render the image.'
-      + ' This message can be used to fully customize image renders when used as a prompt.'
-      + ' _(Hint: use `-1` as the seed to use a random seed.)_';
+    return (
+      'Show JSON information used to render the image.' +
+      ' This message can be used to fully customize image renders when used as a prompt.' +
+      ' _(Hint: use `-1` as the seed to use a random seed.)_'
+    );
   }
 
   #renderRequest: SerializableRenderRequest | null;
 
-  constructor(services: IBotServiceContainer, renderRequest: SerializableRenderRequest | null) {
+  constructor(
+    services: IBotServiceContainer,
+    renderRequest: SerializableRenderRequest | null
+  ) {
     super(services);
     this.#renderRequest = renderRequest;
   }

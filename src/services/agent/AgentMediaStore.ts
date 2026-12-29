@@ -70,12 +70,15 @@ export class AgentMediaStore {
     return this.#state(channelId).scratchpad;
   }
 
-  appendJobEvent(channelId: string, event: Omit<IAgentStoreJobEvent, 'id' | 'createdAt'>): IAgentStoreJobEvent {
+  appendJobEvent(
+    channelId: string,
+    event: Omit<IAgentStoreJobEvent, 'id' | 'createdAt'>
+  ): IAgentStoreJobEvent {
     const state = this.#state(channelId);
     const record: IAgentStoreJobEvent = {
       ...event,
       id: `event-${this.#eventCounter++}`,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
 
     state.events.push(record);
@@ -94,11 +97,19 @@ export class AgentMediaStore {
     return this.#state(channelId).events.slice();
   }
 
-  async runExclusive<T>(channelId: string, operation: () => Promise<T>): Promise<T> {
+  async runExclusive<T>(
+    channelId: string,
+    operation: () => Promise<T>
+  ): Promise<T> {
     const previous = this.#channelLocks.get(channelId) ?? Promise.resolve();
     let release!: () => void;
-    const gate = new Promise<void>((resolve): void => { release = resolve; });
-    const chained = previous.then(() => gate, () => gate);
+    const gate = new Promise<void>((resolve): void => {
+      release = resolve;
+    });
+    const chained = previous.then(
+      () => gate,
+      () => gate
+    );
     this.#channelLocks.set(channelId, chained);
     await previous.catch(() => undefined);
     try {
@@ -137,7 +148,7 @@ export class AgentMediaStore {
       }
     }
     if (deadLettered.length > 0) {
-      const deadIds = new Set(deadLettered.map(event => event.id));
+      const deadIds = new Set(deadLettered.map((event) => event.id));
       for (let index = state.events.length - 1; index >= 0; index--) {
         const event = state.events[index];
         if (event !== undefined && deadIds.has(event.id)) {
@@ -182,7 +193,9 @@ export class AgentMediaStore {
         if (this.#isPinnedState(state, id)) {
           continue;
         }
-        const accessed = Date.parse(record.lastAccessedAt ?? record.createdAt ?? '');
+        const accessed = Date.parse(
+          record.lastAccessedAt ?? record.createdAt ?? ''
+        );
         if (Number.isFinite(accessed) && accessed < cutoff) {
           state.map.delete(id);
           evicted++;
@@ -217,7 +230,7 @@ export class AgentMediaStore {
       deadLetters: [],
       scratchpad: new Map<string, string>(),
       nextId: 1,
-      handle: null
+      handle: null,
     };
     this.#channels.set(channelId, state);
     return state;
@@ -225,7 +238,12 @@ export class AgentMediaStore {
 
   #makeHandle(channelId: string): ChannelMediaStoreHandle {
     const state = this.#state(channelId);
-    const handle = new ChannelMediaStoreHandle(this, state, this.#config, this.#logger);
+    const handle = new ChannelMediaStoreHandle(
+      this,
+      state,
+      this.#config,
+      this.#logger
+    );
     state.handle = handle;
     return handle;
   }
@@ -239,7 +257,8 @@ export class AgentMediaStore {
       return;
     }
 
-    const candidates: Array<{ state: IChannelState; record: IMediaRecord }> = [];
+    const candidates: Array<{ state: IChannelState; record: IMediaRecord }> =
+      [];
     for (const state of this.#channels.values()) {
       for (const [id, record] of state.map.entries()) {
         if (!this.#isPinnedState(state, id)) {
@@ -249,8 +268,10 @@ export class AgentMediaStore {
     }
 
     candidates.sort((a, b) => {
-      const aTime = Date.parse(a.record.lastAccessedAt ?? a.record.createdAt ?? '') || 0;
-      const bTime = Date.parse(b.record.lastAccessedAt ?? b.record.createdAt ?? '') || 0;
+      const aTime =
+        Date.parse(a.record.lastAccessedAt ?? a.record.createdAt ?? '') || 0;
+      const bTime =
+        Date.parse(b.record.lastAccessedAt ?? b.record.createdAt ?? '') || 0;
       return aTime - bTime;
     });
 
@@ -278,7 +299,12 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
     return this.#state.map;
   }
 
-  constructor(store: AgentMediaStore, state: IChannelState, config: IConfigurationService, logger: ILogger | null) {
+  constructor(
+    store: AgentMediaStore,
+    state: IChannelState,
+    config: IConfigurationService,
+    logger: ILogger | null
+  ) {
     this.#store = store;
     this.#state = state;
     this.#config = config;
@@ -301,7 +327,11 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
     }
 
     const maxEntries = this.#config.agentMediaStoreMaxEntriesPerChannel;
-    if (!this.#state.map.has(record.id) && maxEntries > 0 && this.#state.map.size >= maxEntries) {
+    if (
+      !this.#state.map.has(record.id) &&
+      maxEntries > 0 &&
+      this.#state.map.size >= maxEntries
+    ) {
       return `The channel media store already holds ${maxEntries} entries; release unused entries with media_release first.`;
     }
 
@@ -311,16 +341,20 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
       channelBytes += held.bytes.length;
     }
     if (channelBytes + record.bytes.length > maxChannel) {
-      return `The channel media store would exceed its ${maxChannel} byte budget `
-        + `(holding ${channelBytes}, adding ${record.bytes.length}). Release entries with media_release first.`;
+      return (
+        `The channel media store would exceed its ${maxChannel} byte budget ` +
+        `(holding ${channelBytes}, adding ${record.bytes.length}). Release entries with media_release first.`
+      );
     }
 
     const maxTotal = this.#config.agentMediaStoreMaxTotalBytes;
     if (this.#store.totalBytes + record.bytes.length > maxTotal) {
       this.#store.evictLruFor(record.bytes.length);
       if (this.#store.totalBytes + record.bytes.length > maxTotal) {
-        return `The bot media store would exceed its ${maxTotal} byte total across channels; `
-          + 'release entries with media_release first.';
+        return (
+          `The bot media store would exceed its ${maxTotal} byte total across channels; ` +
+          'release entries with media_release first.'
+        );
       }
     }
 
@@ -329,27 +363,38 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
     record.lastAccessedAt = now;
     record.kind ??= resolveMediaKind(record.contentType);
     this.#state.map.set(record.id, record);
-    this.#logger?.debug?.(`Stored media #${record.id} (${record.bytes.length} bytes) in channel ${this.#state.channelId}.`);
+    this.#logger?.debug?.(
+      `Stored media #${record.id} (${record.bytes.length} bytes) in channel ${this.#state.channelId}.`
+    );
     return null;
   }
 
-  registerBatch(inputs: Array<Omit<IMediaRecord, 'id'>>): { records: IMediaRecord[] } | { error: string } {
+  registerBatch(
+    inputs: Array<Omit<IMediaRecord, 'id'>>
+  ): { records: IMediaRecord[] } | { error: string } {
     this.#store.evictIdle();
     if (inputs.length === 0) {
       return { records: [] };
     }
 
-    const totalBytes = inputs.reduce((sum, record) => sum + record.bytes.length, 0);
+    const totalBytes = inputs.reduce(
+      (sum, record) => sum + record.bytes.length,
+      0
+    );
     const maxObject = this.#config.agentMediaStoreMaxObjectBytes;
     for (const record of inputs) {
       if (record.bytes.length > maxObject) {
-        return { error: `One output is ${record.bytes.length} bytes, over the ${maxObject} byte per-object cap.` };
+        return {
+          error: `One output is ${record.bytes.length} bytes, over the ${maxObject} byte per-object cap.`,
+        };
       }
     }
 
     const maxEntries = this.#config.agentMediaStoreMaxEntriesPerChannel;
     if (maxEntries > 0 && this.#state.map.size + inputs.length > maxEntries) {
-      return { error: `The channel media store would exceed ${maxEntries} entries; release unused entries with media_release first.` };
+      return {
+        error: `The channel media store would exceed ${maxEntries} entries; release unused entries with media_release first.`,
+      };
     }
 
     const maxChannel = this.#config.agentMediaStoreMaxChannelBytes;
@@ -358,14 +403,18 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
       channelBytes += held.bytes.length;
     }
     if (channelBytes + totalBytes > maxChannel) {
-      return { error: `The channel media store would exceed its ${maxChannel} byte budget; release entries with media_release first.` };
+      return {
+        error: `The channel media store would exceed its ${maxChannel} byte budget; release entries with media_release first.`,
+      };
     }
 
     const maxTotal = this.#config.agentMediaStoreMaxTotalBytes;
     if (this.#store.totalBytes + totalBytes > maxTotal) {
       this.#store.evictLruFor(totalBytes);
       if (this.#store.totalBytes + totalBytes > maxTotal) {
-        return { error: `The bot media store would exceed its ${maxTotal} byte total across channels; release entries with media_release first.` };
+        return {
+          error: `The bot media store would exceed its ${maxTotal} byte total across channels; release entries with media_release first.`,
+        };
       }
     }
 
@@ -377,7 +426,7 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
         id: this.allocateId(),
         createdAt: now,
         lastAccessedAt: now,
-        kind: input.kind ?? resolveMediaKind(input.contentType)
+        kind: input.kind ?? resolveMediaKind(input.contentType),
       };
       this.#state.map.set(record.id, record);
       records.push(record);
@@ -417,14 +466,18 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
 
   release(id: string): { ok: boolean; error?: string } {
     if (!this.#state.map.has(id)) {
-      return { ok: false, error: `Media id ${id} is not held in memory (see media_list).` };
+      return {
+        ok: false,
+        error: `Media id ${id} is not held in memory (see media_list).`,
+      };
     }
     const pins = this.#state.pins.get(id);
     if (pins !== undefined && pins.size > 0) {
       return {
         ok: false,
-        error: `Media id ${id} is pinned by job(s) ${Array.from(pins).join(', ')}; `
-          + 'wait for them to settle or cancel them with taskqueue_remove first.'
+        error:
+          `Media id ${id} is pinned by job(s) ${Array.from(pins).join(', ')}; ` +
+          'wait for them to settle or cancel them with taskqueue_remove first.',
       };
     }
     this.#state.map.delete(id);
@@ -455,10 +508,17 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
       return `Cleanup check: 0 entries, 0 bytes held in this channel (${limits}).`;
     }
 
-    const oldest = records.slice().sort((a, b) =>
-      Date.parse(a.lastAccessedAt ?? a.createdAt ?? '') - Date.parse(b.lastAccessedAt ?? b.createdAt ?? ''))[0];
-    const largest = records.slice().sort((a, b) => b.bytes.length - a.bytes.length)[0];
-    const undelivered = records.find(record => record.delivered !== true);
+    const oldest = records
+      .slice()
+      .sort(
+        (a, b) =>
+          Date.parse(a.lastAccessedAt ?? a.createdAt ?? '') -
+          Date.parse(b.lastAccessedAt ?? b.createdAt ?? '')
+      )[0];
+    const largest = records
+      .slice()
+      .sort((a, b) => b.bytes.length - a.bytes.length)[0];
+    const undelivered = records.find((record) => record.delivered !== true);
     const candidates = new Set<string>();
     if (oldest !== undefined) {
       candidates.add(`#${oldest.id} (oldest, ${oldest.bytes.length} bytes)`);
@@ -470,12 +530,16 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
       candidates.add(`#${undelivered.id} (undelivered)`);
     }
 
-    return `Cleanup check: ${records.length} entr${records.length === 1 ? 'y' : 'ies'}, ${bytes} bytes held in this channel `
-      + `(${limits}). Candidates: ${Array.from(candidates).join(', ')}. Release unused entries with media_release.`;
+    return (
+      `Cleanup check: ${records.length} entr${records.length === 1 ? 'y' : 'ies'}, ${bytes} bytes held in this channel ` +
+      `(${limits}). Candidates: ${Array.from(candidates).join(', ')}. Release unused entries with media_release.`
+    );
   }
 
   limitsDescription(): string {
-    return `per-object cap ${this.#config.agentMediaStoreMaxObjectBytes} bytes, channel cap `
-      + `${this.#config.agentMediaStoreMaxChannelBytes} bytes, max ${this.#config.agentMediaStoreMaxEntriesPerChannel} entries`;
+    return (
+      `per-object cap ${this.#config.agentMediaStoreMaxObjectBytes} bytes, channel cap ` +
+      `${this.#config.agentMediaStoreMaxChannelBytes} bytes, max ${this.#config.agentMediaStoreMaxEntriesPerChannel} entries`
+    );
   }
 }

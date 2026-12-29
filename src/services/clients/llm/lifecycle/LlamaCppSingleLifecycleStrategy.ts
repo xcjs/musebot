@@ -39,13 +39,15 @@ export class LlamaCppSingleLifecycleStrategy implements ILlmLifecycleStrategy {
     while (true) {
       try {
         const response = await fetch(new URL('/props', this.#host.url), {
-          headers: this.#headers(false)
+          headers: this.#headers(false),
         });
 
         if (response.ok) {
-          const payload = await response.json() as LlamaCppPropsResponse;
+          const payload = (await response.json()) as LlamaCppPropsResponse;
           if (payload.is_sleeping === true) {
-            this.#logger.info(`Model ${this.#model} is sleeping after ${attempt + 1} check(s).`);
+            this.#logger.info(
+              `Model ${this.#model} is sleeping after ${attempt + 1} check(s).`
+            );
             return true;
           }
         }
@@ -54,8 +56,10 @@ export class LlamaCppSingleLifecycleStrategy implements ILlmLifecycleStrategy {
       }
 
       attempt++;
-      this.#logger.info(`Model ${this.#model} still awake; waiting ${intervalMs}ms (attempt ${attempt}).`);
-      await new Promise(resolve => setTimeout(resolve, intervalMs));
+      this.#logger.info(
+        `Model ${this.#model} still awake; waiting ${intervalMs}ms (attempt ${attempt}).`
+      );
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
     }
   }
 
@@ -64,7 +68,10 @@ export class LlamaCppSingleLifecycleStrategy implements ILlmLifecycleStrategy {
     return await Promise.resolve(contextWindow);
   }
 
-  async hasInputModality(_model: string, _modality: LlmModality): Promise<boolean> {
+  async hasInputModality(
+    _model: string,
+    _modality: LlmModality
+  ): Promise<boolean> {
     return await Promise.resolve(false);
   }
 

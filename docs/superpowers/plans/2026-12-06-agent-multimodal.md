@@ -35,12 +35,14 @@ Input classes the spec implies but single-path tests may miss, most likely first
 ### Task 1: Per-request model override (options bag)
 
 **Files:**
+
 - Create: `src/services/clients/llm/models/ILlmRequestOptions.ts`
 - Modify: `src/services/clients/llm/LlmClient.ts` (`generate` line ~88, `#buildChatRequest` line ~606)
 - Modify: `src/services/clients/llm/ILlmClient.ts` (line 16, `generate` signature)
 - Test: `src/services/clients/llm/LlmClient.test.ts`
 
 **Interfaces:**
+
 - Consumes: existing `#buildChatRequest(messages, temperature?)` → `ILlmRequest` (`model: this.#model` at line 608), `fetchMock` pattern (module-level `jest.mock('undici')`, requests inspected via `fetchMock.mock.calls[n]` `[url, init]`, JSON body at `init.body`).
 - Produces: `ILlmRequestOptions { model?: string }` (Task 3 `interpretMedia` and Task 7/8 pass this bag); `generate(prompt: string, temperature?: number, options?: ILlmRequestOptions)` — old two-arg callers unchanged.
 
@@ -70,12 +72,14 @@ git commit -m "feat(llm): per-request model override options bag on generate"
 ### Task 2: Capability detection — `hasInputModality`
 
 **Files:**
+
 - Modify: `src/services/clients/llm/ILlmClient.ts` (add member)
 - Modify: `src/services/clients/llm/LlmClient.ts` (`hasVisionCapability` line ~346; new `hasInputModality`)
 - Modify: `src/services/clients/llm/lifecycle/ILlmLifecycleStrategy.ts`, `OllamaLifecycleStrategy.ts` (lines 123-141), `LlamaCppRouterLifecycleStrategy.ts` (lines 95-99), `LlamaCppSingleLifecycleStrategy.ts` (lines 66-68), `NullLifecycleStrategy.ts` (lines 38-42)
 - Test: `src/services/clients/llm/LlmClient.test.ts`, `src/services/clients/llm/lifecycle/*.test.ts` (router/Null/Single/Ollama co-located tests)
 
 **Interfaces:**
+
 - Consumes: catalog strings are lowercase and equal the `LlmModality` values (`'image' | 'audio' | 'video'`; `ModelsCatalog.inputModalities(model): Promise<string[] | null>` line 21).
 - Produces: `ILlmClient.hasInputModality(model: string, modality: LlmModality): Promise<boolean>` (config-wins → strategy fallback) and `ILlmLifecycleStrategy.hasInputModality(model: string, modality: LlmModality): Promise<boolean>`; `hasVisionCapability` remains an `ILlmClient` member that delegates. Strategy-level `hasVisionCapability` is removed from the interface so the client is the only route.
 
@@ -115,6 +119,7 @@ git commit -m "feat(llm): hasInputModality capability resolution with config-win
 ### Task 3: Media segments on the wire + `interpretMedia`
 
 **Files:**
+
 - Create: `src/services/clients/llm/models/ILlmMediaSegment.ts`
 - Create: `src/services/clients/llm/models/LlmAudioContentPart.ts`, `LlmVideoContentPart.ts`
 - Modify: `src/services/clients/llm/models/LlmMessage.ts`, `LlmWireMessage.ts`
@@ -122,18 +127,36 @@ git commit -m "feat(llm): hasInputModality capability resolution with config-win
 - Test: `src/services/clients/llm/LlmClient.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 `ILlmRequestOptions`; `#buildChatRequest(messages, temperature?, options?)`.
 - Produces (Tasks 7/8 consume): `LlmMessage.audios?: LlmAudioSegment[]`, `LlmMessage.videos?: LlmVideoSegment[]` where
 
 ```ts
 // LlmMessage.ts
-export interface LlmAudioSegment { data: string; format: 'wav' | 'mp3'; }
-export interface LlmVideoSegment { data: string; mediaType: string; }
+export interface LlmAudioSegment {
+  data: string;
+  format: 'wav' | 'mp3';
+}
+export interface LlmVideoSegment {
+  data: string;
+  mediaType: string;
+}
 // ILlmMediaSegment.ts
-export interface ILlmImageSegment { kind: 'image'; data: string; }
-export interface ILlmAudioSegment { kind: 'audio-wav' | 'audio-mp3'; data: string; }
-export interface ILlmVideoSegment { kind: 'video'; data: string; mediaType: string; }
-export type ILlmMediaSegment = ILlmImageSegment | ILlmAudioSegment | ILlmVideoSegment;
+export interface ILlmImageSegment {
+  kind: 'image';
+  data: string;
+}
+export interface ILlmAudioSegment {
+  kind: 'audio-wav' | 'audio-mp3';
+  data: string;
+}
+export interface ILlmVideoSegment {
+  kind: 'video';
+  data: string;
+  mediaType: string;
+}
+export type ILlmMediaSegment =
+  ILlmImageSegment | ILlmAudioSegment | ILlmVideoSegment;
 ```
 
 `ILlmClient.interpretMedia(segments: ILlmMediaSegment[], prompt: string, options?: ILlmRequestOptions): Promise<string>`; wire part types `LlmAudioContentPart { type: 'input_audio'; input_audio: { data: string; format: 'wav' | 'mp3' } }` and `LlmVideoContentPart { type: 'video_url'; video_url: { url: string } }` (alias `LlmWireContentPart` for the four-part union, exported from `LlmWireMessage.ts`).
@@ -156,11 +179,13 @@ git commit -m "feat(llm): input_audio/video_url wire segments and interpretMedia
 ### Task 4: Post-override model unload (Ollama)
 
 **Files:**
+
 - Modify: `src/services/clients/llm/lifecycle/ILlmLifecycleStrategy.ts` (add `freeModel(model: string): Promise<boolean>`), `OllamaLifecycleStrategy.ts` (lines 43-57), `LlamaCppRouterLifecycleStrategy.ts`, `LlamaCppSingleLifecycleStrategy.ts`, `NullLifecycleStrategy.ts`
 - Modify: `src/services/clients/llm/LlmClient.ts` (`generate`, `interpretMedia`)
 - Test: `src/services/clients/llm/lifecycle/OllamaLifecycleStrategy.test.ts`, `LlmClient.test.ts`
 
 **Interfaces:**
+
 - Produces: `ILlmLifecycleStrategy.freeModel(model: string): Promise<boolean>` — Ollama posts `/api/generate` `{ model, keep_alive: 0 }` and returns `response.ok`; router/single/null return false (no-op). `free()` now delegates to `freeModel(this.#model)`.
 
 - [ ] **Step 1: Write the failing tests:** Ollama `freeModel('other-model')` posts `/api/generate` with `{ model: 'other-model', keep_alive: 0 }`; non-Ollama strategies return false; `LlmClient.generate` with `{ model: X }` where X ≠ pool model triggers the strategy `freeModel` call (spy via test-local strategy stub or observed `fetchMock` call to `/api/generate`); no `freeModel` when the override equals the pool model or when no options bag; `interpretMedia` behaves the same.
@@ -181,12 +206,14 @@ git commit -m "feat(llm): unload overridden model after one-shot Ollama calls"
 ### Task 5: Feature probes AudioInput/VideoInput + tool gate
 
 **Files:**
+
 - Modify: `src/services/features/enum/SupportedFeature.ts` (add `AudioInput = 'audioinput'`, `VideoInput = 'videoinput'`)
 - Modify: `src/services/features/FeatureService.ts` (`#probeVisionCapability` lines 74-93)
 - Modify: `src/services/agent/AgentToolRegistry.ts` (line 59-61)
 - Test: `src/services/features/FeatureService.test.ts`, `src/services/agent/__tests__/AgentToolRegistry.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2 `hasInputModality`.
 - Produces: `SupportedFeature.AudioInput` / `SupportedFeature.VideoInput`; tool registration gate `hasFeature(Vision) || hasFeature(AudioInput) || hasFeature(VideoInput)` (Task 7's tests rely on the analyze tool being registrable from an AudioInput-only configuration).
 
@@ -208,11 +235,13 @@ git commit -m "feat(agent): AudioInput/VideoInput feature probes widen analyze t
 ### Task 6: Media content-type module (D6)
 
 **Files:**
+
 - Create: `src/services/agent/tools/MediaContentType.ts` (`guessContentType`, `resolveContentType` exports)
 - Modify: `src/services/agent/tools/ComfyUiTools.ts` (remove local `guessContentType` lines 1232-1246; render ingest line 1017-1020; any other usage found by grep)
 - Test: `src/services/agent/tools/ComfyUiTools.test.ts` (or a new co-located `MediaContentType.test.ts` — pick ComfyUiTools.test.ts and cover via the exported functions)
 
 **Interfaces:**
+
 - Produces (Task 7 consumes): `guessContentType(filename: string): string` and `resolveContentType(blobType: string, filename: string): string` — `resolveContentType` passes non-empty types through **unless** `''` or `application/octet-stream` (or otherwise not a `type/subtype` pair), in which case it derives from the filename extension; still-unmappable input returns `application/octet-stream`.
 
 - [ ] **Step 1: Write the failing tests:** `guessContentType('song.wav')` → `audio/wav`, `.flac` → `audio/flac`, `.ogg` → `audio/ogg`, `.m4a` → `audio/mp4`; existing map unchanged for png/jpg/jpeg/webp/gif/mp3/mp4/webm. `resolveContentType('application/octet-stream', 'clip.mp4')` → `video/mp4`; `resolveContentType('', 'voice.wav')` → `audio/wav`; `resolveContentType('image/png', 'x.wav')` → `image/png` (real header wins); `resolveContentType('application/octet-stream', 'mystery.bin')` → `application/octet-stream`.
@@ -233,10 +262,12 @@ git commit -m "feat(agent): filename-derived media typing with audio extensions"
 ### Task 7: `llm_analyze_media` upgrade (the judge surface)
 
 **Files:**
+
 - Modify: `src/services/agent/tools/LlmTools.ts` (`LlmAnalyzeMediaTool` lines 139-188; add module-level `validateModelOverride`)
 - Create: `src/services/agent/tools/LlmTools.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2 `hasInputModality`, Task 3 `interpretMedia` + `ILlmMediaSegment` types, Task 4 options bag, Task 5 gate (the tool can now be registered in tests), Task 6 `resolveContentType`.
 - Produces (Task 8 reuses): module-level `async function validateModelOverride(services: IBotServiceContainer, model: string, context: IToolContext): Promise<string | null>` — `null` when the model passes Decision-45 validation (configured pool OR any host catalog listing it), otherwise the exact error string `Model '<model>' was not found on any configured host.` / `Model '<model>' could not be validated (host catalog unreachable).` (wording preserved from `LlmSubagentTool` line 110/115).
 
@@ -268,10 +299,12 @@ git commit -m "feat(agent): llm_analyze_media accepts audio/video records with m
 ### Task 8: `llm_subagent` model routing
 
 **Files:**
+
 - Modify: `src/services/agent/tools/LlmTools.ts` (`LlmSubagentTool` lines 120-135 collapse)
 - Test: `src/services/agent/tools/LlmTools.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 options bag, Task 7 `validateModelOverride`.
 
 - [ ] **Step 1: Write the failing tests:** (a) `model: 'vision-model'` (configured pool) → `client.generate` called with `{ model: 'vision-model' }` options and the validated model reaches the wire body; (b) no `model` → generate options `{ model: undefined }` (body keeps the pool model); (c) invalid non-configured model → existing error string; (d) configured-pool model name skips the catalog probe (no `llm_list_models` fetch).
@@ -292,6 +325,7 @@ git commit -m "feat(agent): llm_subagent routes validated model override to the 
 ### Task 9: Docs and help (D7)
 
 **Files:**
+
 - Modify: `docs/superpowers/specs/2026-11-18-agent-mode-design.md` (append decision rows continuing from the last row)
 - Modify: `docs/superpowers/specs/2026-12-06-agent-multimodal-design.md` (status: draft → approved)
 - Modify: `src/services/clients/llm/help/AgentHelpService.ts` (capabilities lines 40-43)

@@ -14,7 +14,7 @@ installUndiciFormDataGlobal();
 
 const config = ConfigLoader.load();
 
-config.bots.forEach(botConfig => {
+config.bots.forEach((botConfig) => {
   try {
     const logger = new Logger('App');
 
@@ -38,16 +38,24 @@ config.bots.forEach(botConfig => {
     process.once('exit', shutdown);
 
     // Top-level awaits are not compatible with Parcel/Pkg. Do not replace with an await.
-    featureService.loadFeatures().then(() => {
-      client.login();
-    }).catch((error) => {
-      logger.error(`Failed to load supported features for bot ${botConfig.botId}.`
-        + ` Check your workflows/workflow permissions and restart ${settings.applicationName}:`, error);
-      process.exitCode = 1;
-    });
+    featureService
+      .loadFeatures()
+      .then(() => {
+        client.login();
+      })
+      .catch((error) => {
+        logger.error(
+          `Failed to load supported features for bot ${botConfig.botId}.` +
+            ` Check your workflows/workflow permissions and restart ${settings.applicationName}:`,
+          error
+        );
+        process.exitCode = 1;
+      });
   } catch (error) {
     if (error instanceof Error && error.message.includes('botId is required')) {
-      console.error(`Failed to initialize bot: ${error.message}. Please check your config.jsonc file.`);
+      console.error(
+        `Failed to initialize bot: ${error.message}. Please check your config.jsonc file.`
+      );
     } else {
       throw error;
     }

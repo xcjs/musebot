@@ -1,9 +1,19 @@
-import { guardedFetch,PrivateAddressError } from '../../../../../utilities/network-utilities.js';
+import {
+  guardedFetch,
+  PrivateAddressError,
+} from '../../../../../utilities/network-utilities.js';
 import { ILogger } from '../../../../ILogger.js';
-import { detectWebContentFormat, extractWebContent, isDeclaredBinaryContentType, mimeTypeOf, WebContentFormat } from './web-content-extractor.js';
+import {
+  detectWebContentFormat,
+  extractWebContent,
+  isDeclaredBinaryContentType,
+  mimeTypeOf,
+  WebContentFormat,
+} from './web-content-extractor.js';
 
 const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
-const DEFAULT_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.9,text/plain;q=0.8,*/*;q=0.7';
+const DEFAULT_ACCEPT =
+  'text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.9,text/plain;q=0.8,*/*;q=0.7';
 const MAX_WEB_CONTENT_BYTES = 2_000_000;
 
 export interface WebContentResult {
@@ -31,7 +41,8 @@ export interface WebContentFetchSuccess {
   readonly result: WebContentResult;
 }
 
-export type WebContentFetchOutcome = WebContentFetchSuccess | WebContentFetchFailure;
+export type WebContentFetchOutcome =
+  WebContentFetchSuccess | WebContentFetchFailure;
 
 export class WebContentService {
   readonly #logger: ILogger;
@@ -45,53 +56,75 @@ export class WebContentService {
     return matches ?? [];
   }
 
-  async fetchResource(url: string, options?: WebContentFetchOptions): Promise<WebContentFetchOutcome> {
+  async fetchResource(
+    url: string,
+    options?: WebContentFetchOptions
+  ): Promise<WebContentFetchOutcome> {
     try {
       const response = await guardedFetch(url, {
         headers: {
-          'Accept': options?.accept ?? DEFAULT_ACCEPT,
-          'User-Agent': 'Musebot/1.0 (+https://github.com/xcjs/musebot)'
+          Accept: options?.accept ?? DEFAULT_ACCEPT,
+          'User-Agent': 'Musebot/1.0 (+https://github.com/xcjs/musebot)',
         },
-        timeoutMilliseconds: 15000
+        timeoutMilliseconds: 15000,
       });
 
       if (!response.ok) {
-        this.#logger.warn(`fetchResource: ${url} returned HTTP ${response.status}.`);
+        this.#logger.warn(
+          `fetchResource: ${url} returned HTTP ${response.status}.`
+        );
         return { ok: false, reason: `HTTP ${response.status}` };
       }
 
       const contentType = response.headers.get('content-type') ?? '';
       if (isDeclaredBinaryContentType(contentType)) {
         const mime = mimeTypeOf(contentType);
-        this.#logger.debug(`fetchResource: ${url} is a binary resource (content-type: ${mime}).`);
-        return { ok: false, reason: `Unsupported content type: ${mime} (use binary=true to download it)` };
+        this.#logger.debug(
+          `fetchResource: ${url} is a binary resource (content-type: ${mime}).`
+        );
+        return {
+          ok: false,
+          reason: `Unsupported content type: ${mime} (use binary=true to download it)`,
+        };
       }
 
       const body = await this.#readBodyLimited(response, MAX_WEB_CONTENT_BYTES);
       if (body === null) {
-        this.#logger.warn(`fetchResource: ${url} exceeded the ${MAX_WEB_CONTENT_BYTES}-byte text limit.`);
-        return { ok: false, reason: `Response exceeds the ${MAX_WEB_CONTENT_BYTES}-byte readable text limit` };
+        this.#logger.warn(
+          `fetchResource: ${url} exceeded the ${MAX_WEB_CONTENT_BYTES}-byte text limit.`
+        );
+        return {
+          ok: false,
+          reason: `Response exceeds the ${MAX_WEB_CONTENT_BYTES}-byte readable text limit`,
+        };
       }
 
       const format = detectWebContentFormat(contentType, body);
       if (format === null) {
         const mime = mimeTypeOf(contentType);
-        this.#logger.debug(`fetchResource: ${url} has an unsupported content type (${mime || 'unknown'}).`);
+        this.#logger.debug(
+          `fetchResource: ${url} has an unsupported content type (${mime || 'unknown'}).`
+        );
         return {
           ok: false,
-          reason: mime.length > 0
-            ? `Unsupported content type: ${mime} (use binary=true to download it)`
-            : 'Unrecognized content type (use binary=true to download binary files)'
+          reason:
+            mime.length > 0
+              ? `Unsupported content type: ${mime} (use binary=true to download it)`
+              : 'Unrecognized content type (use binary=true to download binary files)',
         };
       }
 
       const extracted = extractWebContent(format, body, url);
       if (extracted === null) {
-        this.#logger.debug(`fetchResource: ${url} yielded no readable ${format} text.`);
+        this.#logger.debug(
+          `fetchResource: ${url} yielded no readable ${format} text.`
+        );
         return { ok: false, reason: `No readable ${format} text found` };
       }
 
-      this.#logger.info(`fetchResource: extracted ${extracted.content.length} chars of ${format} from ${url}.`);
+      this.#logger.info(
+        `fetchResource: extracted ${extracted.content.length} chars of ${format} from ${url}.`
+      );
 
       return {
         ok: true,
@@ -99,9 +132,11 @@ export class WebContentService {
           url,
           title: extracted.title.length > 0 ? extracted.title : url,
           content: extracted.content,
-          ...(mimeTypeOf(contentType).length > 0 ? { contentType: mimeTypeOf(contentType) } : {}),
-          format
-        }
+          ...(mimeTypeOf(contentType).length > 0
+            ? { contentType: mimeTypeOf(contentType) }
+            : {}),
+          format,
+        },
       };
     } catch (error) {
       const reason = this.#failureReason(error);
@@ -110,7 +145,10 @@ export class WebContentService {
     }
   }
 
-  async fetchContent(url: string, options?: WebContentFetchOptions): Promise<WebContentResult | null> {
+  async fetchContent(
+    url: string,
+    options?: WebContentFetchOptions
+  ): Promise<WebContentResult | null> {
     const outcome = await this.fetchResource(url, options);
     return outcome.ok ? outcome.result : null;
   }
@@ -136,13 +174,17 @@ export class WebContentService {
     if (candidate.name === 'TimeoutError' || candidate.name === 'AbortError') {
       return 'Request timed out';
     }
-    const message = typeof candidate.message === 'string' && candidate.message.length > 0
-      ? candidate.message
-      : 'unknown error';
+    const message =
+      typeof candidate.message === 'string' && candidate.message.length > 0
+        ? candidate.message
+        : 'unknown error';
     return `Fetch failed: ${message}`;
   }
 
-  async #readBodyLimited(response: Response, limitBytes: number): Promise<string | null> {
+  async #readBodyLimited(
+    response: Response,
+    limitBytes: number
+  ): Promise<string | null> {
     const contentLength = response.headers.get('content-length');
     if (contentLength !== null) {
       const parsedLength = Number(contentLength);

@@ -13,15 +13,23 @@
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 
-import { detectWebContentFormat, extractWebContent, WebContentFormat } from '../../../clients/llm/services/web/web-content-extractor.js';
+import {
+  detectWebContentFormat,
+  extractWebContent,
+  WebContentFormat,
+} from '../../../clients/llm/services/web/web-content-extractor.js';
 
-export { isPrivateHost, isPrivateIpLiteral } from '../../../../utilities/network-utilities.js';
+export {
+  isPrivateHost,
+  isPrivateIpLiteral,
+} from '../../../../utilities/network-utilities.js';
 
 // Honest crawler identity: unlike the search providers (which send a
 // browser-shaped UA because their endpoints bot-block), a robots-honoring
 // crawler sends a truthful UA so operators can identify and throttle it.
 // Robots user-agent groups are matched against the 'musebotcrawler' token.
-export const CRAWLER_USER_AGENT = 'MusebotCrawler/1.0 (+https://github.com/xcjs/musebot)';
+export const CRAWLER_USER_AGENT =
+  'MusebotCrawler/1.0 (+https://github.com/xcjs/musebot)';
 const USER_AGENT_TOKEN = 'musebotcrawler';
 
 // Politeness defaults for one crawlSite() call (Decision 81).
@@ -118,7 +126,12 @@ export function extractLinks(html: string, baseUrl: URL): ICrawledLink[] {
     }
 
     const scheme = href.split(':', 1)[0].toLowerCase();
-    if (scheme === 'javascript' || scheme === 'mailto' || scheme === 'tel' || scheme === 'data') {
+    if (
+      scheme === 'javascript' ||
+      scheme === 'mailto' ||
+      scheme === 'tel' ||
+      scheme === 'data'
+    ) {
       continue;
     }
 
@@ -140,7 +153,7 @@ export function extractLinks(html: string, baseUrl: URL): ICrawledLink[] {
 
     links.push({
       url: resolved,
-      anchorText: collapseWhitespace(anchor.textContent ?? '').slice(0, 200)
+      anchorText: collapseWhitespace(anchor.textContent ?? '').slice(0, 200),
     });
   }
 
@@ -169,7 +182,7 @@ export function parseRobots(body: string): ICrawlRobots {
     crawlDelayMilliseconds: null,
     allowPatterns: [],
     disallowPatterns: [],
-    sitemapUrls: []
+    sitemapUrls: [],
   };
 
   let bestMatchLength = -1;
@@ -182,7 +195,11 @@ export function parseRobots(body: string): ICrawlRobots {
 
   // One robots.txt "group" runs until a user-agent line re-opens a new one.
   let currentUserAgents: string[] = [];
-  let current: { crawlDelayMilliseconds: number | null; allowPatterns: string[]; disallowPatterns: string[] } | null = null;
+  let current: {
+    crawlDelayMilliseconds: number | null;
+    allowPatterns: string[];
+    disallowPatterns: string[];
+  } | null = null;
 
   const flushGroup = (): void => {
     for (const userAgent of currentUserAgents) {
@@ -192,7 +209,9 @@ export function parseRobots(body: string): ICrawlRobots {
       }
 
       const isWildcard = ua === '*';
-      const isMatch = !isWildcard && (ua === USER_AGENT_TOKEN || USER_AGENT_TOKEN.startsWith(ua));
+      const isMatch =
+        !isWildcard &&
+        (ua === USER_AGENT_TOKEN || USER_AGENT_TOKEN.startsWith(ua));
       if (!isWildcard && !isMatch) {
         continue;
       }
@@ -201,7 +220,7 @@ export function parseRobots(body: string): ICrawlRobots {
         matchLength: isWildcard ? 1 : ua.length,
         crawlDelayMilliseconds: current?.crawlDelayMilliseconds ?? null,
         allowPatterns: current?.allowPatterns ?? [],
-        disallowPatterns: current?.disallowPatterns ?? []
+        disallowPatterns: current?.disallowPatterns ?? [],
       };
 
       if (isWildcard) {
@@ -230,7 +249,10 @@ export function parseRobots(body: string): ICrawlRobots {
     }
 
     const field = line.slice(0, separator).trim().toLowerCase();
-    const value = line.slice(separator + 1).replace(/#.*$/, '').trim();
+    const value = line
+      .slice(separator + 1)
+      .replace(/#.*$/, '')
+      .trim();
 
     if (field === 'user-agent') {
       if (current !== null) {
@@ -243,7 +265,11 @@ export function parseRobots(body: string): ICrawlRobots {
     if (field === 'disallow') {
       // An empty Disallow value means "no restrictions", not a pattern.
       if (value.length > 0) {
-        current = current ?? { crawlDelayMilliseconds: null, allowPatterns: [], disallowPatterns: [] };
+        current = current ?? {
+          crawlDelayMilliseconds: null,
+          allowPatterns: [],
+          disallowPatterns: [],
+        };
         current.disallowPatterns.push(value);
       }
       continue;
@@ -251,7 +277,11 @@ export function parseRobots(body: string): ICrawlRobots {
 
     if (field === 'allow') {
       if (value.length > 0) {
-        current = current ?? { crawlDelayMilliseconds: null, allowPatterns: [], disallowPatterns: [] };
+        current = current ?? {
+          crawlDelayMilliseconds: null,
+          allowPatterns: [],
+          disallowPatterns: [],
+        };
         current.allowPatterns.push(value);
       }
       continue;
@@ -262,7 +292,11 @@ export function parseRobots(body: string): ICrawlRobots {
       if (Number.isFinite(seconds) && seconds >= 0) {
         // The directive belongs to the pending group even when the group has
         // only Allow/Disallow-less members so far.
-        current = current ?? { crawlDelayMilliseconds: null, allowPatterns: [], disallowPatterns: [] };
+        current = current ?? {
+          crawlDelayMilliseconds: null,
+          allowPatterns: [],
+          disallowPatterns: [],
+        };
         current.crawlDelayMilliseconds = Math.round(seconds * 1000);
       }
       continue;
@@ -300,7 +334,10 @@ export function isAllowedByRobots(robots: ICrawlRobots, url: URL): boolean {
   }
 
   const path = url.pathname + url.search;
-  if (robots.disallowPatterns.length === 0 && robots.allowPatterns.length === 0) {
+  if (
+    robots.disallowPatterns.length === 0 &&
+    robots.allowPatterns.length === 0
+  ) {
     return true;
   }
 
@@ -336,7 +373,9 @@ export function isAllowedByRobots(robots: ICrawlRobots, url: URL): boolean {
 function robotsPatternToRegex(pattern: string): RegExp | null {
   const anchoredEnd = pattern.endsWith('$');
   const core = anchoredEnd ? pattern.slice(0, -1) : pattern;
-  const wildcarded = core.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*');
+  const wildcarded = core
+    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+    .replaceAll('*', '.*');
   const anchored = `^${wildcarded}${anchoredEnd ? '$' : ''}`;
 
   try {
@@ -355,14 +394,14 @@ export async function fetchRobots(origin: URL): Promise<ICrawlRobots> {
     crawlDelayMilliseconds: null,
     allowPatterns: [],
     disallowPatterns: [],
-    sitemapUrls: []
+    sitemapUrls: [],
   };
   const unconstrained: ICrawlRobots = {
     disallowAll: false,
     crawlDelayMilliseconds: null,
     allowPatterns: [],
     disallowPatterns: [],
-    sitemapUrls: []
+    sitemapUrls: [],
   };
 
   let response: Response;
@@ -370,7 +409,7 @@ export async function fetchRobots(origin: URL): Promise<ICrawlRobots> {
     response = await fetch(new URL('/robots.txt', origin), {
       headers: { 'User-Agent': CRAWLER_USER_AGENT },
       redirect: 'follow',
-      signal: AbortSignal.timeout(ROBOTS_TIMEOUT_MILLISECONDS)
+      signal: AbortSignal.timeout(ROBOTS_TIMEOUT_MILLISECONDS),
     });
   } catch {
     return unavailable;
@@ -392,7 +431,9 @@ export async function fetchRobots(origin: URL): Promise<ICrawlRobots> {
 // like web_fetch's page text while keeping the crawl to one fetch per page —
 // a shared extraction helper would live behind the clients/ boundary this
 // change deliberately does not touch.
-export function extractReadable(html: string): { title: string; text: string } | null {
+export function extractReadable(
+  html: string
+): { title: string; text: string } | null {
   const { document } = parseHTML(html);
   const article = new Readability(document).parse();
 
@@ -402,7 +443,7 @@ export function extractReadable(html: string): { title: string; text: string } |
 
   return {
     title: article.title ?? '',
-    text: collapseWhitespace(article.textContent ?? '')
+    text: collapseWhitespace(article.textContent ?? ''),
   };
 }
 
@@ -415,9 +456,8 @@ export async function fetchSitemapHints(
   isAllowed: (url: URL) => boolean
 ): Promise<URL[]> {
   const declared = robots.sitemapUrls[0];
-  const sitemapUrl = declared === undefined
-    ? new URL('/sitemap.xml', seed)
-    : new URL(declared);
+  const sitemapUrl =
+    declared === undefined ? new URL('/sitemap.xml', seed) : new URL(declared);
 
   if (sitemapUrl.protocol !== 'http:' && sitemapUrl.protocol !== 'https:') {
     return [];
@@ -428,7 +468,7 @@ export async function fetchSitemapHints(
     const response = await fetch(sitemapUrl, {
       headers: { 'User-Agent': CRAWLER_USER_AGENT },
       redirect: 'follow',
-      signal: AbortSignal.timeout(SITEMAP_TIMEOUT_MILLISECONDS)
+      signal: AbortSignal.timeout(SITEMAP_TIMEOUT_MILLISECONDS),
     });
     if (!response.ok) {
       return [];
@@ -472,12 +512,17 @@ function collapseWhitespace(text: string): string {
 // sitemap hints merged into the queue, at most `maxPages` pages read within
 // the time budget and politeness delay. Every returned value is untrusted
 // data (Decision 56).
-export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSummary> {
+export async function crawlSite(
+  options: ICrawlSiteOptions
+): Promise<ICrawlSummary> {
   const startedAt = Date.now();
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
-  const budgetMilliseconds = options.budgetMilliseconds ?? DEFAULT_BUDGET_MILLISECONDS;
-  const delayMilliseconds = options.delayMilliseconds ?? DEFAULT_DELAY_MILLISECONDS;
-  const fetchTimeoutMilliseconds = options.fetchTimeoutMilliseconds ?? DEFAULT_FETCH_TIMEOUT_MILLISECONDS;
+  const budgetMilliseconds =
+    options.budgetMilliseconds ?? DEFAULT_BUDGET_MILLISECONDS;
+  const delayMilliseconds =
+    options.delayMilliseconds ?? DEFAULT_DELAY_MILLISECONDS;
+  const fetchTimeoutMilliseconds =
+    options.fetchTimeoutMilliseconds ?? DEFAULT_FETCH_TIMEOUT_MILLISECONDS;
 
   const normalizedSeed = normalizeCrawlUrl(options.seed);
   const seed = normalizedSeed;
@@ -507,7 +552,11 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
     enqueue(hint);
   }
 
-  while (queue.length > 0 && pages.length < maxPages && Date.now() - startedAt < budgetMilliseconds) {
+  while (
+    queue.length > 0 &&
+    pages.length < maxPages &&
+    Date.now() - startedAt < budgetMilliseconds
+  ) {
     const target = queue.shift();
     if (target === undefined) {
       break;
@@ -523,9 +572,13 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
     }
 
     if (pages.length > 0) {
-      const effectiveDelay = robots.crawlDelayMilliseconds === null
-        ? delayMilliseconds
-        : Math.min(Math.max(robots.crawlDelayMilliseconds, delayMilliseconds), CRAWL_DELAY_CAP_MILLISECONDS);
+      const effectiveDelay =
+        robots.crawlDelayMilliseconds === null
+          ? delayMilliseconds
+          : Math.min(
+              Math.max(robots.crawlDelayMilliseconds, delayMilliseconds),
+              CRAWL_DELAY_CAP_MILLISECONDS
+            );
       if (Date.now() + effectiveDelay >= startedAt + budgetMilliseconds) {
         // The politeness delay would outrun the budget: stop here rather
         // than dawdle past the deadline (the page stays queued as the
@@ -540,11 +593,11 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
     try {
       response = await fetch(target, {
         headers: {
-          'Accept': 'text/html,application/xhtml+xml',
-          'User-Agent': CRAWLER_USER_AGENT
+          Accept: 'text/html,application/xhtml+xml',
+          'User-Agent': CRAWLER_USER_AGENT,
         },
         redirect: 'follow',
-        signal: AbortSignal.timeout(fetchTimeoutMilliseconds)
+        signal: AbortSignal.timeout(fetchTimeoutMilliseconds),
       });
     } catch {
       skipped.push({ url: target.href, reason: 'unreachable' });
@@ -556,7 +609,9 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
       continue;
     }
 
-    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    const contentType = (
+      response.headers.get('content-type') ?? ''
+    ).toLowerCase();
     const body = (await response.text()).slice(0, 1500000);
     const format = detectWebContentFormat(contentType, body);
     if (format === null) {
@@ -579,12 +634,15 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
       }
     }
 
-    const readable: { title: string; content: string } | null = format === WebContentFormat.Html
-      ? ((): { title: string; content: string } | null => {
-          const extracted = extractReadable(body);
-          return extracted === null ? null : { title: extracted.title, content: extracted.text };
-        })()
-      : extractWebContent(format, body, base.href);
+    const readable: { title: string; content: string } | null =
+      format === WebContentFormat.Html
+        ? ((): { title: string; content: string } | null => {
+            const extracted = extractReadable(body);
+            return extracted === null
+              ? null
+              : { title: extracted.title, content: extracted.text };
+          })()
+        : extractWebContent(format, body, base.href);
 
     if (readable === null || readable.content.length === 0) {
       skipped.push({ url: target.href, reason: 'no readable text' });
@@ -595,7 +653,7 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
       url: normalizeCrawlUrl(base).href,
       title: readable.title,
       excerpt: readable.content.slice(0, 1200),
-      content: readable.content
+      content: readable.content,
     });
   }
 
@@ -606,12 +664,12 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
     robots: {
       fetched: !robots.disallowAll || robots.disallowPatterns.length > 0,
       crawlDelayMilliseconds: robots.crawlDelayMilliseconds,
-      disallowAll: robots.disallowAll
+      disallowAll: robots.disallowAll,
     },
-    remainingQueue: queue.slice(0, 20).map(url => url.href),
+    remainingQueue: queue.slice(0, 20).map((url) => url.href),
     discoveredHosts: Array.from(discoveredHosts).slice(0, 20),
     offHostLinks,
-    elapsedMilliseconds: Date.now() - startedAt
+    elapsedMilliseconds: Date.now() - startedAt,
   };
 }
 
@@ -629,7 +687,7 @@ export function registrableDomain(hostname: string): string {
   }
 
   const labels = hostname.split('.');
-  if (labels.length >= 2 && labels.every(label => /^\d+$/.test(label))) {
+  if (labels.length >= 2 && labels.every((label) => /^\d+$/.test(label))) {
     return hostname;
   }
   if (labels.length < 2) {
@@ -644,7 +702,11 @@ export function registrableDomain(hostname: string): string {
 // evidence outranks guesswork), then fixed prefix guesses (www., api., docs.,
 // blog., status.) over the registrable domain. Guessing is skipped entirely
 // for non-DNS seed hosts — a prefix on an IP address or localhost is noise.
-export function pickSubdomainCandidates(seedHost: string, discovered: string[], limit: number = 8): string[] {
+export function pickSubdomainCandidates(
+  seedHost: string,
+  discovered: string[],
+  limit: number = 8
+): string[] {
   const candidates: string[] = [];
   const seen = new Set<string>();
 
@@ -660,7 +722,11 @@ export function pickSubdomainCandidates(seedHost: string, discovered: string[], 
   add(seedHost);
 
   for (const host of discovered) {
-    if (isDnsName(seedHost) && registrableDomain(host.toLowerCase()) !== registrableDomain(seedHost.toLowerCase())) {
+    if (
+      isDnsName(seedHost) &&
+      registrableDomain(host.toLowerCase()) !==
+        registrableDomain(seedHost.toLowerCase())
+    ) {
       continue;
     }
     if (candidates.length < limit) {
@@ -693,7 +759,7 @@ function isDnsName(host: string): boolean {
     return false;
   }
   const labels = lower.split('.');
-  return !(labels.length >= 2 && labels.every(label => /^\d+$/.test(label)));
+  return !(labels.length >= 2 && labels.every((label) => /^\d+$/.test(label)));
 }
 
 // Mirrors LlmHostFlavorRegistry's local-address detection (RFC1918, Tailscale
@@ -702,13 +768,16 @@ function isDnsName(host: string): boolean {
 // IPv6 (::ffff:a.b.c.d) is unwrapped before the octet checks.
 // Default likely-related-host probe: one polite HEAD per candidate. Returns
 // null on timeout/network failure — the caller decides what "null" means.
-export async function probeHostDefault(url: URL, timeoutMilliseconds: number = 4000): Promise<Response | null> {
+export async function probeHostDefault(
+  url: URL,
+  timeoutMilliseconds: number = 4000
+): Promise<Response | null> {
   try {
     return await fetch(url, {
       method: 'HEAD',
       headers: { 'User-Agent': CRAWLER_USER_AGENT },
       redirect: 'follow',
-      signal: AbortSignal.timeout(timeoutMilliseconds)
+      signal: AbortSignal.timeout(timeoutMilliseconds),
     });
   } catch {
     return null;

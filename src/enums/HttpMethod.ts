@@ -3,5 +3,5 @@ export enum HttpMethod {
   Get = 'GET',
   Head = 'HEAD',
   Post = 'POST',
-  Put = 'PUT'
+  Put = 'PUT',
 }

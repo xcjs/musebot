@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import type { ILlmClient } from '../clients/llm/ILlmClient.js';
 import type { ComfyUiClient } from '../clients/media/comfy-ui/ComfyUiClient.js';
@@ -25,7 +32,10 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockFeatureService(hasTxt2Txt: boolean, hasMedia: boolean): jest.Mocked<IFeatureService> {
+function createMockFeatureService(
+  hasTxt2Txt: boolean,
+  hasMedia: boolean
+): jest.Mocked<IFeatureService> {
   return {
     hasFeature: jest.fn((feature) => {
       if (feature === SupportedFeature.Txt2Txt) return hasTxt2Txt;
@@ -34,14 +44,20 @@ function createMockFeatureService(hasTxt2Txt: boolean, hasMedia: boolean): jest.
   } as unknown as jest.Mocked<IFeatureService>;
 }
 
-function createMockLlmClient(freeResult: boolean, hostUrl: string = 'http://127.0.0.1:11434'): jest.Mocked<ILlmClient> {
+function createMockLlmClient(
+  freeResult: boolean,
+  hostUrl: string = 'http://127.0.0.1:11434'
+): jest.Mocked<ILlmClient> {
   return {
     host: new URL(hostUrl),
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(freeResult),
   } as unknown as jest.Mocked<ILlmClient>;
 }
 
-function createMockComfyUiClient(freeResult: boolean, hostUrl: string = 'http://gpu.internal:7860'): jest.Mocked<ComfyUiClient> {
+function createMockComfyUiClient(
+  freeResult: boolean,
+  hostUrl: string = 'http://gpu.internal:7860'
+): jest.Mocked<ComfyUiClient> {
   return {
     host: new URL(hostUrl),
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(freeResult),
@@ -53,14 +69,26 @@ interface MockQueuedTask {
   readonly resourceType: ResourceType;
 }
 
-function createMockTaskQueue(queuedTasks: MockQueuedTask[] = []): jest.Mocked<ITaskQueue> {
+function createMockTaskQueue(
+  queuedTasks: MockQueuedTask[] = []
+): jest.Mocked<ITaskQueue> {
   return {
     hasChannelTasks: jest.fn((channelName: string): boolean =>
-      queuedTasks.some(task => task.channelName === channelName)),
-    hasChannelTaskMatching: jest.fn((channelName: string,
-      predicate: (task: BaseTask<unknown>) => boolean): boolean =>
-      queuedTasks.some(task => task.channelName === channelName
-        && predicate({ resourceType: task.resourceType } as unknown as BaseTask<unknown>))),
+      queuedTasks.some((task) => task.channelName === channelName)
+    ),
+    hasChannelTaskMatching: jest.fn(
+      (
+        channelName: string,
+        predicate: (task: BaseTask<unknown>) => boolean
+      ): boolean =>
+        queuedTasks.some(
+          (task) =>
+            task.channelName === channelName &&
+            predicate({
+              resourceType: task.resourceType,
+            } as unknown as BaseTask<unknown>)
+        )
+    ),
   } as unknown as jest.Mocked<ITaskQueue>;
 }
 
@@ -85,7 +113,8 @@ function createMockServices(
     llmHostFlavorRegistry: null as never,
     parallelizationStrategy: new SerialStrategy(true),
     getLogger: jest.fn(() => logger),
-    getTaskChannelPostProcessor: (() => null as never) as unknown as () => ITaskChannelPostProcessor,
+    getTaskChannelPostProcessor: (() =>
+      null as never) as unknown as () => ITaskChannelPostProcessor,
     getContextMessageFactory: () => null as never,
     getContextService: () => null as never,
     getContextCompressionService: () => null as never,
@@ -106,8 +135,11 @@ function createMockServices(
     llmReplyService: null as never,
     llmStreamingReplyService: null as never,
     actionRowBuilderFactory: null as never,
-    getChatMessageFilters: () => [], getInputChatMessageFilters: () => [],
-    getChatMessageFactory: () => null as never, getLlmChatMessageFactory: () => null as never, getMemoryService: () => null as never,
+    getChatMessageFilters: () => [],
+    getInputChatMessageFilters: () => [],
+    getChatMessageFactory: () => null as never,
+    getLlmChatMessageFactory: () => null as never,
+    getMemoryService: () => null as never,
   };
 }
 
@@ -126,9 +158,15 @@ describe('GenerativeAiChannelPostProcessor', () => {
     mockComfyUiClient = createMockComfyUiClient(true);
     mockTaskQueue = createMockTaskQueue();
 
-    processor = new GenerativeAiChannelPostProcessor(createMockServices(
-      mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, mockTaskQueue
-    ));
+    processor = new GenerativeAiChannelPostProcessor(
+      createMockServices(
+        mockLogger,
+        mockFeatureService,
+        mockLlmClient,
+        mockComfyUiClient,
+        mockTaskQueue
+      )
+    );
   });
 
   afterEach((): void => {
@@ -146,9 +184,15 @@ describe('GenerativeAiChannelPostProcessor', () => {
 
     it('should not call ComfyUI free() when no media features available', async (): Promise<void> => {
       const noMedia = createMockFeatureService(true, false);
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, noMedia, mockLlmClient, mockComfyUiClient, mockTaskQueue
-      ));
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          noMedia,
+          mockLlmClient,
+          mockComfyUiClient,
+          mockTaskQueue
+        )
+      );
 
       await processor.postProcess();
 
@@ -158,9 +202,15 @@ describe('GenerativeAiChannelPostProcessor', () => {
 
     it('should not call LLM free() when Txt2Txt feature unavailable', async (): Promise<void> => {
       const noTxt2Txt = createMockFeatureService(false, true);
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, noTxt2Txt, mockLlmClient, mockComfyUiClient, mockTaskQueue
-      ));
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          noTxt2Txt,
+          mockLlmClient,
+          mockComfyUiClient,
+          mockTaskQueue
+        )
+      );
 
       await processor.postProcess();
 
@@ -171,9 +221,16 @@ describe('GenerativeAiChannelPostProcessor', () => {
 
   describe('postProcess() scoped to a channel hostname', () => {
     it('should free ComfyUI but not the LLM when the channel is scoped to the ComfyUI host', async (): Promise<void> => {
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, mockTaskQueue
-      ), 'gpu.internal');
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          mockFeatureService,
+          mockLlmClient,
+          mockComfyUiClient,
+          mockTaskQueue
+        ),
+        'gpu.internal'
+      );
 
       await processor.postProcess();
 
@@ -182,9 +239,16 @@ describe('GenerativeAiChannelPostProcessor', () => {
     });
 
     it('should free the LLM but not ComfyUI when the channel is scoped to the LLM host', async (): Promise<void> => {
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, mockTaskQueue
-      ), '127.0.0.1');
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          mockFeatureService,
+          mockLlmClient,
+          mockComfyUiClient,
+          mockTaskQueue
+        ),
+        '127.0.0.1'
+      );
 
       await processor.postProcess();
 
@@ -193,11 +257,24 @@ describe('GenerativeAiChannelPostProcessor', () => {
     });
 
     it('should free both when the channel host is shared by both clients', async (): Promise<void> => {
-      const sharedLlmClient = createMockLlmClient(true, 'http://gpu.internal:11434');
-      const sharedComfyUiClient = createMockComfyUiClient(true, 'http://gpu.internal:7860');
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, mockFeatureService, sharedLlmClient, sharedComfyUiClient, mockTaskQueue
-      ), 'gpu.internal');
+      const sharedLlmClient = createMockLlmClient(
+        true,
+        'http://gpu.internal:11434'
+      );
+      const sharedComfyUiClient = createMockComfyUiClient(
+        true,
+        'http://gpu.internal:7860'
+      );
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          mockFeatureService,
+          sharedLlmClient,
+          sharedComfyUiClient,
+          mockTaskQueue
+        ),
+        'gpu.internal'
+      );
 
       await processor.postProcess();
 
@@ -209,27 +286,47 @@ describe('GenerativeAiChannelPostProcessor', () => {
   describe('postProcess() with queued companion tasks', () => {
     it('should skip LLM free() when an LLM task is still queued on the child channel', async (): Promise<void> => {
       const busyTaskQueue = createMockTaskQueue([
-        { channelName: 'GenerativeAI_Child_127.0.0.1', resourceType: ResourceType.LargeLanguageModel },
+        {
+          channelName: 'GenerativeAI_Child_127.0.0.1',
+          resourceType: ResourceType.LargeLanguageModel,
+        },
       ]);
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
-      ));
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          mockFeatureService,
+          mockLlmClient,
+          mockComfyUiClient,
+          busyTaskQueue
+        )
+      );
 
       await processor.postProcess();
 
-      expect(busyTaskQueue.hasChannelTaskMatching).toHaveBeenCalledWith('GenerativeAI_Child_127.0.0.1',
-        expect.any(Function));
+      expect(busyTaskQueue.hasChannelTaskMatching).toHaveBeenCalledWith(
+        'GenerativeAI_Child_127.0.0.1',
+        expect.any(Function)
+      );
       expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
     });
 
     it('should skip LLM free() when an LLM task is still queued on the parent channel', async (): Promise<void> => {
       const busyTaskQueue = createMockTaskQueue([
-        { channelName: 'GenerativeAI_127.0.0.1', resourceType: ResourceType.LargeLanguageModel },
+        {
+          channelName: 'GenerativeAI_127.0.0.1',
+          resourceType: ResourceType.LargeLanguageModel,
+        },
       ]);
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
-      ));
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          mockFeatureService,
+          mockLlmClient,
+          mockComfyUiClient,
+          busyTaskQueue
+        )
+      );
 
       await processor.postProcess();
 
@@ -239,11 +336,20 @@ describe('GenerativeAiChannelPostProcessor', () => {
 
     it('should skip ComfyUI free() when a media task is still queued on the parent channel', async (): Promise<void> => {
       const busyTaskQueue = createMockTaskQueue([
-        { channelName: 'GenerativeAI_gpu.internal', resourceType: ResourceType.Media },
+        {
+          channelName: 'GenerativeAI_gpu.internal',
+          resourceType: ResourceType.Media,
+        },
       ]);
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
-      ));
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          mockFeatureService,
+          mockLlmClient,
+          mockComfyUiClient,
+          busyTaskQueue
+        )
+      );
 
       await processor.postProcess();
 
@@ -253,11 +359,20 @@ describe('GenerativeAiChannelPostProcessor', () => {
 
     it('should skip ComfyUI free() when a media task is still queued on the child channel', async (): Promise<void> => {
       const busyTaskQueue = createMockTaskQueue([
-        { channelName: 'GenerativeAI_Child_gpu.internal', resourceType: ResourceType.Media },
+        {
+          channelName: 'GenerativeAI_Child_gpu.internal',
+          resourceType: ResourceType.Media,
+        },
       ]);
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
-      ));
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          mockFeatureService,
+          mockLlmClient,
+          mockComfyUiClient,
+          busyTaskQueue
+        )
+      );
 
       await processor.postProcess();
 
@@ -267,11 +382,21 @@ describe('GenerativeAiChannelPostProcessor', () => {
 
     it('should skip the LLM free() of a hostname-scoped channel when an LLM task is queued', async (): Promise<void> => {
       const busyTaskQueue = createMockTaskQueue([
-        { channelName: 'GenerativeAI_Child_127.0.0.1', resourceType: ResourceType.LargeLanguageModel },
+        {
+          channelName: 'GenerativeAI_Child_127.0.0.1',
+          resourceType: ResourceType.LargeLanguageModel,
+        },
       ]);
-      processor = new GenerativeAiChannelPostProcessor(createMockServices(
-        mockLogger, mockFeatureService, mockLlmClient, mockComfyUiClient, busyTaskQueue
-      ), '127.0.0.1');
+      processor = new GenerativeAiChannelPostProcessor(
+        createMockServices(
+          mockLogger,
+          mockFeatureService,
+          mockLlmClient,
+          mockComfyUiClient,
+          busyTaskQueue
+        ),
+        '127.0.0.1'
+      );
 
       await processor.postProcess();
 
@@ -282,27 +407,45 @@ describe('GenerativeAiChannelPostProcessor', () => {
     it('should free both when no companion channel has tasks', async (): Promise<void> => {
       await processor.postProcess();
 
-      expect(mockTaskQueue.hasChannelTaskMatching.mock.calls.map((call) => call[0]))
-        .toEqual(expect.arrayContaining([
+      expect(
+        mockTaskQueue.hasChannelTaskMatching.mock.calls.map((call) => call[0])
+      ).toEqual(
+        expect.arrayContaining([
           'GenerativeAI_127.0.0.1',
           'GenerativeAI_Child_127.0.0.1',
           'GenerativeAI_gpu.internal',
           'GenerativeAI_Child_gpu.internal',
-        ]));
+        ])
+      );
       expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
       expect(mockLlmClient.free).toHaveBeenCalledTimes(1);
     });
 
     describe('cross-resource queued tasks on a shared host', () => {
       it('should not let a queued media task defer the LLM free() on a shared host', async (): Promise<void> => {
-        const sharedLlmClient = createMockLlmClient(true, 'http://gpu.internal:11434');
-        const sharedComfyUiClient = createMockComfyUiClient(true, 'http://gpu.internal:7860');
+        const sharedLlmClient = createMockLlmClient(
+          true,
+          'http://gpu.internal:11434'
+        );
+        const sharedComfyUiClient = createMockComfyUiClient(
+          true,
+          'http://gpu.internal:7860'
+        );
         const sharedTaskQueue = createMockTaskQueue([
-          { channelName: 'GenerativeAI_Child_gpu.internal', resourceType: ResourceType.Media },
+          {
+            channelName: 'GenerativeAI_Child_gpu.internal',
+            resourceType: ResourceType.Media,
+          },
         ]);
-        processor = new GenerativeAiChannelPostProcessor(createMockServices(
-          mockLogger, mockFeatureService, sharedLlmClient, sharedComfyUiClient, sharedTaskQueue
-        ));
+        processor = new GenerativeAiChannelPostProcessor(
+          createMockServices(
+            mockLogger,
+            mockFeatureService,
+            sharedLlmClient,
+            sharedComfyUiClient,
+            sharedTaskQueue
+          )
+        );
 
         await processor.postProcess();
 
@@ -311,14 +454,29 @@ describe('GenerativeAiChannelPostProcessor', () => {
       });
 
       it('should not let a queued LLM task defer the ComfyUI free() on a shared host', async (): Promise<void> => {
-        const sharedLlmClient = createMockLlmClient(true, 'http://gpu.internal:11434');
-        const sharedComfyUiClient = createMockComfyUiClient(true, 'http://gpu.internal:7860');
+        const sharedLlmClient = createMockLlmClient(
+          true,
+          'http://gpu.internal:11434'
+        );
+        const sharedComfyUiClient = createMockComfyUiClient(
+          true,
+          'http://gpu.internal:7860'
+        );
         const sharedTaskQueue = createMockTaskQueue([
-          { channelName: 'GenerativeAI_gpu.internal', resourceType: ResourceType.LargeLanguageModel },
+          {
+            channelName: 'GenerativeAI_gpu.internal',
+            resourceType: ResourceType.LargeLanguageModel,
+          },
         ]);
-        processor = new GenerativeAiChannelPostProcessor(createMockServices(
-          mockLogger, mockFeatureService, sharedLlmClient, sharedComfyUiClient, sharedTaskQueue
-        ));
+        processor = new GenerativeAiChannelPostProcessor(
+          createMockServices(
+            mockLogger,
+            mockFeatureService,
+            sharedLlmClient,
+            sharedComfyUiClient,
+            sharedTaskQueue
+          )
+        );
 
         await processor.postProcess();
 

@@ -5,7 +5,7 @@ import {
   Message as DiscordMessage,
   MessageReaction,
   Partials,
-  User
+  User,
 } from 'discord.js';
 
 import { BotInteraction } from '../enums/BotInteraction.js';
@@ -105,11 +105,13 @@ import { ITaskQueue } from './tasks/ITaskQueue.js';
 import { BaseTask } from './tasks/models/BaseTask.js';
 
 export class BotServiceContainer implements IBotServiceContainer {
-  readonly #taskNotConfiguredError = new Error('The task you are attempting to instantiate is not supported by your current configuration.');
+  readonly #taskNotConfiguredError = new Error(
+    'The task you are attempting to instantiate is not supported by your current configuration.'
+  );
 
   readonly #globalServiceContainer: GlobalServiceContainer;
 
-  get globalContainer(): IGlobalServiceContainer  {
+  get globalContainer(): IGlobalServiceContainer {
     return this.#globalServiceContainer;
   }
 
@@ -177,7 +179,9 @@ export class BotServiceContainer implements IBotServiceContainer {
   #llmHostFlavorRegistry: LlmHostFlavorRegistry | null = null;
   get llmHostFlavorRegistry(): LlmHostFlavorRegistry {
     if (this.#llmHostFlavorRegistry === null) {
-      this.#llmHostFlavorRegistry = new LlmHostFlavorRegistry(this.getLogger('LlmHostFlavorRegistry'));
+      this.#llmHostFlavorRegistry = new LlmHostFlavorRegistry(
+        this.getLogger('LlmHostFlavorRegistry')
+      );
     }
     return this.#llmHostFlavorRegistry;
   }
@@ -195,11 +199,29 @@ export class BotServiceContainer implements IBotServiceContainer {
     return new ContentTypeService();
   }
 
-  getReplyService<MessageType, ReactionType, AttachmentType, InteractionType>(): IReplyService<MessageType, ReactionType, AttachmentType, InteractionType> {
-    return new DiscordReplyService(this) as unknown as IReplyService<MessageType, ReactionType, AttachmentType, InteractionType>;
+  getReplyService<
+    MessageType,
+    ReactionType,
+    AttachmentType,
+    InteractionType,
+  >(): IReplyService<
+    MessageType,
+    ReactionType,
+    AttachmentType,
+    InteractionType
+  > {
+    return new DiscordReplyService(this) as unknown as IReplyService<
+      MessageType,
+      ReactionType,
+      AttachmentType,
+      InteractionType
+    >;
   }
 
-  getWorkflowMutator(interactionType: BotInteraction, workflow: IWorkflow): IWorkflowMutator {
+  getWorkflowMutator(
+    interactionType: BotInteraction,
+    workflow: IWorkflow
+  ): IWorkflowMutator {
     const mutators: IWorkflowMutator[] = [
       new ContextualMediaMutator(this),
       new GuidanceScaleMutator(this),
@@ -208,23 +230,25 @@ export class BotServiceContainer implements IBotServiceContainer {
       new MessageToMusicMutator(this),
       new ExpandPromptMutator(this),
       new RandomPromptMutator(this),
-      new RetryMutator(this)
+      new RetryMutator(this),
     ];
 
     const supportedMutators = mutators.filter(
-      mutator => mutator.interactions.includes(interactionType)
-        && mutator.types.includes(workflow.type));
+      (mutator) =>
+        mutator.interactions.includes(interactionType) &&
+        mutator.types.includes(workflow.type)
+    );
 
     if (supportedMutators.length === 1) {
       return supportedMutators[0];
     }
 
     if (supportedMutators.length > 1) {
-      const names = supportedMutators.map(m => m.constructor.name).join(', ');
+      const names = supportedMutators.map((m) => m.constructor.name).join(', ');
       throw new Error(
-        `Ambiguous workflow mutator selection: ${supportedMutators.length} mutators match `
-        + `interaction '${interactionType}' and type '${workflow.type}': ${names}. `
-        + `Exactly one mutator must match.`
+        `Ambiguous workflow mutator selection: ${supportedMutators.length} mutators match ` +
+          `interaction '${interactionType}' and type '${workflow.type}': ${names}. ` +
+          `Exactly one mutator must match.`
       );
     }
 
@@ -266,97 +290,160 @@ export class BotServiceContainer implements IBotServiceContainer {
       new DiscordMarkdownTableFilter(),
       new DiscordMessageSplitFilter(),
       new DiscordCodeBlockSplitFilter(),
-      new DiscordAttachmentFilter()
+      new DiscordAttachmentFilter(),
     ];
   }
 
-  getInputChatMessageFilters<ChatMessageType>(): IInputChatMessageFilter<ChatMessageType>[] {
+  getInputChatMessageFilters<
+    ChatMessageType,
+  >(): IInputChatMessageFilter<ChatMessageType>[] {
     if (!this.featureService.hasFeature(SupportedFeature.LongTermMemory)) {
       return [];
     }
 
-    return [new DiscordMemoryInputFilter(this) as IInputChatMessageFilter<ChatMessageType>];
+    return [
+      new DiscordMemoryInputFilter(
+        this
+      ) as IInputChatMessageFilter<ChatMessageType>,
+    ];
   }
 
   getChatMessageFactory<MessageType>(): IChatMessageFactory<MessageType> {
-    return new DiscordChatMessageFactory(this) as unknown as IChatMessageFactory<MessageType>;
+    return new DiscordChatMessageFactory(
+      this
+    ) as unknown as IChatMessageFactory<MessageType>;
   }
 
   #llmChatMessageFactory: ILlmChatMessageFactory<unknown> | null = null;
-  getLlmChatMessageFactory<ChatMessageType>(): ILlmChatMessageFactory<ChatMessageType> {
-    if(this.#llmChatMessageFactory === null) {
+  getLlmChatMessageFactory<
+    ChatMessageType,
+  >(): ILlmChatMessageFactory<ChatMessageType> {
+    if (this.#llmChatMessageFactory === null) {
       this.#llmChatMessageFactory = new DiscordLlmChatMessageFactory(this);
     }
 
-    return this.#llmChatMessageFactory as ILlmChatMessageFactory<ChatMessageType>;
+    return this
+      .#llmChatMessageFactory as ILlmChatMessageFactory<ChatMessageType>;
   }
 
   #memoryService: IMemoryService | null = null;
   getMemoryService(): IMemoryService {
-    if(this.#memoryService === null) {
+    if (this.#memoryService === null) {
       this.#memoryService = new MemoryService(this);
     }
 
     return this.#memoryService;
   }
 
-  #contextMessageFactory: IContextMessageFactory<unknown, unknown> | null = null;
-  getContextMessageFactory<ChatMessageType, LlmMessageType>(): IContextMessageFactory<ChatMessageType, LlmMessageType> {
-    if(this.#contextMessageFactory === null) {
+  #contextMessageFactory: IContextMessageFactory<unknown, unknown> | null =
+    null;
+  getContextMessageFactory<
+    ChatMessageType,
+    LlmMessageType,
+  >(): IContextMessageFactory<ChatMessageType, LlmMessageType> {
+    if (this.#contextMessageFactory === null) {
       this.#contextMessageFactory = new DiscordLlmContextMessageFactory(this);
     }
 
-    return this.#contextMessageFactory as IContextMessageFactory<ChatMessageType, LlmMessageType>;
+    return this.#contextMessageFactory as IContextMessageFactory<
+      ChatMessageType,
+      LlmMessageType
+    >;
   }
 
   #contextService: IContextService<unknown, unknown> | null = null;
-  getContextService<ChatMessageType, LlmMessageType>(): IContextService<ChatMessageType, LlmMessageType> {
-    if(this.#contextService === null) {
-      this.#contextService = new ContextService<ChatMessageType, LlmMessageType>(this);
+  getContextService<ChatMessageType, LlmMessageType>(): IContextService<
+    ChatMessageType,
+    LlmMessageType
+  > {
+    if (this.#contextService === null) {
+      this.#contextService = new ContextService<
+        ChatMessageType,
+        LlmMessageType
+      >(this);
     }
 
-    return this.#contextService as IContextService<ChatMessageType, LlmMessageType>;
+    return this.#contextService as IContextService<
+      ChatMessageType,
+      LlmMessageType
+    >;
   }
 
   #contextCompressionService: IContextCompressionService | null = null;
-  getContextCompressionService<ChatMessageType, LlmMessageType extends { role: string; content: string }>(): IContextCompressionService {
+  getContextCompressionService<
+    ChatMessageType,
+    LlmMessageType extends { role: string; content: string },
+  >(): IContextCompressionService {
     if (this.#contextCompressionService === null) {
-      this.#contextCompressionService = new ContextCompressionService<ChatMessageType, LlmMessageType>(this);
+      this.#contextCompressionService = new ContextCompressionService<
+        ChatMessageType,
+        LlmMessageType
+      >(this);
     }
     return this.#contextCompressionService;
   }
 
-  getLlmGenerateTask(prompt: string, temperature: number | undefined): BaseTask<IHttpExchange<ILlmRequest, LlmGenerateResult>> {
-    if(!this.featureService.hasFeature(SupportedFeature.Txt2Txt)) {
-      throw this.#taskNotConfiguredError;
-    }
-
-    return new LlmGenerateTask(this, prompt, temperature) as BaseTask<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
-  }
-
-  getLlmGenerateStructuredTask<T>(prompt: string, structuredRequestData: IStructuredRequestData): BaseTask<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, T>> {
+  getLlmGenerateTask(
+    prompt: string,
+    temperature: number | undefined
+  ): BaseTask<IHttpExchange<ILlmRequest, LlmGenerateResult>> {
     if (!this.featureService.hasFeature(SupportedFeature.Txt2Txt)) {
       throw this.#taskNotConfiguredError;
     }
 
-    return new LlmGenerateStructuredTask<T>(this, prompt, structuredRequestData) as BaseTask<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, T>>;
+    return new LlmGenerateTask(this, prompt, temperature) as BaseTask<
+      IHttpExchange<ILlmRequest, LlmGenerateResult>
+    >;
   }
 
-  getEmbedTask(llmChatMessage: LlmChatMessage, ownerUserId?: string): BaseTask<void> {
-    return new LlmEmbedTask(this, llmChatMessage, ownerUserId) as BaseTask<void>;
+  getLlmGenerateStructuredTask<T>(
+    prompt: string,
+    structuredRequestData: IStructuredRequestData
+  ): BaseTask<
+    IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, T>
+  > {
+    if (!this.featureService.hasFeature(SupportedFeature.Txt2Txt)) {
+      throw this.#taskNotConfiguredError;
+    }
+
+    return new LlmGenerateStructuredTask<T>(
+      this,
+      prompt,
+      structuredRequestData
+    ) as BaseTask<
+      IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, T>
+    >;
   }
 
-  getEmojiReactionTask(reaction: MessageReaction, user: User): BaseTask<unknown> {
+  getEmbedTask(
+    llmChatMessage: LlmChatMessage,
+    ownerUserId?: string
+  ): BaseTask<void> {
+    return new LlmEmbedTask(
+      this,
+      llmChatMessage,
+      ownerUserId
+    ) as BaseTask<void>;
+  }
+
+  getEmojiReactionTask(
+    reaction: MessageReaction,
+    user: User
+  ): BaseTask<unknown> {
     switch (this.configurationService.botFunction) {
       case BotMode.Chat:
-        return new LlmEmojiReactionTask(this, reaction, user) as BaseTask<unknown>;
+        return new LlmEmojiReactionTask(
+          this,
+          reaction,
+          user
+        ) as BaseTask<unknown>;
       default:
         throw this.#taskNotConfiguredError;
     }
   }
 
   getMessageTask(message: DiscordMessage): BaseTask<unknown> {
-    switch(this.configurationService.botFunction) {
+    switch (this.configurationService.botFunction) {
       case BotMode.Chat:
         return new LlmMessageTask(this, message) as BaseTask<unknown>;
       case BotMode.Media:
@@ -369,7 +456,7 @@ export class BotServiceContainer implements IBotServiceContainer {
   }
 
   getInteractionTask(interaction: ButtonInteraction): BaseTask<unknown> {
-    switch(this.configurationService.botFunction) {
+    switch (this.configurationService.botFunction) {
       case BotMode.Chat:
         switch (interaction.customId as BotInteraction) {
           case BotInteraction.Help:
@@ -378,15 +465,21 @@ export class BotServiceContainer implements IBotServiceContainer {
             throw this.#taskNotConfiguredError;
         }
       case BotMode.Media:
-        switch(interaction.customId as BotInteraction) {
+        switch (interaction.customId as BotInteraction) {
           case BotInteraction.Retry:
           case BotInteraction.GuidanceScaleMinus:
           case BotInteraction.GuidanceScalePlus:
           case BotInteraction.ExpandPrompt:
           case BotInteraction.Randomize:
-            return new ComfyUiInteractionTask(this, interaction) as BaseTask<unknown>;
+            return new ComfyUiInteractionTask(
+              this,
+              interaction
+            ) as BaseTask<unknown>;
           case BotInteraction.ShowSource:
-            return new ShowDescriptionTask(this, interaction) as BaseTask<unknown>;
+            return new ShowDescriptionTask(
+              this,
+              interaction
+            ) as BaseTask<unknown>;
           case BotInteraction.Help:
             return new ShowHelpTask(this, interaction) as BaseTask<unknown>;
           default:
@@ -399,21 +492,36 @@ export class BotServiceContainer implements IBotServiceContainer {
 
   getAttachmentTask(
     message: DiscordMessage,
-    prompt: string): BaseTask<unknown> {
-    return new ComfyUiAttachmentTask(this, message, prompt) as BaseTask<unknown>;
+    prompt: string
+  ): BaseTask<unknown> {
+    return new ComfyUiAttachmentTask(
+      this,
+      message,
+      prompt
+    ) as BaseTask<unknown>;
   }
 
-  getCustomInteractionTask(interaction: ButtonInteraction, workflow: IWorkflow): BaseTask<unknown> {
+  getCustomInteractionTask(
+    interaction: ButtonInteraction,
+    workflow: IWorkflow
+  ): BaseTask<unknown> {
     switch (workflow.type) {
       case SupportedFeature.Img2Img:
-        return new ComfyUiImg2ImgInteractionTask(this, interaction, workflow) as BaseTask<unknown>;
+        return new ComfyUiImg2ImgInteractionTask(
+          this,
+          interaction,
+          workflow
+        ) as BaseTask<unknown>;
       default:
         throw this.#taskNotConfiguredError;
     }
   }
 
   getTaskChannelPostProcessor(channelName: string): ITaskChannelPostProcessor {
-    return this.#globalServiceContainer.getTaskChannelPostProcessor(this, channelName);
+    return this.#globalServiceContainer.getTaskChannelPostProcessor(
+      this,
+      channelName
+    );
   }
 
   #registerAgentJobSettlementHandler(): void {
@@ -425,7 +533,8 @@ export class BotServiceContainer implements IBotServiceContainer {
 
       const handle = this.#agentMediaStore.getChannelHandle(owner.channelId);
       handle.unpinByJob(job.id);
-      const overflow = job.error !== undefined && job.error.startsWith('store_overflow');
+      const overflow =
+        job.error !== undefined && job.error.startsWith('store_overflow');
       this.#agentMediaStore.appendJobEvent(owner.channelId, {
         jobId: job.id,
         kind: job.kind,
@@ -440,8 +549,8 @@ export class BotServiceContainer implements IBotServiceContainer {
           botId: owner.botId,
           channelId: owner.channelId,
           ...(owner.userId !== undefined ? { userId: owner.userId } : {}),
-          ...(owner.username !== undefined ? { username: owner.username } : {})
-        }
+          ...(owner.username !== undefined ? { username: owner.username } : {}),
+        },
       });
 
       if (this.#configurationService.botFunction !== BotMode.Agent) {
@@ -452,7 +561,10 @@ export class BotServiceContainer implements IBotServiceContainer {
     });
   }
 
-  #scheduleAgentEventDispatch(channelId: string, delayMilliseconds: number = 50): void {
+  #scheduleAgentEventDispatch(
+    channelId: string,
+    delayMilliseconds: number = 50
+  ): void {
     const existing = this.#agentEventDispatchTimers.get(channelId);
     if (existing !== undefined) {
       clearTimeout(existing);
@@ -460,23 +572,39 @@ export class BotServiceContainer implements IBotServiceContainer {
 
     const timer = setTimeout(() => {
       this.#agentEventDispatchTimers.delete(channelId);
-      void this.#dispatchPendingAgentEvents(channelId).catch((error: unknown) => {
-        this.getLogger('BotServiceContainer').warn(`Could not dispatch follow-up agent turn for channel ${channelId}:`, error);
-      });
+      void this.#dispatchPendingAgentEvents(channelId).catch(
+        (error: unknown) => {
+          this.getLogger('BotServiceContainer').warn(
+            `Could not dispatch follow-up agent turn for channel ${channelId}:`,
+            error
+          );
+        }
+      );
     }, delayMilliseconds);
     timer.unref?.();
     this.#agentEventDispatchTimers.set(channelId, timer);
   }
 
-  #handleAgentEventDeliveryFailure(channelId: string, eventIds: string[]): void {
+  #handleAgentEventDeliveryFailure(
+    channelId: string,
+    eventIds: string[]
+  ): void {
     if (eventIds.length === 0) {
       return;
     }
-    const maxAttempts = this.#configurationService.agentJobEventMaxDeliveryAttempts;
-    const result = this.#agentMediaStore.recordJobEventFailure(channelId, eventIds, maxAttempts);
-    this.getLogger('BotServiceContainer').warn(`Job-event delivery failed in channel ${channelId}: ${result.retrying.length} retrying, ${result.deadLettered.length} dead-lettered (max attempts: ${maxAttempts}).`);
+    const maxAttempts =
+      this.#configurationService.agentJobEventMaxDeliveryAttempts;
+    const result = this.#agentMediaStore.recordJobEventFailure(
+      channelId,
+      eventIds,
+      maxAttempts
+    );
+    this.getLogger('BotServiceContainer').warn(
+      `Job-event delivery failed in channel ${channelId}: ${result.retrying.length} retrying, ${result.deadLettered.length} dead-lettered (max attempts: ${maxAttempts}).`
+    );
     if (result.retrying.length > 0) {
-      const delayMilliseconds = this.#configurationService.agentJobEventRetryDelaySeconds * 1000;
+      const delayMilliseconds =
+        this.#configurationService.agentJobEventRetryDelaySeconds * 1000;
       this.#scheduleAgentEventDispatch(channelId, delayMilliseconds);
     }
   }
@@ -492,11 +620,17 @@ export class BotServiceContainer implements IBotServiceContainer {
       channelId,
       latest.originChannelId ?? channelId,
       latest.originMessageId ?? null,
-      pending.map(event => event.id)
+      pending.map((event) => event.id)
     );
   }
 
-  async #dispatchAgentEventTurn(jobId: string, channelId: string, originChannelId: string, originMessageId: string | null, eventIds: string[]): Promise<void> {
+  async #dispatchAgentEventTurn(
+    jobId: string,
+    channelId: string,
+    originChannelId: string,
+    originMessageId: string | null,
+    eventIds: string[]
+  ): Promise<void> {
     if (originMessageId === null) {
       this.#handleAgentEventDeliveryFailure(channelId, eventIds);
       return;
@@ -508,9 +642,11 @@ export class BotServiceContainer implements IBotServiceContainer {
         this.#handleAgentEventDeliveryFailure(channelId, eventIds);
         return;
       }
-      const message = await (channel as unknown as {
-        messages?: { fetch(id: string): Promise<DiscordMessage> };
-      }).messages?.fetch(originMessageId);
+      const message = await (
+        channel as unknown as {
+          messages?: { fetch(id: string): Promise<DiscordMessage> };
+        }
+      ).messages?.fetch(originMessageId);
       if (message === undefined) {
         this.#handleAgentEventDeliveryFailure(channelId, eventIds);
         return;
@@ -519,11 +655,14 @@ export class BotServiceContainer implements IBotServiceContainer {
         eventTurn: true,
         onEventDeliveryFailed: (failedEventIds: string[]): void => {
           this.#handleAgentEventDeliveryFailure(channelId, failedEventIds);
-        }
+        },
       }) as BaseTask<unknown>;
       this.taskQueue.add(task);
     } catch (error) {
-      this.getLogger('BotServiceContainer').warn(`Could not fetch origin message for job ${jobId}; the job_event remains in the channel inbox for the next agent turn:`, error);
+      this.getLogger('BotServiceContainer').warn(
+        `Could not fetch origin message for job ${jobId}; the job_event remains in the channel inbox for the next agent turn:`,
+        error
+      );
       this.#handleAgentEventDeliveryFailure(channelId, eventIds);
     }
   }
@@ -531,10 +670,18 @@ export class BotServiceContainer implements IBotServiceContainer {
   constructor(globalContainer: GlobalServiceContainer, botConfig: IBotConfig) {
     this.#globalServiceContainer = globalContainer;
     this.#configurationService = new ConfigurationService(botConfig);
-    this.#agentMediaStore = new AgentMediaStore(this.#configurationService, this.getLogger('AgentMediaStore'));
+    this.#agentMediaStore = new AgentMediaStore(
+      this.#configurationService,
+      this.getLogger('AgentMediaStore')
+    );
     this.#registerAgentJobSettlementHandler();
-    this.#workflowService = new WorkflowService(this.getLogger('WorkflowService'), botConfig.botId);
-    this.#webContentService = new WebContentService(this.getLogger('WebContentService'));
+    this.#workflowService = new WorkflowService(
+      this.getLogger('WorkflowService'),
+      botConfig.botId
+    );
+    this.#webContentService = new WebContentService(
+      this.getLogger('WebContentService')
+    );
     this.#featureService = new FeatureService(this);
     this.#typingService = new DiscordTypingService(this);
 
@@ -545,15 +692,11 @@ export class BotServiceContainer implements IBotServiceContainer {
         GatewayIntentBits.GuildMessageReactions,
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.DirectMessages,
-        GatewayIntentBits.MessageContent
+        GatewayIntentBits.MessageContent,
       ],
       allowedMentions: { users: [], roles: [], repliedUser: false },
-      partials: [
-        Partials.Message,
-        Partials.Channel,
-        Partials.Reaction
-      ],
-      shards: DiscordConstants.ShardCountAuto
+      partials: [Partials.Message, Partials.Channel, Partials.Reaction],
+      shards: DiscordConstants.ShardCountAuto,
     });
 
     switch (this.configurationService.botFunction) {

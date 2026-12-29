@@ -1,5 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { Attachment, ButtonInteraction, Message, MessageReaction, MessageType } from 'discord.js';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
+import {
+  Attachment,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+  MessageType,
+} from 'discord.js';
 
 import { BotInteraction } from '../../../../../enums/BotInteraction.js';
 import { TaskQueueStrategy } from '../../../../../enums/TaskQueueStrategy.js';
@@ -18,7 +31,12 @@ import type { IWorkflowService } from '../services/IWorkflowService.js';
 import type { IWorkflowMutator } from '../services/workflow-mutators/IWorkflowMutator.js';
 import { ComfyUiMessageTask } from './ComfyUiMessageTask.js';
 
-type DiscordReplyService = IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+>;
 
 function createMockLogger(): jest.Mocked<ILogger> {
   return {
@@ -31,31 +49,45 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockFeatureService(features: Partial<Record<SupportedFeature, boolean>> = {}): jest.Mocked<IFeatureService> {
+function createMockFeatureService(
+  features: Partial<Record<SupportedFeature, boolean>> = {}
+): jest.Mocked<IFeatureService> {
   return {
-    hasFeature: jest.fn((feature: SupportedFeature): boolean => features[feature] ?? false),
+    hasFeature: jest.fn(
+      (feature: SupportedFeature): boolean => features[feature] ?? false
+    ),
   } as unknown as jest.Mocked<IFeatureService>;
 }
 
-function createMockReplyService(overrides: Partial<DiscordReplyService> = {}): jest.Mocked<DiscordReplyService> {
+function createMockReplyService(
+  overrides: Partial<DiscordReplyService> = {}
+): jest.Mocked<DiscordReplyService> {
   return {
     getMessageWithoutBotMentions: jest.fn(() => 'a prompt'),
     getImageAttachments: jest.fn(() => []),
-    getAttachedImagesAsBase64: jest.fn<(message: Message) => Promise<string[]>>().mockResolvedValue([]),
-    getPreviousMessage: jest.fn<(message: Message) => Promise<Message | null>>().mockResolvedValue(null),
-    replyWithError: jest.fn<(message: Message) => Promise<void>>().mockResolvedValue(undefined),
+    getAttachedImagesAsBase64: jest
+      .fn<(message: Message) => Promise<string[]>>()
+      .mockResolvedValue([]),
+    getPreviousMessage: jest
+      .fn<(message: Message) => Promise<Message | null>>()
+      .mockResolvedValue(null),
+    replyWithError: jest
+      .fn<(message: Message) => Promise<void>>()
+      .mockResolvedValue(undefined),
     ...overrides,
   } as unknown as jest.Mocked<DiscordReplyService>;
 }
 
-function createMockWorkflowService(overrides: Partial<IWorkflowService> = {}): jest.Mocked<IWorkflowService> {
+function createMockWorkflowService(
+  overrides: Partial<IWorkflowService> = {}
+): jest.Mocked<IWorkflowService> {
   return {
     hasWorkflows: true,
     workflows: [],
     loadWorkflows: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
     hasWorkflowType: jest.fn(() => true),
     getWorkflowDefaults: jest.fn(() => createBaseRenderRequest()),
-    renderWorkflow: jest.fn(() => ({} as never)),
+    renderWorkflow: jest.fn(() => ({}) as never),
     ...overrides,
   } as unknown as jest.Mocked<IWorkflowService>;
 }
@@ -64,7 +96,9 @@ function createMockComfyUiClient(): jest.Mocked<ComfyUiClient> {
   return {
     host: new URL('http://localhost:8188'),
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(true),
-    render: jest.fn<(prompts: unknown[]) => Promise<unknown>>().mockResolvedValue([]),
+    render: jest
+      .fn<(prompts: unknown[]) => Promise<unknown>>()
+      .mockResolvedValue([]),
     disconnect: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<ComfyUiClient>;
 }
@@ -72,30 +106,48 @@ function createMockComfyUiClient(): jest.Mocked<ComfyUiClient> {
 function createMockComfyUiReplyService(): jest.Mocked<ComfyUiReplyService> {
   return {
     reply: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    replyWithImageActionRows: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    replyWithImageActionRows: jest
+      .fn<() => Promise<void>>()
+      .mockResolvedValue(undefined),
     getFileNameFromPrompt: jest.fn(() => 'file'),
   } as unknown as jest.Mocked<ComfyUiReplyService>;
 }
 
-function createMockLlmClient(): { free: jest.MockedFunction<() => Promise<boolean>>; waitForModelUnload: jest.MockedFunction<() => Promise<boolean>> } {
+function createMockLlmClient(): {
+  free: jest.MockedFunction<() => Promise<boolean>>;
+  waitForModelUnload: jest.MockedFunction<() => Promise<boolean>>;
+} {
   return {
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(true),
-    waitForModelUnload: jest.fn<() => Promise<boolean>>().mockResolvedValue(true)
+    waitForModelUnload: jest
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValue(true),
   };
 }
 
-function createMockMutator(mutateResult: SerializableRenderRequest | null = null): jest.Mocked<IWorkflowMutator> {
+function createMockMutator(
+  mutateResult: SerializableRenderRequest | null = null
+): jest.Mocked<IWorkflowMutator> {
   return {
     interactions: [],
     types: [],
     contentMessage: '',
     additionalAttachments: [],
-    mutate: jest.fn<(renderRequest: SerializableRenderRequest, interaction: Message, workflow: unknown) => Promise<SerializableRenderRequest | null>>()
+    mutate: jest
+      .fn<
+        (
+          renderRequest: SerializableRenderRequest,
+          interaction: Message,
+          workflow: unknown
+        ) => Promise<SerializableRenderRequest | null>
+      >()
       .mockResolvedValue(mutateResult),
   } as unknown as jest.Mocked<IWorkflowMutator>;
 }
 
-function createMockConfig(overrides: Partial<IConfigurationService> = {}): IConfigurationService {
+function createMockConfig(
+  overrides: Partial<IConfigurationService> = {}
+): IConfigurationService {
   return {
     taskQueueStrategy: TaskQueueStrategy.Parallel,
     maxTaskAttempts: 3,
@@ -103,7 +155,9 @@ function createMockConfig(overrides: Partial<IConfigurationService> = {}): IConf
   } as unknown as IConfigurationService;
 }
 
-function createBaseRenderRequest(overrides: Partial<SerializableRenderRequest> = {}): SerializableRenderRequest {
+function createBaseRenderRequest(
+  overrides: Partial<SerializableRenderRequest> = {}
+): SerializableRenderRequest {
   const request = new SerializableRenderRequest();
   request.prompt = null;
   request.promptNegative = null;
@@ -121,7 +175,9 @@ function createBaseRenderRequest(overrides: Partial<SerializableRenderRequest> =
   return request;
 }
 
-function createMockMessage(overrides: Record<string, unknown> = {}): jest.Mocked<Message> {
+function createMockMessage(
+  overrides: Record<string, unknown> = {}
+): jest.Mocked<Message> {
   return {
     reply: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
     type: MessageType.Default,
@@ -137,7 +193,10 @@ function createMockServices(
   comfyUiClient: jest.Mocked<ComfyUiClient>,
   comfyUiReplyService: jest.Mocked<ComfyUiReplyService>,
   workflowService: jest.Mocked<IWorkflowService>,
-  llmClient: { free: jest.MockedFunction<() => Promise<boolean>>; waitForModelUnload: jest.MockedFunction<() => Promise<boolean>> },
+  llmClient: {
+    free: jest.MockedFunction<() => Promise<boolean>>;
+    waitForModelUnload: jest.MockedFunction<() => Promise<boolean>>;
+  },
   getWorkflowMutator: jest.Mock
 ): IBotServiceContainer {
   return {
@@ -152,9 +211,12 @@ function createMockServices(
     workflowService,
     webContentService: null as never,
     llmHostFlavorRegistry: null as never,
-    parallelizationStrategy: { getTaskChannel: jest.fn(() => 'test') } as unknown as IParallelizationStrategy,
+    parallelizationStrategy: {
+      getTaskChannel: jest.fn(() => 'test'),
+    } as unknown as IParallelizationStrategy,
     getLogger: jest.fn(() => logger),
-    getTaskChannelPostProcessor: (() => null as never) as unknown as () => ITaskChannelPostProcessor,
+    getTaskChannelPostProcessor: (() =>
+      null as never) as unknown as () => ITaskChannelPostProcessor,
     getContextMessageFactory: () => null as never,
     getContextService: () => null as never,
     getContextCompressionService: () => null as never,
@@ -166,8 +228,10 @@ function createMockServices(
     getInteractionTask: () => null as never,
     getAttachmentTask: () => null as never,
     getCustomInteractionTask: () => null as never,
-    getWorkflowMutator: getWorkflowMutator as unknown as IBotServiceContainer['getWorkflowMutator'],
-    getReplyService: (() => replyService) as unknown as IBotServiceContainer['getReplyService'],
+    getWorkflowMutator:
+      getWorkflowMutator as unknown as IBotServiceContainer['getWorkflowMutator'],
+    getReplyService: (() =>
+      replyService) as unknown as IBotServiceContainer['getReplyService'],
     contentTypeService: null as never,
     comfyUiClient,
     comfyUiReplyService,
@@ -175,12 +239,18 @@ function createMockServices(
     llmReplyService: null as never,
     llmStreamingReplyService: null as never,
     actionRowBuilderFactory: null as never,
-    getChatMessageFilters: () => [], getInputChatMessageFilters: () => [],
-    getChatMessageFactory: () => null as never, getLlmChatMessageFactory: () => null as never, getMemoryService: () => null as never,
+    getChatMessageFilters: () => [],
+    getInputChatMessageFilters: () => [],
+    getChatMessageFactory: () => null as never,
+    getLlmChatMessageFactory: () => null as never,
+    getMemoryService: () => null as never,
   };
 }
 
-function createWorkflow(name: string, type: SupportedFeature): { name: string; workflowString: string; type: SupportedFeature } {
+function createWorkflow(
+  name: string,
+  type: SupportedFeature
+): { name: string; workflowString: string; type: SupportedFeature } {
   return { name, workflowString: '{}', type };
 }
 
@@ -192,17 +262,29 @@ describe('ComfyUiMessageTask', () => {
   let mockComfyUiClient: jest.Mocked<ComfyUiClient>;
   let mockComfyUiReplyService: jest.Mocked<ComfyUiReplyService>;
   let mockWorkflowService: jest.Mocked<IWorkflowService>;
-  let mockLlmClient: { free: jest.MockedFunction<() => Promise<boolean>>; waitForModelUnload: jest.MockedFunction<() => Promise<boolean>> };
+  let mockLlmClient: {
+    free: jest.MockedFunction<() => Promise<boolean>>;
+    waitForModelUnload: jest.MockedFunction<() => Promise<boolean>>;
+  };
   let mockMutator: jest.Mocked<IWorkflowMutator>;
   let mockGetWorkflowMutator: jest.Mock;
   let mockMessage: jest.Mocked<Message>;
 
   function createTask(): ComfyUiMessageTask {
-    return new ComfyUiMessageTask(createMockServices(
-      mockConfig, mockLogger, mockFeatureService, mockReplyService,
-      mockComfyUiClient, mockComfyUiReplyService, mockWorkflowService,
-      mockLlmClient, mockGetWorkflowMutator
-    ), mockMessage);
+    return new ComfyUiMessageTask(
+      createMockServices(
+        mockConfig,
+        mockLogger,
+        mockFeatureService,
+        mockReplyService,
+        mockComfyUiClient,
+        mockComfyUiReplyService,
+        mockWorkflowService,
+        mockLlmClient,
+        mockGetWorkflowMutator
+      ),
+      mockMessage
+    );
   }
 
   beforeEach((): void => {
@@ -231,138 +313,221 @@ describe('ComfyUiMessageTask', () => {
 
       await createTask().process();
 
-      expect(mockComfyUiReplyService.replyWithImageActionRows).toHaveBeenCalledWith(mockMessage, [imageAttachment]);
+      expect(
+        mockComfyUiReplyService.replyWithImageActionRows
+      ).toHaveBeenCalledWith(mockMessage, [imageAttachment]);
     });
 
     it('should use ImageMessageWithPrompt when images + text + ContextualImg2Img feature', async (): Promise<void> => {
-      mockFeatureService = createMockFeatureService({ [SupportedFeature.ContextualImg2Img]: true });
+      mockFeatureService = createMockFeatureService({
+        [SupportedFeature.ContextualImg2Img]: true,
+      });
       const imageAttachment = { url: 'http://example.com/img.png' } as never;
       mockReplyService.getImageAttachments = jest.fn(() => [imageAttachment]);
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => 'a prompt');
-      const workflow = createWorkflow('img2img-wf', SupportedFeature.ContextualImg2Img);
+      const workflow = createWorkflow(
+        'img2img-wf',
+        SupportedFeature.ContextualImg2Img
+      );
       mockWorkflowService.workflows = [workflow];
       const defaultReq = createBaseRenderRequest({ num: 1 });
       mockWorkflowService.getWorkflowDefaults = jest.fn(() => defaultReq);
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'img2img-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'img2img-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.ImageMessageWithPrompt, workflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.ImageMessageWithPrompt,
+        workflow
+      );
     });
 
     it('should use JsonMessage path when text prompt starts with {', async (): Promise<void> => {
-      const jsonReq = createBaseRenderRequest({ prompt: 'json prompt', workflow: 'json-wf' });
-      mockReplyService.getMessageWithoutBotMentions = jest.fn(() => JSON.stringify(jsonReq));
+      const jsonReq = createBaseRenderRequest({
+        prompt: 'json prompt',
+        workflow: 'json-wf',
+      });
+      mockReplyService.getMessageWithoutBotMentions = jest.fn(() =>
+        JSON.stringify(jsonReq)
+      );
       const workflow = createWorkflow('json-wf', SupportedFeature.Txt2Img);
       mockWorkflowService.workflows = [workflow];
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'json-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'json-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.JsonMessage, workflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.JsonMessage,
+        workflow
+      );
     });
 
     it('should use Reply path when message is a reply and no ContextualImg2Img feature', async (): Promise<void> => {
       mockMessage = createMockMessage({ type: MessageType.Reply });
       const workflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);
       mockWorkflowService.workflows = [workflow];
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2img-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'txt2img-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Reply, workflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.Reply,
+        workflow
+      );
     });
 
     it('should use ContextualReply when reply message has images and ContextualImg2Img is available', async (): Promise<void> => {
-      mockFeatureService = createMockFeatureService({ [SupportedFeature.ContextualImg2Img]: true });
+      mockFeatureService = createMockFeatureService({
+        [SupportedFeature.ContextualImg2Img]: true,
+      });
       mockMessage = createMockMessage({ type: MessageType.Reply });
       const prevMessage = createMockMessage();
       const imageAttachment = { url: 'http://example.com/img.png' } as never;
-      mockReplyService.getPreviousMessage = jest.fn<(message: Message) => Promise<Message | null>>().mockResolvedValue(prevMessage);
-      mockReplyService.getImageAttachments = jest.fn((msg: Message): unknown[] => {
-        return msg === prevMessage ? [imageAttachment] : [];
-      }) as never;
-      mockReplyService.getAttachedImagesAsBase64 = jest.fn<(message: Message) => Promise<string[]>>().mockResolvedValue(['base64data']);
-      const workflow = createWorkflow('ctx-wf', SupportedFeature.ContextualImg2Img);
+      mockReplyService.getPreviousMessage = jest
+        .fn<(message: Message) => Promise<Message | null>>()
+        .mockResolvedValue(prevMessage);
+      mockReplyService.getImageAttachments = jest.fn(
+        (msg: Message): unknown[] => {
+          return msg === prevMessage ? [imageAttachment] : [];
+        }
+      ) as never;
+      mockReplyService.getAttachedImagesAsBase64 = jest
+        .fn<(message: Message) => Promise<string[]>>()
+        .mockResolvedValue(['base64data']);
+      const workflow = createWorkflow(
+        'ctx-wf',
+        SupportedFeature.ContextualImg2Img
+      );
       mockWorkflowService.workflows = [workflow];
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'ctx-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'ctx-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.ContextualReply, workflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.ContextualReply,
+        workflow
+      );
     });
 
     it('should use Reply when reply message has no images even with ContextualImg2Img', async (): Promise<void> => {
-      mockFeatureService = createMockFeatureService({ [SupportedFeature.ContextualImg2Img]: true });
+      mockFeatureService = createMockFeatureService({
+        [SupportedFeature.ContextualImg2Img]: true,
+      });
       mockMessage = createMockMessage({ type: MessageType.Reply });
       const prevMessage = createMockMessage();
-      mockReplyService.getPreviousMessage = jest.fn<(message: Message) => Promise<Message | null>>().mockResolvedValue(prevMessage);
+      mockReplyService.getPreviousMessage = jest
+        .fn<(message: Message) => Promise<Message | null>>()
+        .mockResolvedValue(prevMessage);
       mockReplyService.getImageAttachments = jest.fn(() => []);
       const workflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);
       mockWorkflowService.workflows = [workflow];
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2img-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'txt2img-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Reply, workflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.Reply,
+        workflow
+      );
     });
 
     it('should use default Message path when text prompt is plain text with no images', async (): Promise<void> => {
       const workflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);
       mockWorkflowService.workflows = [workflow];
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2img-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'txt2img-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Message, workflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.Message,
+        workflow
+      );
     });
   });
 
   describe('process() — reply image attachments (the fix)', () => {
     it('should use ImageMessageWithPrompt when a reply carries its own images and a text prompt', async (): Promise<void> => {
-      mockFeatureService = createMockFeatureService({ [SupportedFeature.ContextualImg2Img]: true });
+      mockFeatureService = createMockFeatureService({
+        [SupportedFeature.ContextualImg2Img]: true,
+      });
       mockMessage = createMockMessage({ type: MessageType.Reply });
       const prevMessage = createMockMessage();
       const imageAttachment = { url: 'http://example.com/img.png' } as never;
-      mockReplyService.getPreviousMessage = jest.fn<(message: Message) => Promise<Message | null>>().mockResolvedValue(prevMessage);
-      mockReplyService.getImageAttachments = jest.fn((msg: Message): unknown[] => {
-        return msg === mockMessage ? [imageAttachment] : [];
-      }) as never;
-      mockReplyService.getAttachedImagesAsBase64 = jest.fn<(message: Message) => Promise<string[]>>().mockResolvedValue(['base64data']);
-      const workflow = createWorkflow('ctx-wf', SupportedFeature.ContextualImg2Img);
+      mockReplyService.getPreviousMessage = jest
+        .fn<(message: Message) => Promise<Message | null>>()
+        .mockResolvedValue(prevMessage);
+      mockReplyService.getImageAttachments = jest.fn(
+        (msg: Message): unknown[] => {
+          return msg === mockMessage ? [imageAttachment] : [];
+        }
+      ) as never;
+      mockReplyService.getAttachedImagesAsBase64 = jest
+        .fn<(message: Message) => Promise<string[]>>()
+        .mockResolvedValue(['base64data']);
+      const workflow = createWorkflow(
+        'ctx-wf',
+        SupportedFeature.ContextualImg2Img
+      );
       mockWorkflowService.workflows = [workflow];
-      mockWorkflowService.getWorkflowDefaults = jest.fn(() => createBaseRenderRequest({ num: 1 }));
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'ctx-wf' }));
+      mockWorkflowService.getWorkflowDefaults = jest.fn(() =>
+        createBaseRenderRequest({ num: 1 })
+      );
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'ctx-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.ImageMessageWithPrompt, workflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.ImageMessageWithPrompt,
+        workflow
+      );
 
       const mutatedRequest = mockMutator.mutate.mock.calls[0][0];
       expect(mutatedRequest.image).toBe('base64data');
     });
 
     it('should use ImageMessage when a reply carries its own images without a text prompt', async (): Promise<void> => {
-      mockFeatureService = createMockFeatureService({ [SupportedFeature.ContextualImg2Img]: true });
+      mockFeatureService = createMockFeatureService({
+        [SupportedFeature.ContextualImg2Img]: true,
+      });
       mockMessage = createMockMessage({ type: MessageType.Reply });
       const prevMessage = createMockMessage();
       const imageAttachment = { url: 'http://example.com/img.png' } as never;
-      mockReplyService.getPreviousMessage = jest.fn<(message: Message) => Promise<Message | null>>().mockResolvedValue(prevMessage);
-      mockReplyService.getImageAttachments = jest.fn((msg: Message): unknown[] => {
-        return msg === mockMessage ? [imageAttachment] : [];
-      }) as never;
+      mockReplyService.getPreviousMessage = jest
+        .fn<(message: Message) => Promise<Message | null>>()
+        .mockResolvedValue(prevMessage);
+      mockReplyService.getImageAttachments = jest.fn(
+        (msg: Message): unknown[] => {
+          return msg === mockMessage ? [imageAttachment] : [];
+        }
+      ) as never;
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => '');
 
       await createTask().process();
 
-      expect(mockComfyUiReplyService.replyWithImageActionRows).toHaveBeenCalledWith(mockMessage, [imageAttachment]);
+      expect(
+        mockComfyUiReplyService.replyWithImageActionRows
+      ).toHaveBeenCalledWith(mockMessage, [imageAttachment]);
       expect(mockComfyUiClient.render).not.toHaveBeenCalled();
     });
 
@@ -373,24 +538,38 @@ describe('ComfyUiMessageTask', () => {
 
       await createTask().process();
 
-      expect(mockComfyUiReplyService.replyWithImageActionRows).toHaveBeenCalledWith(mockMessage, [imageAttachment]);
+      expect(
+        mockComfyUiReplyService.replyWithImageActionRows
+      ).toHaveBeenCalledWith(mockMessage, [imageAttachment]);
       expect(mockComfyUiClient.render).not.toHaveBeenCalled();
     });
 
     it('should not set image on the render request for the JsonMessage path', async (): Promise<void> => {
-      const jsonReq = createBaseRenderRequest({ prompt: 'json prompt', workflow: 'json-wf' });
-      mockReplyService.getMessageWithoutBotMentions = jest.fn(() => JSON.stringify(jsonReq));
+      const jsonReq = createBaseRenderRequest({
+        prompt: 'json prompt',
+        workflow: 'json-wf',
+      });
+      mockReplyService.getMessageWithoutBotMentions = jest.fn(() =>
+        JSON.stringify(jsonReq)
+      );
       const imageAttachment = { url: 'http://example.com/img.png' } as never;
       mockReplyService.getImageAttachments = jest.fn(() => [imageAttachment]);
-      mockReplyService.getAttachedImagesAsBase64 = jest.fn<(message: Message) => Promise<string[]>>().mockResolvedValue(['base64data']);
+      mockReplyService.getAttachedImagesAsBase64 = jest
+        .fn<(message: Message) => Promise<string[]>>()
+        .mockResolvedValue(['base64data']);
       const workflow = createWorkflow('json-wf', SupportedFeature.Txt2Img);
       mockWorkflowService.workflows = [workflow];
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'json-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'json-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.JsonMessage, workflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.JsonMessage,
+        workflow
+      );
 
       const mutatedRequest = mockMutator.mutate.mock.calls[0][0];
       expect(mutatedRequest.image).toBeUndefined();
@@ -400,21 +579,34 @@ describe('ComfyUiMessageTask', () => {
   describe('process() — reply music handling (the fix)', () => {
     it('should exclude txt2music workflows from Reply interactions', async (): Promise<void> => {
       mockMessage = createMockMessage({ type: MessageType.Reply });
-      const imageWorkflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);
-      const musicWorkflow = createWorkflow('txt2music-wf', SupportedFeature.Txt2Music);
+      const imageWorkflow = createWorkflow(
+        'txt2img-wf',
+        SupportedFeature.Txt2Img
+      );
+      const musicWorkflow = createWorkflow(
+        'txt2music-wf',
+        SupportedFeature.Txt2Music
+      );
       mockWorkflowService.workflows = [musicWorkflow, imageWorkflow];
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2img-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'txt2img-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
       expect(mockGetWorkflowMutator).toHaveBeenCalledTimes(1);
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Reply, imageWorkflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.Reply,
+        imageWorkflow
+      );
     });
 
     it('should return early when a Reply has no non-music txt2 workflows', async (): Promise<void> => {
       mockMessage = createMockMessage({ type: MessageType.Reply });
-      mockWorkflowService.workflows = [createWorkflow('txt2music-wf', SupportedFeature.Txt2Music)];
+      mockWorkflowService.workflows = [
+        createWorkflow('txt2music-wf', SupportedFeature.Txt2Music),
+      ];
 
       await createTask().process();
 
@@ -423,14 +615,22 @@ describe('ComfyUiMessageTask', () => {
     });
 
     it('should still allow txt2music workflows for plain Message interactions', async (): Promise<void> => {
-      const musicWorkflow = createWorkflow('txt2music-wf', SupportedFeature.Txt2Music);
+      const musicWorkflow = createWorkflow(
+        'txt2music-wf',
+        SupportedFeature.Txt2Music
+      );
       mockWorkflowService.workflows = [musicWorkflow];
-      mockMutator = createMockMutator(createBaseRenderRequest({ workflow: 'txt2music-wf' }));
+      mockMutator = createMockMutator(
+        createBaseRenderRequest({ workflow: 'txt2music-wf' })
+      );
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
       await createTask().process();
 
-      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(BotInteraction.Message, musicWorkflow);
+      expect(mockGetWorkflowMutator).toHaveBeenCalledWith(
+        BotInteraction.Message,
+        musicWorkflow
+      );
     });
   });
 
@@ -441,17 +641,23 @@ describe('ComfyUiMessageTask', () => {
       mockMutator = createMockMutator(null);
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
-      await expect(createTask().process()).rejects.toThrow('There are no actionable prompts found.');
+      await expect(createTask().process()).rejects.toThrow(
+        'There are no actionable prompts found.'
+      );
     });
 
     it('should continue when workflow is null after mutate returns a non-existent workflow name', async (): Promise<void> => {
       const workflow = createWorkflow('txt2img-wf', SupportedFeature.Txt2Img);
       mockWorkflowService.workflows = [workflow];
-      const mutatedReq = createBaseRenderRequest({ workflow: 'nonexistent-workflow' });
+      const mutatedReq = createBaseRenderRequest({
+        workflow: 'nonexistent-workflow',
+      });
       mockMutator = createMockMutator(mutatedReq);
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
-      await expect(createTask().process()).rejects.toThrow('There are no actionable prompts found.');
+      await expect(createTask().process()).rejects.toThrow(
+        'There are no actionable prompts found.'
+      );
     });
 
     it('should not render when all mutator results are null', async (): Promise<void> => {
@@ -480,7 +686,9 @@ describe('ComfyUiMessageTask', () => {
     });
 
     it('should return early when no ContextualImg2Img workflow is found for ImageMessageWithPrompt', async (): Promise<void> => {
-      mockFeatureService = createMockFeatureService({ [SupportedFeature.ContextualImg2Img]: true });
+      mockFeatureService = createMockFeatureService({
+        [SupportedFeature.ContextualImg2Img]: true,
+      });
       const imageAttachment = { url: 'http://example.com/img.png' } as never;
       mockReplyService.getImageAttachments = jest.fn(() => [imageAttachment]);
       mockReplyService.getMessageWithoutBotMentions = jest.fn(() => 'a prompt');
@@ -492,9 +700,16 @@ describe('ComfyUiMessageTask', () => {
     });
 
     it('should return early when no workflow matches JsonMessage workflow name', async (): Promise<void> => {
-      const jsonReq = createBaseRenderRequest({ prompt: 'json prompt', workflow: 'nonexistent-wf' });
-      mockReplyService.getMessageWithoutBotMentions = jest.fn(() => JSON.stringify(jsonReq));
-      mockWorkflowService.workflows = [createWorkflow('other-wf', SupportedFeature.Txt2Img)];
+      const jsonReq = createBaseRenderRequest({
+        prompt: 'json prompt',
+        workflow: 'nonexistent-wf',
+      });
+      mockReplyService.getMessageWithoutBotMentions = jest.fn(() =>
+        JSON.stringify(jsonReq)
+      );
+      mockWorkflowService.workflows = [
+        createWorkflow('other-wf', SupportedFeature.Txt2Img),
+      ];
 
       await createTask().process();
 
@@ -537,7 +752,9 @@ describe('ComfyUiMessageTask', () => {
       mockMutator = createMockMutator(null);
       mockGetWorkflowMutator = jest.fn(() => mockMutator);
 
-      await expect(createTask().process()).rejects.toThrow('There are no actionable prompts found.');
+      await expect(createTask().process()).rejects.toThrow(
+        'There are no actionable prompts found.'
+      );
     });
   });
 
@@ -556,7 +773,9 @@ describe('ComfyUiMessageTask', () => {
 
   describe('postProcess()', () => {
     it('should call replyWithError when taskStatus is Dead', async (): Promise<void> => {
-      mockReplyService.replyWithError = jest.fn<(message: Message) => Promise<void>>().mockResolvedValue(undefined);
+      mockReplyService.replyWithError = jest
+        .fn<(message: Message) => Promise<void>>()
+        .mockResolvedValue(undefined);
 
       const task = createTask();
       // Access protected field via any cast for testing

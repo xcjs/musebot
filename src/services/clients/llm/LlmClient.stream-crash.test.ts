@@ -1,6 +1,14 @@
 import net from 'node:net';
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { BotMode } from '../../../enums/BotMode.js';
 import { NodeEnvironment } from '../../../enums/NodeEnvironment.js';
@@ -59,9 +67,21 @@ function createMockConfigurationService(port: number): IConfigurationService {
     comfyUiTimeoutMinutes: 30,
     comfyUiGuidanceScaleInterval: 0.5,
     randomPrompts: [],
-    llmHosts: [{ url: new URL(`http://127.0.0.1:${port}/v1`), token: null, isLocal: false }],
+    llmHosts: [
+      {
+        url: new URL(`http://127.0.0.1:${port}/v1`),
+        token: null,
+        isLocal: false,
+      },
+    ],
     llmModels: ['test-model'],
-    llmModelConfigs: [{ name: 'test-model', inputModalities: [LlmModality.Text], outputModalities: [LlmModality.Text] }],
+    llmModelConfigs: [
+      {
+        name: 'test-model',
+        inputModalities: [LlmModality.Text],
+        outputModalities: [LlmModality.Text],
+      },
+    ],
     llmSystemPrompt: '',
     llmStreamsResponse: true,
     llmTimeoutMinutes: 0,
@@ -95,7 +115,10 @@ function createMockConfigurationService(port: number): IConfigurationService {
   };
 }
 
-function createMockServices(configurationService: IConfigurationService, logger: jest.Mocked<ILogger>): IBotServiceContainer {
+function createMockServices(
+  configurationService: IConfigurationService,
+  logger: jest.Mocked<ILogger>
+): IBotServiceContainer {
   return {
     configurationService,
     agentMediaStore: null as never,
@@ -109,7 +132,10 @@ function createMockServices(configurationService: IConfigurationService, logger:
     webContentService: null as never,
     parallelizationStrategy: null as never,
     llmHostFlavorRegistry: {
-      resolve: jest.fn((): { flavor: LlmHostFlavor; isLocal: boolean } => ({ flavor: LlmHostFlavor.Ollama, isLocal: false }))
+      resolve: jest.fn((): { flavor: LlmHostFlavor; isLocal: boolean } => ({
+        flavor: LlmHostFlavor.Ollama,
+        isLocal: false,
+      })),
     } as never,
     getLogger: jest.fn(() => logger),
     getTaskChannelPostProcessor: () => null as never,
@@ -139,11 +165,16 @@ function createMockServices(configurationService: IConfigurationService, logger:
 // below) nobody is reading - undici pauses the socket at a read boundary.
 // The FIN that follows is then the crashing condition.
 function buildBodyParts(): { partA: Buffer; partB: Buffer } {
-  const frame = Buffer.from(`data: {"choices":[{"delta":{"content":"${CHUNK_CONTENT}"}}]}\n\n`);
+  const frame = Buffer.from(
+    `data: {"choices":[{"delta":{"content":"${CHUNK_CONTENT}"}}]}\n\n`
+  );
   // Padding sliced from an oversized buffer so partA is EXACTLY hwm - 1 bytes.
   const partA = Buffer.concat([
     frame,
-    Buffer.from(`:${'x'.repeat(20000)}`, 'utf8').subarray(0, HWM_MINUS_ONE - frame.length)
+    Buffer.from(`:${'x'.repeat(20000)}`, 'utf8').subarray(
+      0,
+      HWM_MINUS_ONE - frame.length
+    ),
   ]);
 
   return { partA, partB: Buffer.from('b') };
@@ -162,31 +193,35 @@ describe('LlmClient streaming', (): void => {
       socket.once('data', (): void => {
         socket.write(
           'HTTP/1.1 200 OK\r\n' +
-          'Content-Type: text/event-stream\r\n' +
-          `Content-Length: ${partA.length + partB.length}\r\n` +
-          'Connection: close\r\n' +
-          '\r\n'
+            'Content-Type: text/event-stream\r\n' +
+            `Content-Length: ${partA.length + partB.length}\r\n` +
+            'Connection: close\r\n' +
+            '\r\n'
         );
         socket.write(partA);
         setTimeout((): void => {
           socket.write(partB); // overflows the queue -> PAUSED
-          socket.end();        // FIN while paused and the read buffer is drained
+          socket.end(); // FIN while paused and the read buffer is drained
         }, 50);
       });
 
       socket.on('error', (): void => {});
     });
 
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve)
+    );
     port = (server.address() as net.AddressInfo).port;
   });
 
   afterAll(async (): Promise<void> => {
-    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve()))
+    );
 
     // Allow lingering sockets from the Connection: close exchanges to drain.
     server.unref();
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
   });
 
   afterEach((): void => {
@@ -195,9 +230,14 @@ describe('LlmClient streaming', (): void => {
 
   it('drains a stalled stream whose peer closes mid-body without crashing (undici#5360)', async (): Promise<void> => {
     const logger = createMockLogger();
-    const client = new LlmClient(createMockServices(createMockConfigurationService(port), logger));
+    const client = new LlmClient(
+      createMockServices(createMockConfigurationService(port), logger)
+    );
 
-    const { exchange } = await client.sendMessageAndGetStream('hello', [] as LlmMessage[]);
+    const { exchange } = await client.sendMessageAndGetStream(
+      'hello',
+      [] as LlmMessage[]
+    );
 
     // The consumer stall LlmMessageTask.#processAsStream produces while
     // preparing and pacing the Discord streaming reply. The peer has by now

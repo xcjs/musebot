@@ -20,6 +20,7 @@ Musebot currently supports two competing configuration formats simultaneously:
 2. **JSON configuration** (`config.json` or `config.jsonc`) - loaded by `ConfigLoader` using the `json5` package
 
 This creates complexity, confusion, and maintenance overhead:
+
 - Users must understand and maintain two different format schemas
 - Unclear precedence when both files exist
 - Validation logic duplicated across both formats
@@ -27,6 +28,7 @@ This creates complexity, confusion, and maintenance overhead:
 - Inconsistent configuration validation and error messages
 
 **Current environment variable examples:**
+
 ```env
 MUSEBOT_FUNCTION=chat
 MUSEBOT_DISCORD_TOKEN=12345
@@ -34,6 +36,7 @@ MUSEBOT_OLLAMA_HOSTS=http://host1:11434/,http://host2:11434/
 ```
 
 **Current config.json examples:**
+
 ```json
 {
   "botFunction": "chat",
@@ -96,78 +99,81 @@ Drop `.env` support entirely and standardize on a unified JSON-based configurati
 **Create new interfaces:** `IBotSettings.ts`, `IBotMode.ts`
 
 1. **`BotMode` enum** (new file)
+
    ```typescript
    export enum BotMode {
-       Chat = 'chat',
-       Media = 'media'
+     Chat = 'chat',
+     Media = 'media',
    }
    ```
 
 2. **`IBotSettings` interface** (new file)
+
    ```typescript
    export interface IBotSettings {
-       botId: string;
-       nodeEnvironment: string;
-       mode: BotMode;
+     botId: string;
+     nodeEnvironment: string;
+     mode: BotMode;
 
+     discord: {
+       token: string;
+       channels: string[];
+       privateMessageUsers: string[];
+     };
+
+     chatApis: {
        discord: {
-           token: string;
-           channels: string[];
-           privateMessageUsers: string[];
+         token: string;
+         channels: string[];
+         privateMessageUsers: string[];
        };
+     };
 
-       chatApis: {
-           discord: {
-               token: string;
-               channels: string[];
-               privateMessageUsers: string[];
-           };
-       };
+     comfyUi: {
+       hosts: string[];
+     };
 
-       comfyUi: {
-           hosts: string[];
-       };
+     llm: {
+       hosts: {
+         url: string;
+         token?: string;
+         isLocal?: boolean;
+       }[];
+       models: string[];
+       systemPrompt: string;
+       streamsResponse: boolean;
+     };
 
-       llm: {
-           hosts: {
-               url: string;
-               token?: string;
-               isLocal?: boolean;
-           }[];
-           models: string[];
-           systemPrompt: string;
-           streamsResponse: boolean;
-       };
+     multiModal?: {
+       randomPrompts: string[];
+     };
 
-        multiModal?: {
-           randomPrompts: string[];
-       };
-
-       taskQueue?: {
-           numAttempts?: number;
-           retryDelayMs?: number;
-           strategy?: TaskQueueStrategy;
-           forceSerialAcrossHosts?: boolean;
-       };
+     taskQueue?: {
+       numAttempts?: number;
+       retryDelayMs?: number;
+       strategy?: TaskQueueStrategy;
+       forceSerialAcrossHosts?: boolean;
+     };
    }
    ```
 
 3. **New `IBotConfig` interface** (update existing file)
+
    ```typescript
    export interface IBotConfig {
-       bots: IBotSettings[];
+     bots: IBotSettings[];
    }
    ```
 
 4. **Update `IGlobalSettings` interface**
    ```typescript
    export interface IGlobalSettings {
-       taskQueue: {
-           numAttempts: number;
-           retryDelayMs: number;
-           strategy: TaskQueueStrategy;
-           forceSerialAcrossHosts: boolean;
-       }
+     taskQueue: {
+       numAttempts: number;
+       retryDelayMs: number;
+       strategy: TaskQueueStrategy;
+       forceSerialAcrossHosts: boolean;
+     };
    }
    ```
 
@@ -200,7 +206,7 @@ Drop `.env` support entirely and standardize on a unified JSON-based configurati
      - `#readDefaultableNumber()`
      - `#readRequiredString()`
      - `#readDefaultableString()`
-     - `#parseDelimitedList()` 
+     - `#parseDelimitedList()`
      - `#readDelimitedList()`
      - `#normalizeConfigValue()` (deprecated)
      - `#readBoolean()`
@@ -230,32 +236,38 @@ Drop `.env` support entirely and standardize on a unified JSON-based configurati
 **Startup validation:**
 
 1. **Missing config files:**
+
    ```
    Error: config.jsonc could not be found or accessed.
    ```
 
 2. **Both config files exist:**
    - Warning log:
+
    ```
    [ConfigLoader] Warning: Both config.json and config.jsonc exist. Loading config.jsonc (with comments support).
    ```
 
 3. **Invalid JSON syntax:**
+
    ```
    Error: config.jsonc exists, but cannot be parsed. Does it contain syntax errors?
    ```
 
 4. **Configuration validation:**
    - If mode is 'media' → check `comfyUi.hosts` has at least one value, else throw:
+
    ```
    Error: Media mode requires at least one ComfyUI host configured in bot.comfyUi.hosts.
    ```
    - If mode is 'chat' → check `llm.hosts` and `llm.models` have at least one value, else throw:
+
    ```
    Error: Chat mode requires at least one LLM host configured in llm.hosts.
    Error: Chat mode requires at least one LLM model configured in llm.models.
    ```
    - If `llm.models` is empty → warning:
+
    ```
    Warning: Chat mode has no LLM models configured. Model selection not yet supported.
    ```
@@ -263,13 +275,15 @@ Drop `.env` support entirely and standardize on a unified JSON-based configurati
 5. **Environment variable detection:**
    - At startup, iterate through `process.env` looking for `MUSEBOT_*` keys
    - If found, throw error with guidance:
+
    ```
    [EnvironmentSettings] FATAL ERROR: .env support has been removed. Please migrate all environment variables to config.jsonc format.
-    
+
     Migration guide: docs/migration-from-env-to-jsonc.md
    ```
 
 6. **Invalid mode:**
+
    ```
    Error: bot.mode must be one of: 'chat', 'media'
    ```

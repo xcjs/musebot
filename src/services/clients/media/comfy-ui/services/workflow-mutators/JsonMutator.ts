@@ -1,8 +1,14 @@
-﻿import { Attachment, AttachmentBuilder, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+﻿import {
+  Attachment,
+  AttachmentBuilder,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 
 import { BotInteraction } from '../../../../../../enums/BotInteraction.js';
 import { SupportedFeature } from '../../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../IBotServiceContainer.js';
 import { DiscordConstants } from '../../../../chat/discord/enums/DiscordConstants.js';
 import { IReplyService } from '../../../../chat/IReplyService.js';
 import { IWorkflow } from '../../models/IWorkflow.js';
@@ -19,7 +25,7 @@ export class JsonMutator implements IWorkflowMutator {
       SupportedFeature.Txt2Audio,
       SupportedFeature.Txt2Img,
       SupportedFeature.Txt2Music,
-      SupportedFeature.Txt2Vid
+      SupportedFeature.Txt2Vid,
     ];
   }
 
@@ -31,15 +37,23 @@ export class JsonMutator implements IWorkflowMutator {
     return [];
   }
 
-  readonly #replyService: IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+  readonly #replyService: IReplyService<
+    Message,
+    MessageReaction,
+    Attachment,
+    Message | ButtonInteraction
+  >;
 
   constructor(services: IBotServiceContainer) {
     this.#replyService = services.getReplyService();
   }
 
   // The parameters are required by the interface.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async mutate(renderRequest: SerializableRenderRequest, interaction: Message, workflow: IWorkflow): Promise<SerializableRenderRequest | null> {
+  async mutate(
+    renderRequest: SerializableRenderRequest,
+    interaction: Message,
+    _workflow: IWorkflow
+  ): Promise<SerializableRenderRequest | null> {
     const prompt = this.#replyService.getMessageWithoutBotMentions(interaction);
 
     let mutatedRequest: SerializableRenderRequest;
@@ -47,7 +61,9 @@ export class JsonMutator implements IWorkflowMutator {
     try {
       mutatedRequest = SerializableRenderRequest.fromJson(prompt);
     } catch {
-      await interaction.reply('You call that JSON? My grandmother could knit better JSON.');
+      await interaction.reply(
+        'You call that JSON? My grandmother could knit better JSON.'
+      );
       return null;
     }
 
@@ -58,7 +74,10 @@ export class JsonMutator implements IWorkflowMutator {
       mutatedRequest.refreshSeed();
     }
 
-    if (mutatedRequest.num > DiscordConstants.MaxMediaAttachmentsPerMessage - 1) {
+    if (
+      mutatedRequest.num >
+      DiscordConstants.MaxMediaAttachmentsPerMessage - 1
+    ) {
       mutatedRequest.num = DiscordConstants.MaxMediaAttachmentsPerMessage - 1;
     }
 

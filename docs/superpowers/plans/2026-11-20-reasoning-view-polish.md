@@ -33,6 +33,7 @@
 ### Task 1: Config plumbing — `llm.reasoningViewLines` (default 25)
 
 **Files:**
+
 - Modify: `src/services/environment-settings/IBotConfig.ts:30-41` (llm block; add after `contextCompressionThreshold?: number;` at line 40)
 - Modify: `src/services/environment-settings/IConfigurationService.ts` (llm property group; add beside `llmTopK`/`llmContextCompressionThreshold`)
 - Modify: `src/services/environment-settings/ConfigurationService.ts:211-214` (getter; add after `llmEmbeddingInputLimit`) and `:313` (log line; add after the embeddingInputLimit log)
@@ -40,6 +41,7 @@
 - Test: `src/services/environment-settings/ConfigurationService.test.ts` (mirror the paired `llmContextWindow` tests at lines 288-322 under `describe('properties')`)
 
 **Interfaces:**
+
 - Consumes: nothing (leaf slice).
 - Produces: `IConfigurationService.llmReasoningViewLines: number` — read by Task 2's renderer as `this.configurationService.llmReasoningViewLines`; user config key is `llm.reasoningViewLines` (optional, no default in IBotConfig).
 
@@ -97,11 +99,13 @@ git commit -m "feat(llm): configurable reasoning view line cap — llm.reasoning
 ### Task 2: Renderer — Thinking label, no stray ellipsis, line cap, constant-derived char guard
 
 **Files:**
+
 - Modify: `src/services/clients/llm/tasks/LlmMessageTask.ts:265-299` (`#renderReasoningView`)
 - Modify: `src/services/clients/llm/tasks/LlmMessageTask.test.ts:397,446` (existing label assertions) and `buildMockServices` (`:48`, `:105-136`) plus new tests in the same describe
 - Modify: `docs/superpowers/specs/2026-11-20-reasoning-view-design.md` (renderer bullet: char guard now `DiscordConstants.ContentMaxLength - 200`; strays-ellipsis bullet updated to 'removed entirely')
 
 **Interfaces:**
+
 - Consumes: `IConfigurationService.llmReasoningViewLines: number` (Task 1), `DiscordConstants.ContentMaxLength` (already imported in `LlmMessageTask.ts` line 11).
 - Produces: `#renderReasoningView(reasoning: string): string` — unchanged signature; view = `` `${reasoningLabel}\n\n${quoted}` `` with at most `llmReasoningViewLines` quoted `> `-prefixed lines.
 
@@ -117,13 +121,16 @@ In `LlmMessageTask.test.ts`:
 ```ts
 it('caps the reasoning view to the configured line count', async (): Promise<void> => {
   // stream yields 30 chunks with reasoning: `Thought ${i}.\n`, then done
-  const mocks = buildMockServices(true, [], 10);  // line cap override 10
+  const mocks = buildMockServices(true, [], 10); // line cap override 10
   await task.process();
-  const view = mocks.llmStreamingReplyServiceShowReasoning.mock.calls[0][1] as string;
-  const quotedLineCount = view.split('\n').filter((line) => line.startsWith('> ')).length;
-  expect(quotedLineCount).toBe(10);            // exactly the cap, not fewer
-  expect(view).toContain('> Thought 29.');     // most recent line kept
-  expect(view).not.toContain('> Thought 0.');  // oldest lines cut
+  const view = mocks.llmStreamingReplyServiceShowReasoning.mock
+    .calls[0][1] as string;
+  const quotedLineCount = view
+    .split('\n')
+    .filter((line) => line.startsWith('> ')).length;
+  expect(quotedLineCount).toBe(10); // exactly the cap, not fewer
+  expect(view).toContain('> Thought 29.'); // most recent line kept
+  expect(view).not.toContain('> Thought 0.'); // oldest lines cut
 });
 ```
 

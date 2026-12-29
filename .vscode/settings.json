@@ -87,5 +87,7 @@
     "Zackary"
   ],
   "cmake.ignoreCMakeListsMissing": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
   "typescript.preferences.importModuleSpecifierEnding": "js"
 }

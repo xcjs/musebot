@@ -11,11 +11,13 @@ This guide will help you migrate from using environment variables (`.env` file) 
 ## Overview
 
 **What's changing:**
+
 - All configuration is now via `config.json` (preferred) or `config.jsonc` (with comments support)
 - `.env` file support has been removed from the codebase
 - Configuration is validated at startup with clear error messages
 
 **Why the change:**
+
 - Single configuration format reduces complexity
 - Better IDE support (autocomplete, validation, formatting)
 - Easier to document and understand
@@ -46,8 +48,8 @@ Create a new `config.jsonc` file in your project root. You can use `config.json`
       "numAttempts": 10,
       "retryDelayMs": 1000,
       "strategy": "serial",
-      "forceSerialAcrossHosts": false
-    }
+      "forceSerialAcrossHosts": false,
+    },
   },
   "bots": [
     {
@@ -60,23 +62,23 @@ Create a new `config.jsonc` file in your project root. You can use `config.json`
         "discord": {
           "token": "YOUR_DISCORD_BOT_TOKEN_HERE",
           "channels": ["YOUR_CHANNEL_ID_1"],
-          "privateMessageUsers": ["USER_ID_1"]
-        }
+          "privateMessageUsers": ["USER_ID_1"],
+        },
       },
       "llm": {
         "hosts": [{ "url": "http://localhost:11434/v1" }],
         "models": ["gemma4:12b"],
         "systemPrompt": "You are a helpful assistant",
-        "streamsResponse": false
+        "streamsResponse": false,
       },
       "comfyUi": {
-        "hosts": []
+        "hosts": [],
       },
       "multiModal": {
-        "randomPrompts": []
-      }
-    }
-  ]
+        "randomPrompts": [],
+      },
+    },
+  ],
 }
 ```
 
@@ -89,8 +91,8 @@ Create a new `config.jsonc` file in your project root. You can use `config.json`
       "numAttempts": 10,
       "retryDelayMs": 1000,
       "strategy": "serial",
-      "forceSerialAcrossHosts": false
-    }
+      "forceSerialAcrossHosts": false,
+    },
   },
   "bots": [
     {
@@ -103,51 +105,52 @@ Create a new `config.jsonc` file in your project root. You can use `config.json`
         "discord": {
           "token": "YOUR_DISCORD_BOT_TOKEN_HERE",
           "channels": ["YOUR_CHANNEL_ID_1"],
-          "privateMessageUsers": ["USER_ID_1"]
-        }
+          "privateMessageUsers": ["USER_ID_1"],
+        },
       },
       "llm": {
         "hosts": [{ "url": "http://localhost:11434/v1" }],
         "models": [],
         "systemPrompt": "You are a helpful assistant",
-        "streamsResponse": false
+        "streamsResponse": false,
       },
       "comfyUi": {
-        "hosts": ["http://localhost:8188"]
+        "hosts": ["http://localhost:8188"],
       },
       "multiModal": {
-        "randomPrompts": []
-      }
-    }
-  ]
+        "randomPrompts": [],
+      },
+    },
+  ],
 }
 ```
 
 ### Step 3: Map .env Variables to config.jsonc
 
-| .env Variable (Old) | config.jsonc Property (New) | Type | Required |
-|---------------------|-----------------------------|------|----------|
-| `MUSEBOT_FUNCTION` | `bots[].mode` | enum | Yes |
-| `MUSEBOT_DISCORD_TOKEN` | `bots[].chatApis.discord.token` | string | Yes |
-| `MUSEBOT_DISCORD_CHANNELS` | `bots[].chatApis.discord.channels` | string[] | No |
-| `MUSEBOT_DISCORD_CHANNELS_DISALLOWED` | `bots[].chatApis.discord.channelsDisallowed` | string[] | No |
-| `MUSEBOT_REQUIRES_MENTION` | `bots[].requiresMention` | boolean | No |
-| `MUSEBOT_RESPONSE_RATE` | `bots[].responseRate` | number | No |
-| `MUSEBOT_PRIVATE_MESSAGE_USERS` | `bots[].chatApis.discord.privateMessageUsers` | string[] | No |
-| `MUSEBOT_ERROR_MESSAGE` | `bots[].errorMessage` | string | No |
-| `MUSEBOT_OLLAMA_HOSTS` | `bots[].llm.hosts` (array of `{ "url": ... }` objects) | object[] | Yes (chat mode) |
-| `MUSEBOT_OLLAMA_MODELS` | `bots[].llm.models` | string[] | No (chat mode) |
-| `MUSEBOT_OLLAMA_SYSTEM_PROMPT` | `bots[].llm.systemPrompt` | string or string[] | No |
-| `MUSEBOT_OLLAMA_STREAMS_RESPONSE` | `bots[].llm.streamsResponse` | boolean | No |
-| `MUSEBOT_STABLE_DIFFUSION_HOSTS` | `bots[].comfyUi.hosts` | string[] | Yes (media mode) |
-| `MUSEBOT_STABLE_DIFFUSION_GUIDANCE_SCALE_INTERVAL` | `bots[].comfyUi.guidanceScaleInterval` | number | No |
-| `MUSEBOT_STABLE_DIFFUSION_OLLAMA_PROMPTS` | `bots[].multiModal.randomPrompts` | string[] | No |
-| `MUSEBOT_MAX_TASK_ATTEMPTS` | `global.taskQueue.numAttempts` / `bots[].taskQueue.numAttempts` | number | No |
-| `MUSEBOT_TASK_RETRY_DELAY_MILLISECONDS` | `global.taskQueue.retryDelayMs` / `bots[].taskQueue.retryDelayMs` | number | No |
-| `MUSEBOT_TASK_QUEUE_STRATEGY` | `global.taskQueue.strategy` / `bots[].taskQueue.strategy` | enum | No |
-| `MUSEBOT_TASK_QUEUE_FORCE_SERIAL_ACROSS_HOSTS` | `global.taskQueue.forceSerialAcrossHosts` / `bots[].taskQueue.forceSerialAcrossHosts` | boolean | No |
+| .env Variable (Old)                                | config.jsonc Property (New)                                                           | Type               | Required         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------ | ---------------- |
+| `MUSEBOT_FUNCTION`                                 | `bots[].mode`                                                                         | enum               | Yes              |
+| `MUSEBOT_DISCORD_TOKEN`                            | `bots[].chatApis.discord.token`                                                       | string             | Yes              |
+| `MUSEBOT_DISCORD_CHANNELS`                         | `bots[].chatApis.discord.channels`                                                    | string[]           | No               |
+| `MUSEBOT_DISCORD_CHANNELS_DISALLOWED`              | `bots[].chatApis.discord.channelsDisallowed`                                          | string[]           | No               |
+| `MUSEBOT_REQUIRES_MENTION`                         | `bots[].requiresMention`                                                              | boolean            | No               |
+| `MUSEBOT_RESPONSE_RATE`                            | `bots[].responseRate`                                                                 | number             | No               |
+| `MUSEBOT_PRIVATE_MESSAGE_USERS`                    | `bots[].chatApis.discord.privateMessageUsers`                                         | string[]           | No               |
+| `MUSEBOT_ERROR_MESSAGE`                            | `bots[].errorMessage`                                                                 | string             | No               |
+| `MUSEBOT_OLLAMA_HOSTS`                             | `bots[].llm.hosts` (array of `{ "url": ... }` objects)                                | object[]           | Yes (chat mode)  |
+| `MUSEBOT_OLLAMA_MODELS`                            | `bots[].llm.models`                                                                   | string[]           | No (chat mode)   |
+| `MUSEBOT_OLLAMA_SYSTEM_PROMPT`                     | `bots[].llm.systemPrompt`                                                             | string or string[] | No               |
+| `MUSEBOT_OLLAMA_STREAMS_RESPONSE`                  | `bots[].llm.streamsResponse`                                                          | boolean            | No               |
+| `MUSEBOT_STABLE_DIFFUSION_HOSTS`                   | `bots[].comfyUi.hosts`                                                                | string[]           | Yes (media mode) |
+| `MUSEBOT_STABLE_DIFFUSION_GUIDANCE_SCALE_INTERVAL` | `bots[].comfyUi.guidanceScaleInterval`                                                | number             | No               |
+| `MUSEBOT_STABLE_DIFFUSION_OLLAMA_PROMPTS`          | `bots[].multiModal.randomPrompts`                                                     | string[]           | No               |
+| `MUSEBOT_MAX_TASK_ATTEMPTS`                        | `global.taskQueue.numAttempts` / `bots[].taskQueue.numAttempts`                       | number             | No               |
+| `MUSEBOT_TASK_RETRY_DELAY_MILLISECONDS`            | `global.taskQueue.retryDelayMs` / `bots[].taskQueue.retryDelayMs`                     | number             | No               |
+| `MUSEBOT_TASK_QUEUE_STRATEGY`                      | `global.taskQueue.strategy` / `bots[].taskQueue.strategy`                             | enum               | No               |
+| `MUSEBOT_TASK_QUEUE_FORCE_SERIAL_ACROSS_HOSTS`     | `global.taskQueue.forceSerialAcrossHosts` / `bots[].taskQueue.forceSerialAcrossHosts` | boolean            | No               |
 
 **Notes:**
+
 - `MUSEBOT_OLLAMA_SYSTEM_PROMPT` can be a `string` or `string[]`. When an array is provided, the entries are joined with newlines to form a single prompt. This allows large system prompts to be broken into multiple strings for legibility:
   ```jsonc
   "systemPrompt": [
@@ -162,6 +165,7 @@ Create a new `config.jsonc` file in your project root. You can use `config.json`
 ### Step 4: Verify Configuration
 
 1. Start the bot:
+
 ```bash
 npm start
 ```
@@ -171,16 +175,19 @@ npm start
 **Common validation errors:**
 
 - **Media mode missing ComfyUI hosts:**
+
 ```
 Error: Media mode requires at least one ComfyUI host configured in comfyUi.hosts.
 ```
 
 - **Chat mode missing LLM hosts:**
+
 ```
 Error: Chat mode requires at least one LLM host configured in llm.hosts.
 ```
 
 - **Environment variables detected:**
+
 ```
 [FATAL ERROR] .env support has been removed. Please migrate all environment variables to config.jsonc format.
 
@@ -194,6 +201,7 @@ Detected environment variables: MUSEBOT_FUNCTION, MUSEBOT_DISCORD_TOKEN
 If you're using Docker:
 
 1. Update your `docker-compose.yml` to use the config file instead of environment variables:
+
 ```yaml
 services:
   musebot:
@@ -238,12 +246,14 @@ For a comprehensive reference on all configuration options, see: [Configuration]
 ### Environment variable still being picked up
 
 This shouldn't happen anymore, but if you see the FATAL ERROR with detected `MUSEBOT_*` variables, ensure:
+
 1. No `.env` file exists in your project
 2. No `MUSEBOT_*` environment variables are set in your shell or deployment system
 
 ### Missing required properties
 
 Check that all properties defined in your `mode` (chat or media) are present:
+
 - **Chat mode**: `llm.hosts` and `discord.token`
 - **Media mode**: `comfyUi.hosts` and `discord.token`
 

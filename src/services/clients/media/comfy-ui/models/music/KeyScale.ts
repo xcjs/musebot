@@ -28,5 +28,5 @@ export enum KeyScale {
   AFlatMinor = 'Ab minor',
   AMinor = 'A minor',
   ASharpMinor = 'A# minor',
-  BFlatMinor = 'Bb minor'
+  BFlatMinor = 'Bb minor',
 }

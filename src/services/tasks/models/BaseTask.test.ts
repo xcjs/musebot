@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import type { IConfigurationService } from '../../environment-settings/IConfigurationService.js';
 import type { IBotServiceContainer } from '../../IBotServiceContainer.js';
@@ -14,16 +21,20 @@ function createMockLogger(): jest.Mocked<ILogger> {
     success: jest.fn(),
     warn: jest.fn(),
     error: jest.fn(),
-    fatal: jest.fn()
+    fatal: jest.fn(),
   };
 }
 
 function createMockServices(): IBotServiceContainer {
   const logger = createMockLogger();
   return {
-    configurationService: { maxTaskAttempts: 3 } as unknown as IConfigurationService,
-    parallelizationStrategy: { getTaskChannel: jest.fn(() => 'test') } as unknown as IParallelizationStrategy,
-    getLogger: jest.fn(() => logger)
+    configurationService: {
+      maxTaskAttempts: 3,
+    } as unknown as IConfigurationService,
+    parallelizationStrategy: {
+      getTaskChannel: jest.fn(() => 'test'),
+    } as unknown as IParallelizationStrategy,
+    getLogger: jest.fn(() => logger),
   } as unknown as IBotServiceContainer;
 }
 

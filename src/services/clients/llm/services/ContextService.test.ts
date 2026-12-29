@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import type { IBotServiceContainer } from '../../../IBotServiceContainer.js';
 import type { ILogger } from '../../../ILogger.js';
@@ -18,7 +25,9 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockServices(logger: jest.Mocked<ILogger>): IBotServiceContainer {
+function createMockServices(
+  logger: jest.Mocked<ILogger>
+): IBotServiceContainer {
   return {
     configurationService: null as never,
     agentMediaStore: null as never,
@@ -33,7 +42,8 @@ function createMockServices(logger: jest.Mocked<ILogger>): IBotServiceContainer 
     llmHostFlavorRegistry: null as never,
     parallelizationStrategy: null as never,
     getLogger: jest.fn(() => logger),
-    getTaskChannelPostProcessor: (() => null as never) as unknown as () => never,
+    getTaskChannelPostProcessor: (() =>
+      null as never) as unknown as () => never,
     getContextMessageFactory: () => null as never,
     getContextService: () => null as never,
     getContextCompressionService: () => null as never,
@@ -102,9 +112,12 @@ describe('ContextService', (): void => {
 
   describe('getContextByChannelId', (): void => {
     it('should return the system prompt for a channel', (): void => {
-      contextService.addContext([makeMessage(null, true, false, 'system prompt')]);
+      contextService.addContext([
+        makeMessage(null, true, false, 'system prompt'),
+      ]);
 
-      const result: TestMessage[] = contextService.getContextByChannelId('channel-1');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('channel-1');
 
       expect(result).toHaveLength(1);
       expect(result[0].content).toBe('system prompt');
@@ -117,10 +130,15 @@ describe('ContextService', (): void => {
         makeMessage('channel-1', false, false, 'world'),
       ]);
 
-      const result: TestMessage[] = contextService.getContextByChannelId('channel-1');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('channel-1');
 
       expect(result).toHaveLength(3);
-      expect(result.map((m) => m.content)).toEqual(['system prompt', 'hello', 'world']);
+      expect(result.map((m) => m.content)).toEqual([
+        'system prompt',
+        'hello',
+        'world',
+      ]);
     });
 
     it('should not return messages from other channels', (): void => {
@@ -130,10 +148,14 @@ describe('ContextService', (): void => {
         makeMessage('channel-2', false, false, 'message in channel 2'),
       ]);
 
-      const result: TestMessage[] = contextService.getContextByChannelId('channel-1');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('channel-1');
 
       expect(result).toHaveLength(2);
-      expect(result.map((m) => m.content)).toEqual(['system prompt', 'message in channel 1']);
+      expect(result.map((m) => m.content)).toEqual([
+        'system prompt',
+        'message in channel 1',
+      ]);
     });
 
     it('should return private messages from the matching DM channel', (): void => {
@@ -143,10 +165,15 @@ describe('ContextService', (): void => {
         makeMessage('dm-channel-1', false, true, 'private world'),
       ]);
 
-      const result: TestMessage[] = contextService.getContextByChannelId('dm-channel-1');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('dm-channel-1');
 
       expect(result).toHaveLength(3);
-      expect(result.map((m) => m.content)).toEqual(['system prompt', 'private hello', 'private world']);
+      expect(result.map((m) => m.content)).toEqual([
+        'system prompt',
+        'private hello',
+        'private world',
+      ]);
     });
 
     it('should not return private messages from a different DM channel', (): void => {
@@ -156,10 +183,14 @@ describe('ContextService', (): void => {
         makeMessage('dm-channel-2', false, true, 'private hello for channel 2'),
       ]);
 
-      const result: TestMessage[] = contextService.getContextByChannelId('dm-channel-1');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('dm-channel-1');
 
       expect(result).toHaveLength(2);
-      expect(result.map((m) => m.content)).toEqual(['system prompt', 'private hello for channel 1']);
+      expect(result.map((m) => m.content)).toEqual([
+        'system prompt',
+        'private hello for channel 1',
+      ]);
     });
 
     it('should not return private messages via the system prompt (channelId=null) path', (): void => {
@@ -168,7 +199,8 @@ describe('ContextService', (): void => {
         makeMessage('dm-channel-1', false, true, 'private message'),
       ]);
 
-      const result: TestMessage[] = contextService.getContextByChannelId('some-other-channel');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('some-other-channel');
 
       expect(result).toHaveLength(1);
       expect(result[0].content).toBe('system prompt');
@@ -183,7 +215,8 @@ describe('ContextService', (): void => {
         makeMessage('channel-1', false, true, 'private message'),
       ]);
 
-      const result: ContextMessage<unknown, TestMessage>[] = contextService.getConversationMessages('channel-1');
+      const result: ContextMessage<unknown, TestMessage>[] =
+        contextService.getConversationMessages('channel-1');
 
       expect(result).toHaveLength(1);
       expect(result[0].llmMessage.content).toBe('message 1');
@@ -195,7 +228,8 @@ describe('ContextService', (): void => {
         makeMessage('channel-1', false, false, 'summary content', true),
       ]);
 
-      const result: ContextMessage<unknown, TestMessage>[] = contextService.getConversationMessages('channel-1');
+      const result: ContextMessage<unknown, TestMessage>[] =
+        contextService.getConversationMessages('channel-1');
 
       expect(result).toHaveLength(2);
     });
@@ -205,7 +239,8 @@ describe('ContextService', (): void => {
         makeMessage(null, true, false, 'system prompt'),
       ]);
 
-      const result: ContextMessage<unknown, TestMessage>[] = contextService.getConversationMessages('channel-1');
+      const result: ContextMessage<unknown, TestMessage>[] =
+        contextService.getConversationMessages('channel-1');
 
       expect(result).toHaveLength(0);
     });
@@ -220,13 +255,23 @@ describe('ContextService', (): void => {
         makeMessage('channel-2', false, false, 'other channel message'),
       ]);
 
-      const summary: ContextMessage<unknown, TestMessage> = makeMessage('channel-1', false, false, 'summary', true);
+      const summary: ContextMessage<unknown, TestMessage> = makeMessage(
+        'channel-1',
+        false,
+        false,
+        'summary',
+        true
+      );
       contextService.replaceChannelContext('channel-1', [summary]);
 
-      const result: TestMessage[] = contextService.getContextByChannelId('channel-1');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('channel-1');
 
       expect(result).toHaveLength(2);
-      expect(result.map((m) => m.content)).toEqual(['system prompt', 'summary']);
+      expect(result.map((m) => m.content)).toEqual([
+        'system prompt',
+        'summary',
+      ]);
     });
 
     it('should not affect other channels', (): void => {
@@ -235,10 +280,17 @@ describe('ContextService', (): void => {
         makeMessage('channel-2', false, false, 'channel 2 message'),
       ]);
 
-      const summary: ContextMessage<unknown, TestMessage> = makeMessage('channel-1', false, false, 'summary', true);
+      const summary: ContextMessage<unknown, TestMessage> = makeMessage(
+        'channel-1',
+        false,
+        false,
+        'summary',
+        true
+      );
       contextService.replaceChannelContext('channel-1', [summary]);
 
-      const result: TestMessage[] = contextService.getContextByChannelId('channel-2');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('channel-2');
 
       expect(result).toHaveLength(1);
       expect(result[0].content).toBe('channel 2 message');
@@ -255,7 +307,8 @@ describe('ContextService', (): void => {
 
       contextService.clearContext('channel-1');
 
-      const result: TestMessage[] = contextService.getContextByChannelId('channel-1');
+      const result: TestMessage[] =
+        contextService.getContextByChannelId('channel-1');
 
       expect(result).toHaveLength(1);
       expect(result[0].content).toBe('system prompt');

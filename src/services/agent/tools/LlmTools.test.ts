@@ -10,23 +10,37 @@ import type { ILlmModel } from '../../clients/llm/models/ILlmModel.js';
 import type { IMediaRecord, IToolContext } from './IAgentTool.js';
 import { LlmAnalyzeMediaTool, LlmSubagentTool } from './LlmTools.js';
 
-function makeAnalyzeServices(configs: ILlmModel[] = [], poolModel: string = 'pool-model'): {
+function makeAnalyzeServices(
+  configs: ILlmModel[] = [],
+  poolModel: string = 'pool-model'
+): {
   services: ReturnType<typeof createMockServiceContainer>;
   interpretMedia: jest.Mock;
   hasInputModality: jest.Mock;
 } {
   const services = createMockServiceContainer();
   services.configurationService.llmHosts = [];
-  services.configurationService.llmModels = configs.map(config => config.name);
+  services.configurationService.llmModels = configs.map(
+    (config) => config.name
+  );
   services.configurationService.llmModelConfigs = configs;
 
   const interpretMedia = jest.fn(
-    (_segments: unknown, _prompt: string, _options?: Record<string, unknown>): Promise<string> => Promise.resolve('Analysis result.')
+    (
+      _segments: unknown,
+      _prompt: string,
+      _options?: Record<string, unknown>
+    ): Promise<string> => Promise.resolve('Analysis result.')
   );
   const hasInputModality = jest.fn(
-    (_model: string, _modality: LlmModality): Promise<boolean> => Promise.resolve(true)
+    (_model: string, _modality: LlmModality): Promise<boolean> =>
+      Promise.resolve(true)
   );
-  services.llmClient = { model: poolModel, hasInputModality, interpretMedia } as unknown as ILlmClient;
+  services.llmClient = {
+    model: poolModel,
+    hasInputModality,
+    interpretMedia,
+  } as unknown as ILlmClient;
 
   return { services, interpretMedia, hasInputModality };
 }
@@ -41,18 +55,23 @@ function makeContext(): IToolContext {
     originMessageId: null,
     mediaRegistry: new Map<string, IMediaRecord>(),
     scratchpad: new Map(),
-    comfyUiJobs: []
+    comfyUiJobs: [],
   };
 }
 
-function record(id: string, contentType: string, filename: string, payload: string = 'payload'): IMediaRecord {
+function record(
+  id: string,
+  contentType: string,
+  filename: string,
+  payload: string = 'payload'
+): IMediaRecord {
   return {
     id,
     filename,
     contentType,
     bytes: Buffer.from(payload),
     sourceTool: 'test',
-    sourceDetail: {}
+    sourceDetail: {},
   };
 }
 
@@ -60,10 +79,16 @@ describe('LlmAnalyzeMediaTool', (): void => {
   it('analyzes a legacy media_id image record with a single interpretMedia call', async (): Promise<void> => {
     const { services, interpretMedia } = makeAnalyzeServices();
     const context = makeContext();
-    context.mediaRegistry.set('img1', record('img1', 'image/png', 'shot.png', 'PNGDATA'));
+    context.mediaRegistry.set(
+      'img1',
+      record('img1', 'image/png', 'shot.png', 'PNGDATA')
+    );
     const tool = new LlmAnalyzeMediaTool(services);
 
-    const result = await tool.execute({ media_id: 'img1', prompt: 'What is this?' }, context);
+    const result = await tool.execute(
+      { media_id: 'img1', prompt: 'What is this?' },
+      context
+    );
 
     expect(result.ok).toBe(true);
     expect(result.content).toBe('Analysis result.');
@@ -78,8 +103,14 @@ describe('LlmAnalyzeMediaTool', (): void => {
   it('analyzes multiple media_ids on a single interpretMedia call with the default prompt', async (): Promise<void> => {
     const { services, interpretMedia } = makeAnalyzeServices();
     const context = makeContext();
-    context.mediaRegistry.set('img1', record('img1', 'image/png', 'a.png', 'ONE'));
-    context.mediaRegistry.set('img2', record('img2', 'image/png', 'b.png', 'TWO'));
+    context.mediaRegistry.set(
+      'img1',
+      record('img1', 'image/png', 'a.png', 'ONE')
+    );
+    context.mediaRegistry.set(
+      'img2',
+      record('img2', 'image/png', 'b.png', 'TWO')
+    );
     const tool = new LlmAnalyzeMediaTool(services);
 
     const result = await tool.execute({ media_ids: ['img1', 'img2'] }, context);
@@ -89,7 +120,7 @@ describe('LlmAnalyzeMediaTool', (): void => {
     expect(interpretMedia).toHaveBeenCalledWith(
       [
         { kind: 'image', data: Buffer.from('ONE').toString('base64') },
-        { kind: 'image', data: Buffer.from('TWO').toString('base64') }
+        { kind: 'image', data: Buffer.from('TWO').toString('base64') },
       ],
       'Describe each media record concisely and factually, then compare them. Plain text.',
       undefined
@@ -97,44 +128,86 @@ describe('LlmAnalyzeMediaTool', (): void => {
   });
 
   it('gates every distinct modality and sends one mixed-kind request', async (): Promise<void> => {
-    const { services, interpretMedia, hasInputModality } = makeAnalyzeServices();
+    const { services, interpretMedia, hasInputModality } =
+      makeAnalyzeServices();
     const context = makeContext();
     context.mediaRegistry.set('img', record('img', 'image/png', 'a.png', 'A'));
-    context.mediaRegistry.set('vid', record('vid', 'video/mp4', 'clip.mp4', 'V'));
-    context.mediaRegistry.set('snd', record('snd', 'audio/mpeg', 'song.mp3', 'S'));
+    context.mediaRegistry.set(
+      'vid',
+      record('vid', 'video/mp4', 'clip.mp4', 'V')
+    );
+    context.mediaRegistry.set(
+      'snd',
+      record('snd', 'audio/mpeg', 'song.mp3', 'S')
+    );
     const tool = new LlmAnalyzeMediaTool(services);
 
-    const result = await tool.execute({ media_ids: ['img', 'vid', 'snd'], prompt: 'Describe all.' }, context);
+    const result = await tool.execute(
+      { media_ids: ['img', 'vid', 'snd'], prompt: 'Describe all.' },
+      context
+    );
 
     expect(result.ok).toBe(true);
     expect(hasInputModality).toHaveBeenCalledTimes(3);
-    expect(hasInputModality).toHaveBeenCalledWith('pool-model', LlmModality.Image);
-    expect(hasInputModality).toHaveBeenCalledWith('pool-model', LlmModality.Video);
-    expect(hasInputModality).toHaveBeenCalledWith('pool-model', LlmModality.Audio);
+    expect(hasInputModality).toHaveBeenCalledWith(
+      'pool-model',
+      LlmModality.Image
+    );
+    expect(hasInputModality).toHaveBeenCalledWith(
+      'pool-model',
+      LlmModality.Video
+    );
+    expect(hasInputModality).toHaveBeenCalledWith(
+      'pool-model',
+      LlmModality.Audio
+    );
     expect(interpretMedia).toHaveBeenCalledTimes(1);
-    const segments = interpretMedia.mock.calls[0]?.[0] as Array<{ kind: string; mediaType?: string }>;
+    const segments = interpretMedia.mock.calls[0]?.[0] as Array<{
+      kind: string;
+      mediaType?: string;
+    }>;
     expect(segments).toHaveLength(3);
-    expect(segments[0]).toEqual({ kind: 'image', data: Buffer.from('A').toString('base64') });
-    expect(segments[1]).toEqual({ kind: 'video', data: Buffer.from('V').toString('base64'), mediaType: 'video/mp4' });
+    expect(segments[0]).toEqual({
+      kind: 'image',
+      data: Buffer.from('A').toString('base64'),
+    });
+    expect(segments[1]).toEqual({
+      kind: 'video',
+      data: Buffer.from('V').toString('base64'),
+      mediaType: 'video/mp4',
+    });
     expect(segments[2]?.kind).toBe('audio-mp3');
   });
 
   it('rejects an audio record when the resolved model lacks audio input, naming capable models from config', async (): Promise<void> => {
     const { services, interpretMedia, hasInputModality } = makeAnalyzeServices(
       [
-        { name: 'qwen', inputModalities: [LlmModality.Image], outputModalities: [LlmModality.Text] },
-        { name: 'whisper', inputModalities: [LlmModality.Audio], outputModalities: [LlmModality.Text] }
+        {
+          name: 'qwen',
+          inputModalities: [LlmModality.Image],
+          outputModalities: [LlmModality.Text],
+        },
+        {
+          name: 'whisper',
+          inputModalities: [LlmModality.Audio],
+          outputModalities: [LlmModality.Text],
+        },
       ],
       'qwen'
     );
     const context = makeContext();
-    context.mediaRegistry.set('snd', record('snd', 'audio/mpeg', 'song.mp3', 'S'));
+    context.mediaRegistry.set(
+      'snd',
+      record('snd', 'audio/mpeg', 'song.mp3', 'S')
+    );
     const tool = new LlmAnalyzeMediaTool(services);
 
     const result = await tool.execute({ media_ids: ['snd'] }, context);
 
     expect(result.ok).toBe(false);
-    expect(result.content).toContain("Model 'qwen' does not accept audio input.");
+    expect(result.content).toContain(
+      "Model 'qwen' does not accept audio input."
+    );
     expect(result.content).toContain('Models declaring audio input:');
     expect(result.content).toContain('whisper');
     expect(interpretMedia).not.toHaveBeenCalled();
@@ -151,22 +224,43 @@ describe('LlmAnalyzeMediaTool', (): void => {
     context.mediaRegistry.set('v1', record('v1', 'video/mp4', 'e.mp4'));
     const tool = new LlmAnalyzeMediaTool(services);
 
-    const result = await tool.execute({ media_ids: ['w1', 'w2', 'w3', 'm1', 'v1'], prompt: 'List.' }, context);
+    const result = await tool.execute(
+      { media_ids: ['w1', 'w2', 'w3', 'm1', 'v1'], prompt: 'List.' },
+      context
+    );
 
     expect(result.ok).toBe(true);
     expect(interpretMedia).toHaveBeenCalledTimes(1);
-    const segments = interpretMedia.mock.calls[0]?.[0] as Array<{ kind: string; mediaType?: string }>;
-    expect(segments.map(segment => segment.kind)).toEqual(['audio-wav', 'audio-wav', 'audio-wav', 'audio-mp3', 'video']);
-    expect(segments[4]).toMatchObject({ kind: 'video', mediaType: 'video/mp4' });
+    const segments = interpretMedia.mock.calls[0]?.[0] as Array<{
+      kind: string;
+      mediaType?: string;
+    }>;
+    expect(segments.map((segment) => segment.kind)).toEqual([
+      'audio-wav',
+      'audio-wav',
+      'audio-wav',
+      'audio-mp3',
+      'video',
+    ]);
+    expect(segments[4]).toMatchObject({
+      kind: 'video',
+      mediaType: 'video/mp4',
+    });
   });
 
   it('derives the audio segment kind from the filename for octet-stream records', async (): Promise<void> => {
     const { services, interpretMedia } = makeAnalyzeServices();
     const context = makeContext();
-    context.mediaRegistry.set('song', record('song', 'application/octet-stream', 'song.wav'));
+    context.mediaRegistry.set(
+      'song',
+      record('song', 'application/octet-stream', 'song.wav')
+    );
     const tool = new LlmAnalyzeMediaTool(services);
 
-    const result = await tool.execute({ media_ids: ['song'], prompt: 'Listen.' }, context);
+    const result = await tool.execute(
+      { media_ids: ['song'], prompt: 'Listen.' },
+      context
+    );
 
     expect(result.ok).toBe(true);
     expect(interpretMedia).toHaveBeenCalledWith(
@@ -177,15 +271,24 @@ describe('LlmAnalyzeMediaTool', (): void => {
   });
 
   it('rejects a record whose content type maps to no model segment', async (): Promise<void> => {
-    const { services, interpretMedia, hasInputModality } = makeAnalyzeServices();
+    const { services, interpretMedia, hasInputModality } =
+      makeAnalyzeServices();
     const context = makeContext();
-    context.mediaRegistry.set('txt1', record('txt1', 'text/plain', 'notes.txt'));
+    context.mediaRegistry.set(
+      'txt1',
+      record('txt1', 'text/plain', 'notes.txt')
+    );
     const tool = new LlmAnalyzeMediaTool(services);
 
-    const result = await tool.execute({ media_ids: ['txt1'], prompt: 'x' }, context);
+    const result = await tool.execute(
+      { media_ids: ['txt1'], prompt: 'x' },
+      context
+    );
 
     expect(result.ok).toBe(false);
-    expect(result.content).toBe("Media 'txt1' (text/plain, notes.txt) does not map to a model input segment; regenerate or convert it.");
+    expect(result.content).toBe(
+      "Media 'txt1' (text/plain, notes.txt) does not map to a model input segment; regenerate or convert it."
+    );
     expect(interpretMedia).not.toHaveBeenCalled();
     expect(hasInputModality).not.toHaveBeenCalled();
   });
@@ -194,10 +297,15 @@ describe('LlmAnalyzeMediaTool', (): void => {
     const { services, interpretMedia } = makeAnalyzeServices();
     const tool = new LlmAnalyzeMediaTool(services);
 
-    const result = await tool.execute({ media_ids: ['ghost'], prompt: 'x' }, makeContext());
+    const result = await tool.execute(
+      { media_ids: ['ghost'], prompt: 'x' },
+      makeContext()
+    );
 
     expect(result.ok).toBe(false);
-    expect(result.content).toBe("Media id 'ghost' is not registered in this session.");
+    expect(result.content).toBe(
+      "Media id 'ghost' is not registered in this session."
+    );
     expect(interpretMedia).not.toHaveBeenCalled();
   });
 
@@ -219,56 +327,89 @@ describe('LlmAnalyzeMediaTool', (): void => {
 
   it('routes the model override through the options bag after validation', async (): Promise<void> => {
     const { services, interpretMedia } = makeAnalyzeServices([
-      { name: 'vision-model', inputModalities: [LlmModality.Image], outputModalities: [LlmModality.Text] }
+      {
+        name: 'vision-model',
+        inputModalities: [LlmModality.Image],
+        outputModalities: [LlmModality.Text],
+      },
     ]);
     const context = makeContext();
     context.mediaRegistry.set('img', record('img', 'image/png', 'shot.png'));
     const tool = new LlmAnalyzeMediaTool(services);
 
-    const analyzed = await tool.execute({ media_ids: ['img'], prompt: 'Look.', model: 'vision-model' }, context);
+    const analyzed = await tool.execute(
+      { media_ids: ['img'], prompt: 'Look.', model: 'vision-model' },
+      context
+    );
     expect(analyzed.ok).toBe(true);
     expect(interpretMedia).toHaveBeenCalledTimes(1);
     const options = interpretMedia.mock.calls[0]?.[2];
     expect(options).toEqual({ model: 'vision-model' });
 
-    const invalid = await tool.execute({ media_ids: ['img'], prompt: 'Look.', model: 'ghost' }, context);
+    const invalid = await tool.execute(
+      { media_ids: ['img'], prompt: 'Look.', model: 'ghost' },
+      context
+    );
     expect(invalid.ok).toBe(false);
-    expect(invalid.content).toBe("Model 'ghost' was not found on any configured host.");
+    expect(invalid.content).toBe(
+      "Model 'ghost' was not found on any configured host."
+    );
     expect(interpretMedia).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('LlmSubagentTool', (): void => {
-  function makeSubagentServices(poolModel: string = 'pool-model', configs: ILlmModel[] = []): {
+  function makeSubagentServices(
+    poolModel: string = 'pool-model',
+    configs: ILlmModel[] = []
+  ): {
     services: ReturnType<typeof createMockServiceContainer>;
     generate: jest.Mock;
   } {
     const services = createMockServiceContainer();
     services.configurationService.llmHosts = [];
-    services.configurationService.llmModels = configs.map(config => config.name);
+    services.configurationService.llmModels = configs.map(
+      (config) => config.name
+    );
     services.configurationService.llmModelConfigs = configs;
 
     const generate = jest.fn(
-      (_prompt: string, _temperature: number | undefined, _options?: Record<string, unknown>): Promise<{ response: { content: string } }> =>
+      (
+        _prompt: string,
+        _temperature: number | undefined,
+        _options?: Record<string, unknown>
+      ): Promise<{ response: { content: string } }> =>
         Promise.resolve({ response: { content: 'Subagent answer.' } })
     );
-    services.llmClient = { model: poolModel, generate } as unknown as ILlmClient;
+    services.llmClient = {
+      model: poolModel,
+      generate,
+    } as unknown as ILlmClient;
 
     return { services, generate };
   }
 
   it('routes a validated pool-model override through the options bag', async (): Promise<void> => {
     const { services, generate } = makeSubagentServices('pool-model', [
-      { name: 'vision-model', inputModalities: [LlmModality.Text], outputModalities: [LlmModality.Text] }
+      {
+        name: 'vision-model',
+        inputModalities: [LlmModality.Text],
+        outputModalities: [LlmModality.Text],
+      },
     ]);
     const tool = new LlmSubagentTool(services);
 
-    const result = await tool.execute({ prompt: 'Summarize.', model: 'vision-model' }, makeContext());
+    const result = await tool.execute(
+      { prompt: 'Summarize.', model: 'vision-model' },
+      makeContext()
+    );
 
     expect(result.ok).toBe(true);
     expect(result.content).toBe('Subagent answer.');
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate).toHaveBeenCalledWith('Summarize.', undefined, { model: 'vision-model' });
+    expect(generate).toHaveBeenCalledWith('Summarize.', undefined, {
+      model: 'vision-model',
+    });
   });
 
   it('keeps the pool model when no override is given', async (): Promise<void> => {
@@ -278,23 +419,34 @@ describe('LlmSubagentTool', (): void => {
     const result = await tool.execute({ prompt: 'Summarize.' }, makeContext());
 
     expect(result.ok).toBe(true);
-    expect(generate).toHaveBeenCalledWith('Summarize.', undefined, { model: undefined });
+    expect(generate).toHaveBeenCalledWith('Summarize.', undefined, {
+      model: undefined,
+    });
   });
 
   it('rejects an off-catalog override with the existing error string', async (): Promise<void> => {
     const { services, generate } = makeSubagentServices();
     const tool = new LlmSubagentTool(services);
 
-    const result = await tool.execute({ prompt: 'Summarize.', model: 'ghost-model' }, makeContext());
+    const result = await tool.execute(
+      { prompt: 'Summarize.', model: 'ghost-model' },
+      makeContext()
+    );
 
     expect(result.ok).toBe(false);
-    expect(result.content).toBe("Model 'ghost-model' was not found on any configured host.");
+    expect(result.content).toBe(
+      "Model 'ghost-model' was not found on any configured host."
+    );
     expect(generate).not.toHaveBeenCalled();
   });
 
   it('skips the catalog probe for pool-model names', async (): Promise<void> => {
     const { services } = makeSubagentServices('pool-model', [
-      { name: 'pool-model', inputModalities: [LlmModality.Text], outputModalities: [LlmModality.Text] }
+      {
+        name: 'pool-model',
+        inputModalities: [LlmModality.Text],
+        outputModalities: [LlmModality.Text],
+      },
     ]);
     const tool = new LlmSubagentTool(services);
     const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(() => {
@@ -302,7 +454,10 @@ describe('LlmSubagentTool', (): void => {
     });
 
     try {
-      const result = await tool.execute({ prompt: 'Summarize.', model: 'pool-model' }, makeContext());
+      const result = await tool.execute(
+        { prompt: 'Summarize.', model: 'pool-model' },
+        makeContext()
+      );
 
       expect(result.ok).toBe(true);
       expect(result.content).toBe('Subagent answer.');

@@ -4,7 +4,14 @@
 // messages dispatch to AgentLoopTask; typing; passive memory embedding
 // reused; /memory slash command registration stays mode-agnostic.
 
-import { Attachment, Client as DiscordClient, Events, Message as DiscordMessage, MessageReaction, TextChannel } from 'discord.js';
+import {
+  Attachment,
+  Client as DiscordClient,
+  Events,
+  Message as DiscordMessage,
+  MessageReaction,
+  TextChannel,
+} from 'discord.js';
 
 import { AgentLoopTask } from '../../../agent/AgentLoopTask.js';
 import { IConfigurationService } from '../../../environment-settings/IConfigurationService.js';
@@ -30,10 +37,18 @@ export class GenerativeAgentChatClient extends BaseDiscordClient {
 
   readonly #configurationService: IConfigurationService;
   readonly #discordClient: DiscordClient;
-  readonly #contextMessageFactory: IContextMessageFactory<DiscordMessage, LlmMessage>;
+  readonly #contextMessageFactory: IContextMessageFactory<
+    DiscordMessage,
+    LlmMessage
+  >;
   readonly #contextService: IContextService<DiscordMessage, LlmMessage>;
   readonly #typingService: ITypingService;
-  readonly #replyService: IReplyService<DiscordMessage, MessageReaction, Attachment, DiscordMessage>;
+  readonly #replyService: IReplyService<
+    DiscordMessage,
+    MessageReaction,
+    Attachment,
+    DiscordMessage
+  >;
   readonly #taskQueue: ITaskQueue;
   readonly #memoryService: IMemoryService;
   readonly #llmChatMessageFactory: ILlmChatMessageFactory<DiscordMessage>;
@@ -46,31 +61,55 @@ export class GenerativeAgentChatClient extends BaseDiscordClient {
 
     this.#services = services;
     this.#configurationService = services.configurationService;
-    this.#contextMessageFactory = services.getContextMessageFactory<DiscordMessage, LlmMessage>();
-    this.#contextService = services.getContextService<DiscordMessage, LlmMessage>();
+    this.#contextMessageFactory = services.getContextMessageFactory<
+      DiscordMessage,
+      LlmMessage
+    >();
+    this.#contextService = services.getContextService<
+      DiscordMessage,
+      LlmMessage
+    >();
     this.#discordClient = services.discordClient;
     this.#typingService = services.typingService;
     this.#replyService = services.getReplyService();
     this.#taskQueue = services.taskQueue;
     this.#memoryService = services.getMemoryService();
-    this.#llmChatMessageFactory = services.getLlmChatMessageFactory<DiscordMessage>();
+    this.#llmChatMessageFactory =
+      services.getLlmChatMessageFactory<DiscordMessage>();
     this.#featureService = services.featureService;
     this.#attachmentService = new DiscordAttachmentService();
 
     const systemPrompt = this.#configurationService.llmSystemPrompt;
-    this.#contextService.addContext([this.#contextMessageFactory.fromSystemPrompt(systemPrompt, null, true)]);
+    this.#contextService.addContext([
+      this.#contextMessageFactory.fromSystemPrompt(systemPrompt, null, true),
+    ]);
 
     this.#registerEvents();
   }
 
   #registerEvents(): void {
-    this.#discordClient.once(Events.ClientReady, (event) => void this.onClientReady.call(this, event));
-    this.#discordClient.on(Events.MessageCreate, (message) => void this.#onMessageCreate.call(this, message));
-    this.#discordClient.on(Events.InteractionCreate, (interaction) => void this.#onSlashCommand.call(this, interaction as import('discord.js').ChatInputCommandInteraction));
+    this.#discordClient.once(
+      Events.ClientReady,
+      (event) => void this.onClientReady.call(this, event)
+    );
+    this.#discordClient.on(
+      Events.MessageCreate,
+      (message) => void this.#onMessageCreate.call(this, message)
+    );
+    this.#discordClient.on(
+      Events.InteractionCreate,
+      (interaction) =>
+        void this.#onSlashCommand.call(
+          this,
+          interaction as import('discord.js').ChatInputCommandInteraction
+        )
+    );
   }
 
   async #onMessageCreate(message: DiscordMessage): Promise<void> {
-    this.logger.info(`Discord message created. ${message.author.displayName} (${message.author.username}): "${message.content}"`);
+    this.logger.info(
+      `Discord message created. ${message.author.displayName} (${message.author.username}): "${message.content}"`
+    );
 
     this.#storeMessagePassively(message);
 
@@ -78,16 +117,31 @@ export class GenerativeAgentChatClient extends BaseDiscordClient {
       return;
     }
 
-    if (message.guildId !== null
-      && !this.#cachedChannelIds.some(id => id === message.channelId)) {
-      if (message.channel instanceof TextChannel && message.channel.topic !== null && message.channel.topic.length > 0) {
-        this.#contextService.addContext([this.#contextMessageFactory.fromSystemPrompt(message.channel.topic, message.channelId, false)]);
+    if (
+      message.guildId !== null &&
+      !this.#cachedChannelIds.some((id) => id === message.channelId)
+    ) {
+      if (
+        message.channel instanceof TextChannel &&
+        message.channel.topic !== null &&
+        message.channel.topic.length > 0
+      ) {
+        this.#contextService.addContext([
+          this.#contextMessageFactory.fromSystemPrompt(
+            message.channel.topic,
+            message.channelId,
+            false
+          ),
+        ]);
       }
       this.#cachedChannelIds.push(message.channelId);
     }
 
     this.logger.info('Dispatching agent task...');
-    const agentTask = new AgentLoopTask(this.#services, message) as BaseTask<unknown>;
+    const agentTask = new AgentLoopTask(
+      this.#services,
+      message
+    ) as BaseTask<unknown>;
     this.#taskQueue.add(agentTask);
     await this.#typingService.startTyping(message);
   }
@@ -107,18 +161,25 @@ export class GenerativeAgentChatClient extends BaseDiscordClient {
       return;
     }
 
-    if (this.#configurationService.discordChannelsDisallowed.includes(message.channel.id)) {
+    if (
+      this.#configurationService.discordChannelsDisallowed.includes(
+        message.channel.id
+      )
+    ) {
       return;
     }
 
-    if (this.#configurationService.discordChannels.length > 0
-      && !this.#configurationService.discordChannels.includes(message.channel.id)) {
+    if (
+      this.#configurationService.discordChannels.length > 0 &&
+      !this.#configurationService.discordChannels.includes(message.channel.id)
+    ) {
       return;
     }
 
     const hasText = message.content.trim().length > 0;
-    const hasImages = this.#featureService.hasFeature(SupportedFeature.Vision)
-      && this.#attachmentService.getImageAttachments(message).length > 0;
+    const hasImages =
+      this.#featureService.hasFeature(SupportedFeature.Vision) &&
+      this.#attachmentService.getImageAttachments(message).length > 0;
 
     if (!hasText && !hasImages) {
       return;
@@ -129,17 +190,25 @@ export class GenerativeAgentChatClient extends BaseDiscordClient {
     this.#taskQueue.add(embedTask);
   }
 
-  async #onSlashCommand(interaction: import('discord.js').ChatInputCommandInteraction): Promise<void> {
+  async #onSlashCommand(
+    interaction: import('discord.js').ChatInputCommandInteraction
+  ): Promise<void> {
     if (!interaction.isChatInputCommand()) {
       return;
     }
 
-    this.logger.info('Beginning slash command response:', interaction.commandName);
+    this.logger.info(
+      'Beginning slash command response:',
+      interaction.commandName
+    );
 
     try {
       await interaction.deferReply();
     } catch (error) {
-      this.logger.error('An error occurred while deferring a slash command reply:', error);
+      this.logger.error(
+        'An error occurred while deferring a slash command reply:',
+        error
+      );
     }
 
     if (interaction.commandName === 'memory') {
@@ -152,7 +221,10 @@ export class GenerativeAgentChatClient extends BaseDiscordClient {
       return;
     }
 
-    this.logger.warn('An unknown slash command was passed:', interaction.commandName);
+    this.logger.warn(
+      'An unknown slash command was passed:',
+      interaction.commandName
+    );
     await interaction.editReply('Unknown command.');
   }
 }

@@ -1,4 +1,9 @@
-﻿import { Attachment, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+﻿import {
+  Attachment,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 
 import { IHttpExchange } from '../../../../../models/IHttpExchange.js';
 import { getRandomArrayEntry } from '../../../../../utilities/random-utilities.js';
@@ -20,7 +25,12 @@ import { IWorkflowService } from '../services/IWorkflowService.js';
 import { WorkflowNotFoundError } from '../WorkflowNotFoundError.js';
 import { ComfyUiBaseTask } from './ComfyUiBaseTask.js';
 
-type DiscordReplyService = IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+>;
 
 export class ComfyUiAttachmentTask extends ComfyUiBaseTask {
   readonly #workflowService: IWorkflowService;
@@ -38,7 +48,8 @@ export class ComfyUiAttachmentTask extends ComfyUiBaseTask {
   constructor(
     services: IBotServiceContainer,
     message: Message,
-    prompt: string) {
+    prompt: string
+  ) {
     super(services);
     this.logger = services.getLogger('ComfyUiAttachmentTask');
 
@@ -60,18 +71,22 @@ export class ComfyUiAttachmentTask extends ComfyUiBaseTask {
 
     const existingAttachments = [...this.#message.attachments.values()];
 
-    if (existingAttachments.length >= DiscordConstants.MaxAttachmentsPerMessage) {
-      this.logger.info('Skipping media attachment; message already has the maximum number of attachments.');
+    if (
+      existingAttachments.length >= DiscordConstants.MaxAttachmentsPerMessage
+    ) {
+      this.logger.info(
+        'Skipping media attachment; message already has the maximum number of attachments.'
+      );
       return;
     }
 
-    const workflows = this.#workflowService.workflows.filter(x =>
-      x.type.startsWith('txt2')
-      && x.type != SupportedFeature.Txt2Txt);
+    const workflows = this.#workflowService.workflows.filter(
+      (x) => x.type.startsWith('txt2') && x.type != SupportedFeature.Txt2Txt
+    );
 
     const workflow = getRandomArrayEntry(workflows);
 
-    if(workflow === null) {
+    if (workflow === null) {
       throw WorkflowNotFoundError;
     }
 
@@ -83,17 +98,26 @@ export class ComfyUiAttachmentTask extends ComfyUiBaseTask {
     renderRequest.refreshSeed();
     renderRequest.refreshDuration();
 
-    const prompt = this.#workflowService.renderWorkflow(workflow, renderRequest);
+    const prompt = this.#workflowService.renderWorkflow(
+      workflow,
+      renderRequest
+    );
     const imagesResponse = await this.#comfyUiClient.render([prompt]);
 
-    const exchange: IHttpExchange<SerializableRenderRequest[], MediaCollectionResponse> = {
+    const exchange: IHttpExchange<
+      SerializableRenderRequest[],
+      MediaCollectionResponse
+    > = {
       request: [renderRequest],
-      response: imagesResponse
+      response: imagesResponse,
     };
 
-    await this.#comfyUiReplyService.reply(this.#message,
+    await this.#comfyUiReplyService.reply(
+      this.#message,
       { content: this.#message.content, files: existingAttachments },
-      true, exchange);
+      true,
+      exchange
+    );
 
     await this.#storeImageMemory(imagesResponse);
   }
@@ -101,12 +125,14 @@ export class ComfyUiAttachmentTask extends ComfyUiBaseTask {
   override async postProcess(): Promise<void> {
     await super.postProcess();
 
-    if(this.taskStatus === TaskStatus.Dead) {
+    if (this.taskStatus === TaskStatus.Dead) {
       await this.#replyService.replyWithError(this.#message);
     }
   }
 
-  async #storeImageMemory(imagesResponse: MediaCollectionResponse): Promise<void> {
+  async #storeImageMemory(
+    imagesResponse: MediaCollectionResponse
+  ): Promise<void> {
     if (!this.#featureService.hasFeature(SupportedFeature.Vision)) {
       return;
     }
@@ -126,17 +152,25 @@ export class ComfyUiAttachmentTask extends ComfyUiBaseTask {
         return;
       }
 
-      const botLlmChatMessage = this.#llmChatMessageFactory.createFromLlmResponse(this.#prompt, this.#message);
+      const botLlmChatMessage =
+        this.#llmChatMessageFactory.createFromLlmResponse(
+          this.#prompt,
+          this.#message
+        );
       botLlmChatMessage.attachments = attachments;
 
       await this.#memoryService.store(botLlmChatMessage, ownerUserId);
-      this.logger.info(`Stored ${attachments.length} interpreted bot-generated image(s) as memory for user ${ownerUserId}.`);
+      this.logger.info(
+        `Stored ${attachments.length} interpreted bot-generated image(s) as memory for user ${ownerUserId}.`
+      );
     } catch (error) {
       this.logger.error('Failed to store bot-generated image memory:', error);
     }
   }
 
-  async #interpretRenderedImages(imagesResponse: MediaCollectionResponse): Promise<LlmChatMessageAttachment[]> {
+  async #interpretRenderedImages(
+    imagesResponse: MediaCollectionResponse
+  ): Promise<LlmChatMessageAttachment[]> {
     const attachments: LlmChatMessageAttachment[] = [];
     const base64Images: string[] = [];
 
@@ -155,14 +189,17 @@ export class ComfyUiAttachmentTask extends ComfyUiBaseTask {
       return attachments;
     }
 
-    const interpretation = await this.#llmClient.interpretImages(base64Images, `The bot generated this image in response to the prompt: "${this.#prompt}"`);
+    const interpretation = await this.#llmClient.interpretImages(
+      base64Images,
+      `The bot generated this image in response to the prompt: "${this.#prompt}"`
+    );
 
     for (let i = 0; i < base64Images.length; i++) {
       attachments.push({
         filename: `generated-${i}.png`,
         url: '',
         type: 'image',
-        interpretation
+        interpretation,
       });
     }
 
@@ -178,7 +215,10 @@ export class ComfyUiAttachmentTask extends ComfyUiBaseTask {
       const reference = await this.#message.fetchReference();
       return reference.author.id;
     } catch (error) {
-      this.logger.warn('Failed to resolve the triggering message author; bot image memory will not be stored.', error);
+      this.logger.warn(
+        'Failed to resolve the triggering message author; bot image memory will not be stored.',
+        error
+      );
       return null;
     }
   }

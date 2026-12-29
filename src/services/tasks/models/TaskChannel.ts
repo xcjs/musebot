@@ -22,7 +22,9 @@ export class TaskChannel {
   }
 
   get isActive(): boolean {
-    const numBusyTasks = this.#queue.filter(x => x.taskStatus === TaskStatus.Busy).length;
+    const numBusyTasks = this.#queue.filter(
+      (x) => x.taskStatus === TaskStatus.Busy
+    ).length;
     return numBusyTasks > 0;
   }
 
@@ -45,16 +47,21 @@ export class TaskChannel {
   }
 
   cleanQueue(): void {
-    this.#logger.info(`Removing completed or dead entries from the ${this.#name} channel...`);
+    this.#logger.info(
+      `Removing completed or dead entries from the ${this.#name} channel...`
+    );
 
-    if(this.hasTasks && this.#postProcessor === null) {
+    if (this.hasTasks && this.#postProcessor === null) {
       this.#postProcessor = this.#services.getTaskChannelPostProcessor(
-        this.#queue[0].taskChannel);
+        this.#queue[0].taskChannel
+      );
     }
 
-    const incompleteTasks = this.#queue.filter(task => {
-      if (task.taskStatus === TaskStatus.Idle
-        || task.taskStatus === TaskStatus.Busy) {
+    const incompleteTasks = this.#queue.filter((task) => {
+      if (
+        task.taskStatus === TaskStatus.Idle ||
+        task.taskStatus === TaskStatus.Busy
+      ) {
         return task;
       }
     });
@@ -62,7 +69,7 @@ export class TaskChannel {
     incompleteTasks.sort((a, b) => this.#compareTasks(a, b));
     this.#queue = incompleteTasks;
 
-    if(!this.hasTasks && this.#postProcessor !== null) {
+    if (!this.hasTasks && this.#postProcessor !== null) {
       void this.#postProcessor.postProcess();
     }
   }

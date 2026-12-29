@@ -6,7 +6,7 @@ export interface IReplyService<
   MessageType,
   ReactionType,
   AttachmentType,
-  InteractionType
+  InteractionType,
 > {
   shouldReply(message: MessageType, reaction: ReactionType | null): boolean;
 
@@ -28,7 +28,10 @@ export interface IReplyService<
 
   getAttachments(interaction: InteractionType): AttachmentType[];
 
-  getAttachmentsByType(interaction: InteractionType, contentTypes: ContentType[] | undefined): AttachmentType[];
+  getAttachmentsByType(
+    interaction: InteractionType,
+    contentTypes: ContentType[] | undefined
+  ): AttachmentType[];
 
   getAudioAttachments(interaction: InteractionType): AttachmentType[];
 
@@ -38,7 +41,10 @@ export interface IReplyService<
 
   getJsonAttachments(interaction: InteractionType): AttachmentType[];
 
-  getAttachmentsByName(interaction: InteractionType, name: string): AttachmentType[];
+  getAttachmentsByName(
+    interaction: InteractionType,
+    name: string
+  ): AttachmentType[];
 
   getAttachedImagesAsBase64(interaction: InteractionType): Promise<string[]>;
 }

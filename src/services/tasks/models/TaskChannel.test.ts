@@ -1,6 +1,11 @@
 ﻿import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { createMockLogger, createMockPostProcessor, createMockServiceContainer, MockContainer } from '../../../test-utils/mockBotServiceContainer.js';
+import {
+  createMockLogger,
+  createMockPostProcessor,
+  createMockServiceContainer,
+  MockContainer,
+} from '../../../test-utils/mockBotServiceContainer.js';
 import type { ILogger } from '../../ILogger.js';
 import type { ITaskChannelPostProcessor } from '../../parallelization/ITaskChannelPostProcessor.js';
 import { TaskPriority } from '../enums/TaskPriority.js';
@@ -23,7 +28,8 @@ class MockTask extends BaseTask<unknown> {
     super(services);
     this.#taskChannelName = taskChannelName;
     this.#processMock = processMock ?? ((): Promise<void> => Promise.resolve());
-    this.#postProcessMock = postProcessMock ?? ((): Promise<void> => Promise.resolve());
+    this.#postProcessMock =
+      postProcessMock ?? ((): Promise<void> => Promise.resolve());
   }
 
   get taskChannel(): string {
@@ -64,7 +70,6 @@ describe('TaskChannel', () => {
     it('should log channel creation', (): void => {
       new TaskChannel(mockServices, 'myChannel');
 
-             
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.stringContaining('myChannel')
       );
@@ -227,8 +232,12 @@ describe('TaskChannel', () => {
       const task1 = new MockTask(mockServices, 'testChannel');
       const task2 = new MockTask(mockServices, 'testChannel');
 
-      Object.defineProperty(task1, 'createdTime', { value: new Date('2024-01-02') });
-      Object.defineProperty(task2, 'createdTime', { value: new Date('2024-01-01') });
+      Object.defineProperty(task1, 'createdTime', {
+        value: new Date('2024-01-02'),
+      });
+      Object.defineProperty(task2, 'createdTime', {
+        value: new Date('2024-01-01'),
+      });
 
       channel.queue.push(task1, task2);
       channel.cleanQueue();
@@ -242,9 +251,15 @@ describe('TaskChannel', () => {
       const backgroundTask = new MockTask(mockServices, 'testChannel');
       const normalTask = new MockTask(mockServices, 'testChannel');
 
-      Object.defineProperty(backgroundTask, 'taskPriority', { value: TaskPriority.Background });
-      Object.defineProperty(backgroundTask, 'createdTime', { value: new Date('2024-01-01') });
-      Object.defineProperty(normalTask, 'createdTime', { value: new Date('2024-01-02') });
+      Object.defineProperty(backgroundTask, 'taskPriority', {
+        value: TaskPriority.Background,
+      });
+      Object.defineProperty(backgroundTask, 'createdTime', {
+        value: new Date('2024-01-01'),
+      });
+      Object.defineProperty(normalTask, 'createdTime', {
+        value: new Date('2024-01-02'),
+      });
 
       channel.queue.push(backgroundTask, normalTask);
       channel.cleanQueue();
@@ -261,7 +276,6 @@ describe('TaskChannel', () => {
       channel.queue.push(task);
       channel.cleanQueue();
 
-             
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.stringContaining('Removing completed or dead entries')
       );
@@ -275,9 +289,8 @@ describe('TaskChannel', () => {
       channel.queue.push(task);
       channel.cleanQueue();
 
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await new Promise((resolve) => setTimeout(resolve, 10));
 
-             
       expect(mockPostProcessor.postProcess).toHaveBeenCalled();
     });
 
@@ -288,7 +301,6 @@ describe('TaskChannel', () => {
       channel.queue.push(task);
       channel.cleanQueue();
 
-             
       expect(mockPostProcessor.postProcess).not.toHaveBeenCalled();
     });
   });

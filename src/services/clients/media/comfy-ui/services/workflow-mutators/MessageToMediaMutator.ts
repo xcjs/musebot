@@ -1,8 +1,15 @@
-﻿import { Attachment, AttachmentBuilder, ButtonInteraction, Message, MessageReaction, MessageType } from 'discord.js';
+﻿import {
+  Attachment,
+  AttachmentBuilder,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+  MessageType,
+} from 'discord.js';
 
 import { BotInteraction } from '../../../../../../enums/BotInteraction.js';
 import { SupportedFeature } from '../../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../IBotServiceContainer.js';
 import { IReplyService } from '../../../../chat/IReplyService.js';
 import { IWorkflow } from '../../models/IWorkflow.js';
 import { SerializableRenderRequest } from '../../models/SerializableRenderRequest.js';
@@ -17,7 +24,7 @@ export class MessageToMediaMutator implements IWorkflowMutator {
     return [
       SupportedFeature.Txt2Audio,
       SupportedFeature.Txt2Img,
-      SupportedFeature.Txt2Vid
+      SupportedFeature.Txt2Vid,
     ];
   }
 
@@ -29,7 +36,12 @@ export class MessageToMediaMutator implements IWorkflowMutator {
     return [];
   }
 
-  readonly #replyService: IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+  readonly #replyService: IReplyService<
+    Message,
+    MessageReaction,
+    Attachment,
+    Message | ButtonInteraction
+  >;
 
   #contentMessage = '';
 
@@ -37,15 +49,20 @@ export class MessageToMediaMutator implements IWorkflowMutator {
     this.#replyService = services.getReplyService();
   }
 
-  async mutate(renderRequest: SerializableRenderRequest, interaction: Message, workflow: IWorkflow): Promise<SerializableRenderRequest> {
+  async mutate(
+    renderRequest: SerializableRenderRequest,
+    interaction: Message,
+    workflow: IWorkflow
+  ): Promise<SerializableRenderRequest> {
     let prompt = this.#replyService.getMessageWithoutBotMentions(interaction);
     const userMention = `${interaction.member?.user.toString() || 'You'}`;
     this.#contentMessage = `${userMention} generated \`${prompt}\``;
 
-    if(interaction.type === MessageType.Reply) {
-      const previousMessage = await this.#replyService.getPreviousMessage(interaction);
+    if (interaction.type === MessageType.Reply) {
+      const previousMessage =
+        await this.#replyService.getPreviousMessage(interaction);
 
-      if(previousMessage !== null) {
+      if (previousMessage !== null) {
         const priorPrompt = this.#replyService.extractPrompt(previousMessage);
         prompt = `${priorPrompt} ${interaction.content}`.trim();
         this.#contentMessage = `${userMention} generated \`${priorPrompt}\` as \`${prompt}\``;

@@ -52,7 +52,10 @@ export class Logger implements ILogger {
     }
 
     if (args.length > 0) {
-      console.debug(this.#formatMessage(message), ...(this.isDebug ? args : this.#jsonifyArgs(args)));
+      console.debug(
+        this.#formatMessage(message),
+        ...(this.isDebug ? args : this.#jsonifyArgs(args))
+      );
     } else {
       console.debug(this.#formatMessage(message));
     }
@@ -60,7 +63,10 @@ export class Logger implements ILogger {
 
   info(message: string, ...args: unknown[]): void {
     if (args.length > 0) {
-      console.info(this.#formatMessage(message), ...(this.isDebug ? args : this.#jsonifyArgs(args)))
+      console.info(
+        this.#formatMessage(message),
+        ...(this.isDebug ? args : this.#jsonifyArgs(args))
+      );
     } else {
       console.info(this.#formatMessage(message));
     }
@@ -68,7 +74,10 @@ export class Logger implements ILogger {
 
   success(message: string, ...args: unknown[]): void {
     if (args.length > 0) {
-      console.log(this.#formatMessage(message), ...(this.isDebug ? args : this.#jsonifyArgs(args)))
+      console.log(
+        this.#formatMessage(message),
+        ...(this.isDebug ? args : this.#jsonifyArgs(args))
+      );
     } else {
       console.log(this.#formatMessage(message));
     }
@@ -76,7 +85,10 @@ export class Logger implements ILogger {
 
   warn(message: string, ...args: unknown[]): void {
     if (args.length > 0) {
-      console.warn(this.#formatMessage(message), ...(this.isDebug ? args : this.#jsonifyArgs(args)))
+      console.warn(
+        this.#formatMessage(message),
+        ...(this.isDebug ? args : this.#jsonifyArgs(args))
+      );
     } else {
       console.warn(this.#formatMessage(message));
     }
@@ -84,7 +96,10 @@ export class Logger implements ILogger {
 
   error(message: string, ...args: unknown[]): void {
     if (args.length > 0) {
-      console.error(this.#formatMessage(message), ...(this.isDebug ? args : this.#jsonifyArgs(args)))
+      console.error(
+        this.#formatMessage(message),
+        ...(this.isDebug ? args : this.#jsonifyArgs(args))
+      );
     } else {
       console.error(this.#formatMessage(message));
     }
@@ -92,14 +107,17 @@ export class Logger implements ILogger {
 
   fatal(message: string, ...args: unknown[]): void {
     if (args.length > 0) {
-      console.error(this.#formatMessage(message), ...(this.isDebug ? args : this.#jsonifyArgs(args)))
+      console.error(
+        this.#formatMessage(message),
+        ...(this.isDebug ? args : this.#jsonifyArgs(args))
+      );
     } else {
       console.error(this.#formatMessage(message));
     }
   }
 
   #formatMessage(message: string): string {
-    return `${this.prefix}${message}`
+    return `${this.prefix}${message}`;
   }
 
   #jsonifyArgs(args: unknown[]): string[] {

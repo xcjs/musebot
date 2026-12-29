@@ -15,24 +15,35 @@ export class RestartCommandHandler {
   readonly #restart: () => void;
   readonly #scheduleRestart: (callback: () => void, delayMs: number) => void;
 
-  constructor(services: IBotServiceContainer, options: IRestartCommandHandlerOptions = {}) {
+  constructor(
+    services: IBotServiceContainer,
+    options: IRestartCommandHandlerOptions = {}
+  ) {
     this.#logger = services.getLogger('RestartCommandHandler');
-    this.#restart = options.restart ?? ((): void => {
-      process.exit(0);
-    });
-    this.#scheduleRestart = options.scheduleRestart ?? ((callback: () => void, delayMs: number): void => {
-      setTimeout(callback, delayMs);
-    });
+    this.#restart =
+      options.restart ??
+      ((): void => {
+        process.exit(0);
+      });
+    this.#scheduleRestart =
+      options.scheduleRestart ??
+      ((callback: () => void, delayMs: number): void => {
+        setTimeout(callback, delayMs);
+      });
   }
 
   async handle(interaction: ChatInputCommandInteraction): Promise<void> {
     if (!this.#canRestart(interaction)) {
-      await interaction.editReply('Only the server owner or an administrator can restart Musebot.');
+      await interaction.editReply(
+        'Only the server owner or an administrator can restart Musebot.'
+      );
       return;
     }
 
     await interaction.editReply('Restarting Musebot...');
-    this.#logger.info(`Restart requested by user ${interaction.user.id} in guild ${interaction.guildId ?? 'unknown'}.`);
+    this.#logger.info(
+      `Restart requested by user ${interaction.user.id} in guild ${interaction.guildId ?? 'unknown'}.`
+    );
     this.#scheduleRestart((): void => {
       this.#restart();
     }, RESTART_REPLY_DELAY_MS);
@@ -47,6 +58,9 @@ export class RestartCommandHandler {
       return true;
     }
 
-    return interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) === true;
+    return (
+      interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ===
+      true
+    );
   }
 }

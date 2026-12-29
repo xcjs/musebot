@@ -114,12 +114,12 @@ Tools: `generate_image`, `run_workflow`, **`execute_workflow` (arbitrary workflo
 
 **Capability matrix:**
 
-| Server | Exec. workflows | Template search | Author/edit workflows | Transports | Language / status |
-|---|---|---|---|---|---|
-| [artokun](https://github.com/artokun/comfyui-mcp) | ✅ enqueue/queue/history | ✅ packs, registry, installed models | ✅ create/modify/validate/node_info/save | stdio, Streamable HTTP (`--http`), tunnel+auth | TS, MIT, hot (2026-11) |
-| [shawnrushefsky](https://github.com/shawnrushefsky/comfyui-mcp) | ✅ task-based | ✅ templates + 70 official examples + `recommend_workflow` | ✅ `build_node`-style composition + validation | stdio only | TS, MIT, quiet (2026-01) |
-| [joenorton](https://github.com/joenorton/comfyui-mcp-server) | ✅ + job/assets | ✅ auto-discovered files | ❌ (author JSON files yourself, `PARAM_*` slots) | Streamable HTTP | Py, Apache-2.0, active (2026-02) |
-| [yjktech/IO-Atelier](https://github.com/yjktech/comfyui-mcp) | ✅ incl. arbitrary dicts | minimal | "create, modify, save, validate" (template-based) | stdio (FastMCP) | Py, MIT, low activity |
+| Server                                                          | Exec. workflows          | Template search                                            | Author/edit workflows                             | Transports                                     | Language / status                |
+| --------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------- | -------------------------------- |
+| [artokun](https://github.com/artokun/comfyui-mcp)               | ✅ enqueue/queue/history | ✅ packs, registry, installed models                       | ✅ create/modify/validate/node_info/save          | stdio, Streamable HTTP (`--http`), tunnel+auth | TS, MIT, hot (2026-11)           |
+| [shawnrushefsky](https://github.com/shawnrushefsky/comfyui-mcp) | ✅ task-based            | ✅ templates + 70 official examples + `recommend_workflow` | ✅ `build_node`-style composition + validation    | stdio only                                     | TS, MIT, quiet (2026-01)         |
+| [joenorton](https://github.com/joenorton/comfyui-mcp-server)    | ✅ + job/assets          | ✅ auto-discovered files                                   | ❌ (author JSON files yourself, `PARAM_*` slots)  | Streamable HTTP                                | Py, Apache-2.0, active (2026-02) |
+| [yjktech/IO-Atelier](https://github.com/yjktech/comfyui-mcp)    | ✅ incl. arbitrary dicts | minimal                                                    | "create, modify, save, validate" (template-based) | stdio (FastMCP)                                | Py, MIT, low activity            |
 
 ---
 
@@ -162,10 +162,18 @@ Tools: `generate_image`, `run_workflow`, **`execute_workflow` (arbitrary workflo
   import { Client } from '@modelcontextprotocol/sdk/client/index.js';
   import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
-  const client = new Client({ name: 'musebot', version: '10.0.1' }, { capabilities: {} });
-  await client.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1:9100/mcp')));
+  const client = new Client(
+    { name: 'musebot', version: '10.0.1' },
+    { capabilities: {} }
+  );
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL('http://127.0.0.1:9100/mcp'))
+  );
   const { tools } = await client.listTools();
-  const result = await client.callTool({ name: 'enqueue_workflow', arguments: { action: 'enqueue', workflow } });
+  const result = await client.callTool({
+    name: 'enqueue_workflow',
+    arguments: { action: 'enqueue', workflow },
+  });
   ```
 
   Auth to the server is plain HTTP headers (`Authorization: Bearer …` / `X-API-Key` for
@@ -185,7 +193,7 @@ GitLab-deployment repo — file inventory: `.gitlab-ci.yml`, `docker-compose.yml
 (`C:\Users\Zack\Projects\xcjs\xcjs-docker-hermes\README.md`, lines 1–20, pointing at
 `https://dev.xcjs.com/xcjs/xcjs-docker-hermes.git`). There is **no `~/.hermes` directory** on
 this machine, and **direct reads of `docker-compose.yml`/`setup.sh` were declined** in this
-session, so the *specific* MCP server URL/command in that deployment could **not** be verified.
+session, so the _specific_ MCP server URL/command in that deployment could **not** be verified.
 Anything below about how Hermes wires MCP is therefore from Hermes's own primary sources.
 
 **What Hermes is:** [NousResearch/hermes-agent](https://github.com/nousresearch/hermes-agent)
@@ -212,8 +220,8 @@ FAQ describes driving local endpoints (Ollama, vLLM, llama.cpp server) via `prov
   mcp_servers:
     github:
       command: npx
-      args: ["-y", "@modelcontextprotocol/server-github"]
-      env: { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_xxx" }
+      args: ['-y', '@modelcontextprotocol/server-github']
+      env: { GITHUB_PERSONAL_ACCESS_TOKEN: 'ghp_xxx' }
   ```
 - The ComfyUI tie-in: **artokun's comfyui-mcp explicitly ships Hermes setup** —
   `npx -y comfyui-mcp setup hermes` writes the server entry into `~/.hermes/config.yaml`
@@ -231,7 +239,7 @@ FAQ describes driving local endpoints (Ollama, vLLM, llama.cpp server) via `prov
 **Practical takeaway:** an existing, documented MCP setup pattern exists to copy
 (`mcp_servers:` stdio entries; artokun has a one-command writer for it), but since Musebot
 would speak to ComfyUI through its own `ComfyUiClient` anyway (§5), the main reusable asset
-is the *configuration convention* and the artokun server, not a client library from Hermes.
+is the _configuration convention_ and the artokun server, not a client library from Hermes.
 
 ---
 
@@ -258,7 +266,7 @@ is the *configuration convention* and the artokun server, not a client library f
   compatibility matrix marks `tools` ✓ and `tool_choice` ✗
   ([OpenAI compatibility page](https://docs.ollama.com/api/openai-compatibility.md)). It also
   supports the Responses API `/v1/responses` with function tools (non-stateful, since v0.13.3).
-  Note the *native* `/api/chat` tool-call shape differs from OpenAI's (no `id`/`arguments`-as-string;
+  Note the _native_ `/api/chat` tool-call shape differs from OpenAI's (no `id`/`arguments`-as-string;
   Ollama returns `function.arguments` as an object) — Musebot's `LlmClient` speaks `/v1`, so the
   OpenAI shape applies.
 - **Model requirement:** tool-calling works only with models trained for it (the launch list in
@@ -270,7 +278,7 @@ is the *configuration convention* and the artokun server, not a client library f
 ### 4.2 Ollama Cloud
 
 - Cloud runs the **same API surface**: call `https://ollama.com/api` (native, `Authorization:
-  Bearer $OLLAMA_API_KEY`) or use OpenAI/Anthropic-compatible clients against it
+Bearer $OLLAMA_API_KEY`) or use OpenAI/Anthropic-compatible clients against it
   ([Creating an API key](https://docs.ollama.com/cloud/api.md),
   [Cloud docs](https://docs.ollama.com/cloud.md)). The OpenAI base URL for cloud is
   `https://ollama.com/v1` with `OLLAMA_API_KEY`
@@ -350,7 +358,7 @@ exactly three things, all first-party:
    Newer builds add a jobs API (`GET /api/jobs`, `POST /api/jobs/{job_id}/cancel`) — server.py, lines 913–1081.
 
 **What "creating a workflow" actually means:** ComfyUI has no server-side authoring API — a
-workflow *is* the JSON graph. So a Musebot "create custom workflow" tool = templating/assembly
+workflow _is_ the JSON graph. So a Musebot "create custom workflow" tool = templating/assembly
 of that JSON + a validation pass. There is strong (and inspectable) prior art for the builder
 logic without MCP: artokun's `workflow-composer.ts` templates + `modify` ops + validator, and
 shawnrushefsky's `build_node`/`get_node_info`/`find_nodes_by_type`/`validate_workflow`
@@ -359,8 +367,8 @@ graphs into the existing per-bot workflow catalog (`workflows/<botId>/<featureTy
 `WorkflowService` already reads, and execute via `ComfyUiClient` — the existing task queue,
 post-processors, and attachment flow all apply unchanged ([Musebot architecture](../../../AGENTS.md)).
 
-**MCP's marginal value here** is not execution (ComfyUiClient does that) but its *ecosystem
-tools*: registry search, model download, failure diagnosis, template libraries. Those can be
+**MCP's marginal value here** is not execution (ComfyUiClient does that) but its _ecosystem
+tools_: registry search, model download, failure diagnosis, template libraries. Those can be
 borrowed as patterns (or run the artokun server in `--http` mode if the full toolset is wanted)
 rather than embedded.
 
@@ -385,7 +393,7 @@ One documented harness is the closest match — deliberately kept light.
     [FAQ: multiple users](https://hermes-agent.nousresearch.com/docs/reference/faq)).
   - **Tool-result budgeting** (spill large MCP results to disk, keep summaries in context)
     ([cli-config.yaml.example](https://github.com/NousResearch/hermes-agent/blob/main/cli-config.yaml.example)).
-  Hermes is also the plausible referent of the local deployment in §3.
+    Hermes is also the plausible referent of the local deployment in §3.
 
 Other Discord agent bots exist but are either older/completions-era or less documented; given
 the anti-goal, no more depth taken here.
@@ -396,13 +404,13 @@ the anti-goal, no more depth taken here.
 
 ### (a) Workflow creation capability: MCP client vs. direct ComfyUI API
 
-| | **Direct ComfyUI API (native agent tools)** | **MCP client → ComfyUI MCP server** |
-|---|---|---|
-| Execution path | Reuses `ComfyUiClient`, `TaskQueue`, `IWorkflowMutator`, attachment flow | Server executes via its own ComfyUI HTTP client; Musebot must still fetch/attach outputs, and duplicates host/timeout/queue config |
+|                     | **Direct ComfyUI API (native agent tools)**                                               | **MCP client → ComfyUI MCP server**                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Execution path      | Reuses `ComfyUiClient`, `TaskQueue`, `IWorkflowMutator`, attachment flow                  | Server executes via its own ComfyUI HTTP client; Musebot must still fetch/attach outputs, and duplicates host/timeout/queue config                                          |
 | Creation capability | Build it: templating + `/object_info`-driven composition + `POST /prompt` validation (§5) | Buy it: artokun `create_workflow`/`save_workflow` (full create/modify/validate); shawnrushefsky `build_node` set. Both implement the same client-side pattern Musebot would |
-| New runtime deps | None (graph JSON + HTTP) | `@modelcontextprotocol/sdk` (+`zod`); a second process to run (`npx comfyui-mcp`, stdio; or streamable-HTTP `--http` mode) |
-| Discord fit | Outputs attach to the reply through existing task channel machinery | Tool results come back as MCP content; wiring file bytes from MCP results into Discord attachments is bespoke |
-| Blast radius | New tools only | Adds a moving target (artokun is fast-moving, Node 22.14+/24 requirement) between Musebot and ComfyUI |
+| New runtime deps    | None (graph JSON + HTTP)                                                                  | `@modelcontextprotocol/sdk` (+`zod`); a second process to run (`npx comfyui-mcp`, stdio; or streamable-HTTP `--http` mode)                                                  |
+| Discord fit         | Outputs attach to the reply through existing task channel machinery                       | Tool results come back as MCP content; wiring file bytes from MCP results into Discord attachments is bespoke                                                               |
+| Blast radius        | New tools only                                                                            | Adds a moving target (artokun is fast-moving, Node 22.14+/24 requirement) between Musebot and ComfyUI                                                                       |
 
 **Recommendation:** make the agent loop's ComfyUI tools **native** (direct HTTP via the
 existing client stack) — execution, discovery (`/object_info`, model listing), and a
@@ -433,11 +441,11 @@ capability is one templating tool away on the API Musebot already uses.
 
 ### (c) Version constraints for host tool calling
 
-| Host | Tools on OpenAI-compat route | Since | Caveats (primary sources) |
-|---|---|---|---|
-| **Ollama local** | `/v1/chat/completions` `tools` ✓, [`tool_choice` ✗](https://docs.ollama.com/api/openai-compatibility.md) | tools [v0.3.0](https://github.com/ollama/ollama/releases/tag/v0.3.0) (2024-07-25); streaming [v0.8.0](https://github.com/ollama/ollama/releases/tag/v0.8.0) (2025-05-28) | Tool-trained models only; no `tool_choice`/`n`/`logprobs`; streaming tool calls must be accumulated per [docs](https://docs.ollama.com/capabilities/tool-calling) |
-| **Ollama Cloud** | same `/v1` + native `/api` via [`https://ollama.com`](https://docs.ollama.com/cloud/api.md) | — | No stateful Responses, no `/v1/responses` built-in web search, no freeform tool-call replay; no structured outputs ([cloud docs](https://docs.ollama.com/cloud.md), [compat](https://docs.ollama.com/api/openai-compatibility.md)) |
-| **llama.cpp** | tools on `/v1/chat/completions`, universal incl. generic fallback | [PR #9639](https://github.com/ggml-org/llama.cpp/pull/9639) merged 2025-01-30 (then `--jinja` required; now default-on) | Prefer tool-trained templates (check `/props`); `parallel_tool_calls` opt-in; streamed parallel calls can emit duplicate `tool_call.id` ([#27966](https://github.com/ggml-org/llama.cpp/issues/27966)) |
+| Host             | Tools on OpenAI-compat route                                                                             | Since                                                                                                                                                                    | Caveats (primary sources)                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ollama local** | `/v1/chat/completions` `tools` ✓, [`tool_choice` ✗](https://docs.ollama.com/api/openai-compatibility.md) | tools [v0.3.0](https://github.com/ollama/ollama/releases/tag/v0.3.0) (2024-07-25); streaming [v0.8.0](https://github.com/ollama/ollama/releases/tag/v0.8.0) (2025-05-28) | Tool-trained models only; no `tool_choice`/`n`/`logprobs`; streaming tool calls must be accumulated per [docs](https://docs.ollama.com/capabilities/tool-calling)                                                                  |
+| **Ollama Cloud** | same `/v1` + native `/api` via [`https://ollama.com`](https://docs.ollama.com/cloud/api.md)              | —                                                                                                                                                                        | No stateful Responses, no `/v1/responses` built-in web search, no freeform tool-call replay; no structured outputs ([cloud docs](https://docs.ollama.com/cloud.md), [compat](https://docs.ollama.com/api/openai-compatibility.md)) |
+| **llama.cpp**    | tools on `/v1/chat/completions`, universal incl. generic fallback                                        | [PR #9639](https://github.com/ggml-org/llama.cpp/pull/9639) merged 2025-01-30 (then `--jinja` required; now default-on)                                                  | Prefer tool-trained templates (check `/props`); `parallel_tool_calls` opt-in; streamed parallel calls can emit duplicate `tool_call.id` ([#27966](https://github.com/ggml-org/llama.cpp/issues/27966))                             |
 
 **Practical floor for `LlmClient`:** any Ollama ≥ v0.3-era deployment already serves `tools`
 on the route Musebot uses; real work is in the client — send `tools` (OpenAI `function` shape),

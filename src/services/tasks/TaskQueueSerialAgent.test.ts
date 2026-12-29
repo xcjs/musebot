@@ -95,7 +95,8 @@ describe('TaskQueue serial agent transitions', () => {
       },
       featureService: {
         hasFeature: (feature: SupportedFeature): boolean =>
-          feature === SupportedFeature.Txt2Txt || feature === SupportedFeature.Txt2Img,
+          feature === SupportedFeature.Txt2Txt ||
+          feature === SupportedFeature.Txt2Img,
       },
       llmClient: {
         host: new URL('https://llm.test/v1'),
@@ -108,13 +109,24 @@ describe('TaskQueue serial agent transitions', () => {
       parallelizationStrategy: strategy,
       taskQueue: queue,
       getTaskChannelPostProcessor: (): GenerativeAiChannelPostProcessor => {
-        postProcessor ??= new GenerativeAiChannelPostProcessor(botServices, null);
+        postProcessor ??= new GenerativeAiChannelPostProcessor(
+          botServices,
+          null
+        );
         return postProcessor;
       },
     });
 
-    const llmChannel = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, new URL('https://llm.test/v1'));
-    const mediaChannel = strategy.getTaskChannel(ResourceType.Media, false, new URL('https://comfy.test'));
+    const llmChannel = strategy.getTaskChannel(
+      ResourceType.LargeLanguageModel,
+      false,
+      new URL('https://llm.test/v1')
+    );
+    const mediaChannel = strategy.getTaskChannel(
+      ResourceType.Media,
+      false,
+      new URL('https://comfy.test')
+    );
     expect(llmChannel).toBe('GenerativeAI');
     expect(mediaChannel).toBe('GenerativeAI');
 
@@ -122,16 +134,24 @@ describe('TaskQueue serial agent transitions', () => {
     const llmGate = new Promise<void>((resolve) => {
       releaseLlm = resolve;
     });
-    const llmTask = new SerialTestTask(botServices, llmChannel, ResourceType.LargeLanguageModel, async () => {
-      events.push('llm-start');
-      await llmGate;
-      events.push('llm-end');
-    });
-    const renderTask = new SerialMediaTestTask(botServices, (): Promise<void> => {
-      events.push('render-start');
-      events.push('render-end');
-      return Promise.resolve();
-    });
+    const llmTask = new SerialTestTask(
+      botServices,
+      llmChannel,
+      ResourceType.LargeLanguageModel,
+      async () => {
+        events.push('llm-start');
+        await llmGate;
+        events.push('llm-end');
+      }
+    );
+    const renderTask = new SerialMediaTestTask(
+      botServices,
+      (): Promise<void> => {
+        events.push('render-start');
+        events.push('render-end');
+        return Promise.resolve();
+      }
+    );
     const embedTask = new BackgroundSerialTestTask(
       botServices,
       llmChannel,

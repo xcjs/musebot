@@ -16,15 +16,49 @@ export interface ILlmClient {
   readonly host: URL;
   readonly hostToken: string | null;
   readonly model: string;
-  generate(prompt: string, temperature?: number, options?: ILlmRequestOptions): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
-  generateStructured<TOutput>(prompt: string, requestData: IStructuredRequestData): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>>;
-  sendMessage(prompt: string, context: LlmMessage[], images?: string[]): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmChatResult, LlmMessage[]>>;
-  sendMessageAndGetStream(prompt: string, context: LlmMessage[], images?: string[]): Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>;
-  streamChatTurn(messages: LlmMessage[], options?: ILlmStreamTurnOptions): Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>;
+  generate(
+    prompt: string,
+    temperature?: number,
+    options?: ILlmRequestOptions
+  ): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
+  generateStructured<TOutput>(
+    prompt: string,
+    requestData: IStructuredRequestData
+  ): Promise<
+    IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>
+  >;
+  sendMessage(
+    prompt: string,
+    context: LlmMessage[],
+    images?: string[]
+  ): Promise<
+    IHttpExchangeWithAttachedData<ILlmRequest, LlmChatResult, LlmMessage[]>
+  >;
+  sendMessageAndGetStream(
+    prompt: string,
+    context: LlmMessage[],
+    images?: string[]
+  ): Promise<IHttpExchangeWithAttachedData<
+    ILlmRequest,
+    AsyncIterable<LlmStreamChunk>,
+    LlmMessage[]
+  > | null>;
+  streamChatTurn(
+    messages: LlmMessage[],
+    options?: ILlmStreamTurnOptions
+  ): Promise<IHttpExchangeWithAttachedData<
+    ILlmRequest,
+    AsyncIterable<LlmStreamChunk>,
+    LlmMessage[]
+  > | null>;
   embed(input: string): Promise<number[]>;
   embedBatch(inputs: string[]): Promise<number[][]>;
   interpretImages(images: string[], contextPrompt?: string): Promise<string>;
-  interpretMedia(segments: ILlmMediaSegment[], prompt: string, options?: ILlmRequestOptions): Promise<string>;
+  interpretMedia(
+    segments: ILlmMediaSegment[],
+    prompt: string,
+    options?: ILlmRequestOptions
+  ): Promise<string>;
   free(): Promise<boolean>;
   isModelLoaded(): Promise<boolean>;
   waitForModelUnload(intervalMs?: number): Promise<boolean>;

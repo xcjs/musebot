@@ -33,11 +33,13 @@
 ### Task 1: `IWorkflow.skillString` + sibling-`.md` scan in `WorkflowService`
 
 **Files:**
+
 - Modify: `src/services/clients/media/comfy-ui/models/IWorkflow.ts`
 - Modify: `src/services/clients/media/comfy-ui/services/WorkflowService.ts`
 - Create: `src/services/clients/media/comfy-ui/services/WorkflowService.test.ts`
 
 **Interfaces:**
+
 - Consumes: existing `WorkflowService(logger, botId?)` ctor; `IWorkflow { name, workflowString, type }`; `BufferEncoding`, `SupportedFeature` enums already imported in the service.
 - Produces: `IWorkflow.skillString?: string` (verbatim file contents; absent when no file); `WorkflowService` constructor third parameter `basePath: string = './workflows'`.
 
@@ -94,10 +96,12 @@
 ### Task 2: Bare-contract prompt + skill composition in `MessageToMusicMutator`
 
 **Files:**
+
 - Modify: `src/services/clients/media/comfy-ui/services/workflow-mutators/MessageToMusicMutator.ts`
 - Modify: `src/services/clients/media/comfy-ui/services/workflow-mutators/MessageToMusicMutator.test.ts`
 
 **Interfaces:**
+
 - Consumes: `IWorkflow.skillString` (Task 1); `songPromptMetadataRequestData` (module const; `schema` shared by reference, `systemPrompt` as composition base).
 - Produces: `#getSongPromptMetadata(prompt: string, songPromptRequestType: SongPromptRequestType & { tags: string[]; lyrics: string }, skillString: string | undefined): Promise<SongPromptMetadata>` — `mutate()` passes `workflow.skillString`. Per-call request data: `{ schema: songPromptMetadataRequestData.schema, systemPrompt: skillString ? `${songPromptMetadataRequestData.systemPrompt}\\n\\n${skillString}` : songPromptMetadataRequestData.systemPrompt }`.
 
@@ -105,15 +109,26 @@
 
   ```ts
   it('appends skill file contents to the metadata system prompt', async () => {
-    workflow = { name: 'music-workflow', skillString: 'MiniMax caption guidance.' };
+    workflow = {
+      name: 'music-workflow',
+      skillString: 'MiniMax caption guidance.',
+    };
     // arrange metadata success + lyrical type payloads as existing tests do
-    await mutator.mutate(createBaseRenderRequest(), interaction as never, workflow as never);
-    expect(mockGetLlmGenerateStructuredTask).toHaveBeenNthCalledWith(2,
+    await mutator.mutate(
+      createBaseRenderRequest(),
+      interaction as never,
+      workflow as never
+    );
+    expect(mockGetLlmGenerateStructuredTask).toHaveBeenNthCalledWith(
+      2,
       'The song should be lyrical (with lyrics).\nrock, upbeat, guitar',
       expect.objectContaining({
         schema: songPromptMetadataRequestData.schema,
-        systemPrompt: songPromptMetadataRequestData.systemPrompt + '\n\nMiniMax caption guidance.'
-      }));
+        systemPrompt:
+          songPromptMetadataRequestData.systemPrompt +
+          '\n\nMiniMax caption guidance.',
+      })
+    );
   });
 
   it('uses the bare metadata system prompt when no skill file is loaded', async () => {
@@ -143,10 +158,12 @@
 ### Task 3: Trim `SongPromptMetadataRequestType` to the bare contract + generic help text
 
 **Files:**
+
 - Modify: `src/services/clients/media/comfy-ui/models/music/SongPromptMetadataRequestType.ts` (lines 7–11, 20–50)
 - Modify: `src/services/clients/media/help/MediaHelpService.ts` (lines 96–129)
 
 **Interfaces:**
+
 - Consumes: nothing new. `KeyScale`, `TimeSignature`, `JavaScriptType` imports, enums, `required` list, and `SongPromptMetadata` type stay exactly as-is.
 - Produces: `songPromptMetadataRequestData.systemPrompt` is the bare contract Task 2's tests already key off; `schema` is `{ systemPrompt, schema }`-compatible unchanged structurally.
 
@@ -167,9 +184,10 @@
 
   ```ts
   helpArticle += '### Workflow Skill Files\n\n';
-  helpArticle += 'Some workflow templates are accompanied by an identically named `.md` skill file that describes'
-  + ' how to prompt that specific music model. When this instance uses a workflow with a skill file, that'
-  + ` guidance is applied automatically whenever ${applicationName} builds song prompts for it.\n\n`;
+  helpArticle +=
+    'Some workflow templates are accompanied by an identically named `.md` skill file that describes' +
+    ' how to prompt that specific music model. When this instance uses a workflow with a skill file, that' +
+    ` guidance is applied automatically whenever ${applicationName} builds song prompts for it.\n\n`;
   ```
 
 - [ ] **Step 4: Grep for removed guidance**
@@ -187,10 +205,12 @@
 ### Task 4: markdownlint config + seven skill files
 
 **Files:**
+
 - Create: `.markdownlint.jsonc` (repo root)
 - Create: `workflows/examples/composer/txt2music/ace-step-1.5.md`, `ace-step-1.5-sft-xl.md`, `ace-step-1.5-sft-xl-remastered.md`, `minimax-music-3.md`, `minimax-music-3-remastered.md`, `yue2.md`, `yue2-remastered.md`
 
 **Interfaces:**
+
 - Consumes: research findings (MiniMax 3-section caption, own-line lyrics tags, instrumental placeholder; YuE2 language-first tags + no music in lyrics; ACE-Step tag system, metadata exclusion, syllable/uppercase/parentheses/multilingual guidance).
 - Produces: skill-file content is the system-prompt addendum the LLM reads (Task 2 composition); filenames must match each workflow JSON's basename exactly.
 
@@ -198,7 +218,7 @@
 
   ```jsonc
   {
-    "MD013": false
+    "MD013": false,
   }
   ```
 
@@ -224,9 +244,11 @@
 ### Task 5: End-user docs + full verification gate
 
 **Files:**
+
 - Modify: `docs/media/01-swarm-ui.md` (inside `## 5. Musebot Workflow Templates`, after `#### Template Placeholders`)
 
 **Interfaces:**
+
 - Consumes: Tasks 1–4 behavior as documented fact.
 - Produces: user-facing description of the convention.
 

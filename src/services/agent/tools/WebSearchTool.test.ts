@@ -14,7 +14,14 @@ describe('WebSearchTool result storage', () => {
     const providers = tool.getProviders() as unknown as Array<{
       name: string;
       availability: string;
-      search: () => Promise<{ results: Array<{ provider: string; title: string; url: string; snippet: string }> }>;
+      search: () => Promise<{
+        results: Array<{
+          provider: string;
+          title: string;
+          url: string;
+          snippet: string;
+        }>;
+      }>;
     }>;
     const original = [...providers];
     providers.length = 0;
@@ -22,13 +29,24 @@ describe('WebSearchTool result storage', () => {
     providers.push({
       name: 'test-provider',
       availability: 'test',
-      search: () => Promise.resolve({
-        results: [{ provider: 'test-provider', title: 'Big', url: 'https://example.com', snippet }]
-      })
+      search: () =>
+        Promise.resolve({
+          results: [
+            {
+              provider: 'test-provider',
+              title: 'Big',
+              url: 'https://example.com',
+              snippet,
+            },
+          ],
+        }),
     });
 
     try {
-      const registry = new Map<string, import('./IAgentTool.js').IMediaRecord>();
+      const registry = new Map<
+        string,
+        import('./IAgentTool.js').IMediaRecord
+      >();
       const result = await tool.execute(
         { query: 'big result', providers: ['test-provider'] },
         {
@@ -40,7 +58,7 @@ describe('WebSearchTool result storage', () => {
           originMessageId: null,
           mediaRegistry: registry,
           scratchpad: new Map(),
-          comfyUiJobs: []
+          comfyUiJobs: [],
         }
       );
       expect(result.ok).toBe(true);
@@ -58,26 +76,39 @@ describe('WebSearchTool result storage', () => {
     const providers = tool.getProviders() as unknown as Array<{
       name: string;
       availability: string;
-      search: () => Promise<{ results: Array<{ provider: string; title: string; url: string; snippet: string }> }>;
+      search: () => Promise<{
+        results: Array<{
+          provider: string;
+          title: string;
+          url: string;
+          snippet: string;
+        }>;
+      }>;
     }>;
     const original = [...providers];
     providers.length = 0;
     providers.push({
       name: 'test-provider',
       availability: 'always',
-      search: () => Promise.resolve({
-        results: [{
-          provider: 'test-provider',
-          title: 'Example Page',
-          url: 'https://example.com/page',
-          snippet: 'A concise search snippet.'
-        }]
-      })
+      search: () =>
+        Promise.resolve({
+          results: [
+            {
+              provider: 'test-provider',
+              title: 'Example Page',
+              url: 'https://example.com/page',
+              snippet: 'A concise search snippet.',
+            },
+          ],
+        }),
     });
     const indexPage = jest.fn();
 
     try {
-      const registry = new Map<string, import('./IAgentTool.js').IMediaRecord>();
+      const registry = new Map<
+        string,
+        import('./IAgentTool.js').IMediaRecord
+      >();
       const result = await tool.execute(
         { query: 'example', providers: ['test-provider'] },
         {
@@ -89,7 +120,7 @@ describe('WebSearchTool result storage', () => {
           originMessageId: null,
           mediaRegistry: registry,
           scratchpad: new Map(),
-          comfyUiJobs: []
+          comfyUiJobs: [],
         }
       );
 
@@ -100,7 +131,7 @@ describe('WebSearchTool result storage', () => {
         content: 'A concise search snippet.',
         source: 'web_search',
         originChannelId: 'channel-1',
-        originUserId: 'user-1'
+        originUserId: 'user-1',
       });
     } finally {
       providers.length = 0;

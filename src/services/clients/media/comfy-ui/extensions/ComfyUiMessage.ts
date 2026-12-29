@@ -1,6 +1,6 @@
 export interface ComfyUiMessage {
   data: ComfyUiMessageData;
-  type: ComfyUiMessageType
+  type: ComfyUiMessageType;
 }
 
 export interface ComfyUiMessageData {
@@ -16,5 +16,5 @@ export enum ComfyUiMessageType {
   ExecutionError = 'execution_error',
   ExecutionInterrupted = 'execution_interrupted',
   ExecutionSuccess = 'execution_success',
-  Status = 'status'
+  Status = 'status',
 }

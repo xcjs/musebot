@@ -2,7 +2,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { createMockLogger } from '../../../test-utils/mockBotServiceContainer.js';
 import { MemoryService } from '../../clients/llm/memory/MemoryService.js';
@@ -10,7 +17,11 @@ import { LlmChatMessage } from '../../clients/llm/models/LlmChatMessage.js';
 import { SupportedFeature } from '../../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
 import type { IToolContext } from './IAgentTool.js';
-import { MemoryCreateTool as CreateTool, MemoryListTool, MemoryReadTool } from './MemoryTools.js';
+import {
+  MemoryCreateTool as CreateTool,
+  MemoryListTool,
+  MemoryReadTool,
+} from './MemoryTools.js';
 import { MemorySearchTool } from './MemoryTools.js';
 
 const EMBEDDING = [1, 0.2, 0.3, 0.4];
@@ -30,7 +41,7 @@ function chatMessage(userId: string, text: string): LlmChatMessage {
     thread: null,
     server: { id: null, name: null },
     mentions: { users: [], roles: [], everyone: false },
-    attachments: []
+    attachments: [],
   } as LlmChatMessage;
 }
 
@@ -49,7 +60,8 @@ describe('memory tools against the real MemoryService stack', () => {
     const llmClient = {
       embed: jest.fn((): Promise<number[]> => Promise.resolve(EMBEDDING)),
       embedBatch: jest.fn((inputs: string[]): Promise<number[][]> =>
-        Promise.resolve(inputs.map(() => EMBEDDING)))
+        Promise.resolve(inputs.map(() => EMBEDDING))
+      ),
     };
 
     services = {
@@ -57,20 +69,22 @@ describe('memory tools against the real MemoryService stack', () => {
         llmEmbeddingModel: 'model',
         llmEmbeddingInputLimitChars: 2000,
         llmTopK: 5,
-        botId: 'bot-1'
+        botId: 'bot-1',
       },
       featureService: {
-        hasFeature: (feature: SupportedFeature): boolean => feature === SupportedFeature.LongTermMemory
+        hasFeature: (feature: SupportedFeature): boolean =>
+          feature === SupportedFeature.LongTermMemory,
       },
       llmClient,
-      getLogger: (): ReturnType<typeof createMockLogger> => createMockLogger()
+      getLogger: (): ReturnType<typeof createMockLogger> => createMockLogger(),
     } as unknown as IBotServiceContainer;
 
     memoryService = new MemoryService(services);
     await memoryService.setConsent(USER_CONSENTED);
 
-    (services as unknown as { getMemoryService: () => MemoryService }).getMemoryService =
-      (): MemoryService => memoryService;
+    (
+      services as unknown as { getMemoryService: () => MemoryService }
+    ).getMemoryService = (): MemoryService => memoryService;
 
     toolContext = {
       services: services,
@@ -81,7 +95,7 @@ describe('memory tools against the real MemoryService stack', () => {
       originMessageId: null,
       mediaRegistry: new Map(),
       scratchpad: new Map(),
-      comfyUiJobs: []
+      comfyUiJobs: [],
     };
   });
 
@@ -97,10 +111,14 @@ describe('memory tools against the real MemoryService stack', () => {
 
   it('memory_search returns only the asker’s rows (author scoping)', async (): Promise<void> => {
     await memoryService.store(chatMessage(USER_CONSENTED, 'plays bass guitar'));
-    await memoryService.store(chatMessage('user-other', 'secret of other user'));
+    await memoryService.store(
+      chatMessage('user-other', 'secret of other user')
+    );
 
-    const result = await new MemorySearchTool(services)
-      .execute({ query: 'bass guitar' }, toolContext);
+    const result = await new MemorySearchTool(services).execute(
+      { query: 'bass guitar' },
+      toolContext
+    );
 
     expect(result.ok).toBe(true);
     expect(result.content).toContain('bass guitar');
@@ -109,39 +127,52 @@ describe('memory tools against the real MemoryService stack', () => {
 
   it('memory_search refuses users without consent', async () => {
     const stranger = { ...toolContext, userId: 'user-stranger' };
-    const result = await new MemorySearchTool(services)
-      .execute({ query: 'anything' }, stranger);
+    const result = await new MemorySearchTool(services).execute(
+      { query: 'anything' },
+      stranger
+    );
 
     expect(result.ok).toBe(false);
     expect(result.content).toContain('consent');
   });
 
   it('memory_create stores an entry and memory_read fetches it by id', async () => {
-    const created = await new CreateTool(services)
-      .execute({ text: 'reminder: renew license' }, toolContext);
+    const created = await new CreateTool(services).execute(
+      { text: 'reminder: renew license' },
+      toolContext
+    );
 
     expect(created.ok).toBe(true);
     const id = Number(/#(\d+)/.exec(created.content)?.[1]);
     expect(Number.isInteger(id)).toBe(true);
 
-    const read = await new MemoryReadTool(services)
-      .execute({ ids: [id] }, toolContext);
+    const read = await new MemoryReadTool(services).execute(
+      { ids: [id] },
+      toolContext
+    );
     expect(read.ok).toBe(true);
     expect(read.content).toContain('renew license');
   });
 
   it('memory_list returns recent entries for the asker, newest first', async () => {
     const tool = new MemoryListTool(services);
-    expect((await tool.execute({}, toolContext)).content).toBe('No memory entries stored yet.');
+    expect((await tool.execute({}, toolContext)).content).toBe(
+      'No memory entries stored yet.'
+    );
 
     await new CreateTool(services).execute({ text: 'first note' }, toolContext);
-    await new CreateTool(services).execute({ text: 'second note' }, toolContext);
+    await new CreateTool(services).execute(
+      { text: 'second note' },
+      toolContext
+    );
 
     const all = await tool.execute({}, toolContext);
     expect(all.ok).toBe(true);
     expect(all.content).toContain('first note');
     expect(all.content).toContain('second note');
-    expect(all.content.indexOf('second note')).toBeLessThan(all.content.indexOf('first note'));
+    expect(all.content.indexOf('second note')).toBeLessThan(
+      all.content.indexOf('first note')
+    );
 
     const limited = await tool.execute({ limit: 1 }, toolContext);
     expect(limited.content).toContain('second note');

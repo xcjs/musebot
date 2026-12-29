@@ -27,16 +27,17 @@ export function guessContentType(filename: string): string {
     wav: 'audio/wav',
     webm: 'video/webm',
     webp: 'image/webp',
-    xml: 'application/xml'
+    xml: 'application/xml',
   };
 
   return map[extension] ?? 'application/octet-stream';
 }
 
 export function resolveContentType(blobType: string, filename: string): string {
-  if (blobType.length > 0
-    && blobType !== 'application/octet-stream'
-    && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(blobType)
+  if (
+    blobType.length > 0 &&
+    blobType !== 'application/octet-stream' &&
+    /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(blobType)
   ) {
     return blobType;
   }

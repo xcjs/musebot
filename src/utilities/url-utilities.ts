@@ -6,5 +6,7 @@ export function joinUrl(base: URL, path: string): URL {
   const trimmedBase = base.href.replace(/\/+$/, '');
   const joinedPath = path.replace(/^\/+/, '');
 
-  return new URL(joinedPath.length > 0 ? `${trimmedBase}/${joinedPath}` : trimmedBase);
+  return new URL(
+    joinedPath.length > 0 ? `${trimmedBase}/${joinedPath}` : trimmedBase
+  );
 }

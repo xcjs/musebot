@@ -37,43 +37,58 @@ export interface IParsedToolArguments {
 // The engine strips the key before tool.execute sees the arguments.
 const PARSE_REFERENCES_PROPERTY: IToolParameterProperty = {
   type: 'boolean',
-  description: 'Set false to use the arguments verbatim: Mustache-style {{ mediaStore... }} / {{ scratchpad... }} tags are not resolved.'
+  description:
+    'Set false to use the arguments verbatim: Mustache-style {{ mediaStore... }} / {{ scratchpad... }} tags are not resolved.',
 };
 
-export function buildToolWireDefinitions(tools: IAgentTool[]): ILlmToolDefinition[] {
-  return tools.map(tool => {
+export function buildToolWireDefinitions(
+  tools: IAgentTool[]
+): ILlmToolDefinition[] {
+  return tools.map((tool) => {
     const parameters = tool.parameters;
-    const properties = parameters.properties['parse_references'] === undefined
-      ? { ...parameters.properties, parse_references: PARSE_REFERENCES_PROPERTY }
-      : parameters.properties;
+    const properties =
+      parameters.properties['parse_references'] === undefined
+        ? {
+            ...parameters.properties,
+            parse_references: PARSE_REFERENCES_PROPERTY,
+          }
+        : parameters.properties;
 
     return {
       type: 'function' as const,
       function: {
         name: tool.name,
         description: tool.description,
-        parameters: { ...parameters, properties }
-      }
+        parameters: { ...parameters, properties },
+      },
     };
   });
 }
 
-export function buildToolReplayMessages(toolCalls: IToolCallRecord[]): LlmMessage[] {
+export function buildToolReplayMessages(
+  toolCalls: IToolCallRecord[]
+): LlmMessage[] {
   return [
     {
       role: LlmRole.User,
       content: JSON.stringify({
         type: 'tool_calls_dispatched',
-        calls: toolCalls.map(call => ({ id: call.id, tool: call.name, arguments: call.arguments }))
-      })
-    }
+        calls: toolCalls.map((call) => ({
+          id: call.id,
+          tool: call.name,
+          arguments: call.arguments,
+        })),
+      }),
+    },
   ];
 }
 
 // Parses a tool call's raw arguments string. The caller gets both the parsed
 // object fallback and an explicit error so the loop can report malformed
 // arguments to the model without executing the tool on an empty object.
-export function parseToolArguments(value: string | undefined): IParsedToolArguments {
+export function parseToolArguments(
+  value: string | undefined
+): IParsedToolArguments {
   if (value === undefined || value.trim().length === 0) {
     return { value: {}, error: null };
   }
@@ -85,15 +100,20 @@ export function parseToolArguments(value: string | undefined): IParsedToolArgume
     const detail = error instanceof Error ? error.message : 'invalid JSON';
     return {
       value: {},
-      error: `Invalid JSON (${detail}). Re-issue the call with a valid JSON object matching the tool schema.`
+      error: `Invalid JSON (${detail}). Re-issue the call with a valid JSON object matching the tool schema.`,
     };
   }
 
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    const received = parsed === null ? 'null' : Array.isArray(parsed) ? 'an array' : typeof parsed;
+    const received =
+      parsed === null
+        ? 'null'
+        : Array.isArray(parsed)
+          ? 'an array'
+          : typeof parsed;
     return {
       value: {},
-      error: `Expected a JSON object, received ${received}. Re-issue the call with a valid JSON object matching the tool schema.`
+      error: `Expected a JSON object, received ${received}. Re-issue the call with a valid JSON object matching the tool schema.`,
     };
   }
 
@@ -102,7 +122,9 @@ export function parseToolArguments(value: string | undefined): IParsedToolArgume
 
 // Backwards-compatible object-only view of parseToolArguments. Prefer
 // parseToolArguments when the caller needs to surface malformed input.
-export function safeParseArguments(value: string | undefined): Record<string, unknown> {
+export function safeParseArguments(
+  value: string | undefined
+): Record<string, unknown> {
   return parseToolArguments(value).value;
 }
 
@@ -116,7 +138,10 @@ export function createStreamedToolCallAssembler(): {
   accept: (toolCalls: LlmStreamToolCall[] | undefined) => void;
   materialize: () => IToolCallRecord[];
 } {
-  const callsByIndex = new Map<number, { id: string | undefined; name: string | undefined; arguments: string }>();
+  const callsByIndex = new Map<
+    number,
+    { id: string | undefined; name: string | undefined; arguments: string }
+  >();
 
   return {
     accept: (toolCalls: LlmStreamToolCall[] | undefined): void => {
@@ -125,7 +150,11 @@ export function createStreamedToolCallAssembler(): {
       }
 
       for (const fragment of toolCalls) {
-        const entry = callsByIndex.get(fragment.index) ?? { id: undefined, name: undefined, arguments: '' };
+        const entry = callsByIndex.get(fragment.index) ?? {
+          id: undefined,
+          name: undefined,
+          arguments: '',
+        };
 
         if (entry.id === undefined && fragment.id !== undefined) {
           entry.id = fragment.id;
@@ -151,11 +180,11 @@ export function createStreamedToolCallAssembler(): {
             id: entry.id ?? `call_${index}`,
             name: entry.name ?? '',
             arguments: parsed.value,
-            ...(parsed.error !== null ? { argumentError: parsed.error } : {})
+            ...(parsed.error !== null ? { argumentError: parsed.error } : {}),
           };
         })
-        .filter(call => call.name.length > 0);
-    }
+        .filter((call) => call.name.length > 0);
+    },
   };
 }
 

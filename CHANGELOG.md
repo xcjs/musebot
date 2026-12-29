@@ -104,7 +104,7 @@ All notable changes to Musebot are documented in this file.
 ### Added
 
 - New `llm.timeoutMinutes` config (default `0` — wait indefinitely) capping how long Musebot waits for a non-streamed LLM response. The cap applies per request to the OpenAI-compatible client and the Ollama lifecycle probes and is resolved per bot at startup. Defaults keep the wait-for-the-response behavior; set a positive value (e.g. `10`) to bound runaway generations host-side. Previously the cap was hard-coded to "no timeout"; before that undici's ~300 s default applied, which aborted long reasoning-model generations (see Fixed below). Documented in `docs/musebot/02-configuration.md` and `docs/chat/01-llm.md`.
-- **Streaming reasoning view.** Streaming models that emit reasoning now show a "🤔 *Thinking…*" view while the model works: a fenced Markdown code block locked at a fixed height that holds the most recent reasoning as it streams — content grows downward into the box, then scrolls from the tail once reasoning exceeds the view — and is fully replaced by the answer once content starts flowing.
+- **Streaming reasoning view.** Streaming models that emit reasoning now show a "🤔 _Thinking…_" view while the model works: a fenced Markdown code block locked at a fixed height that holds the most recent reasoning as it streams — content grows downward into the box, then scrolls from the tail once reasoning exceeds the view — and is fully replaced by the answer once content starts flowing.
 - New `llm.reasoningViewLines` config (default `25`) controlling how many lines of reasoning stay visible in the streaming "Thinking…" view; set `0` to disable the reasoning display entirely (no edits are spent on it). Documented in `docs/musebot/02-configuration.md`.
 - LLM API error messages now include the provider's response body, so rejections (unknown model, bad auth, quota) show what the host actually returned.
 
@@ -165,7 +165,7 @@ All notable changes to Musebot are documented in this file.
 - `/memory remember` now acknowledges immediately ("I'll remember you.") and backfills in the background instead of blocking the slash-command interaction past its 15-minute token expiry
 - Passive memory storage now honors channel gating: DMs, disallowed channels, and (when configured) channels outside the allow-list are no longer stored
 - Multi-statement memory writes (store, re-embed, forget) are now transactional — a failed vector insert no longer leaves an orphaned row that permanently blocks re-storing that message
-- Embedding model switches now migrate memories from *any* previous model, not just the legacy empty-model marker; rows embedded under an older model no longer silently vanish from retrieval
+- Embedding model switches now migrate memories from _any_ previous model, not just the legacy empty-model marker; rows embedded under an older model no longer silently vanish from retrieval
 - Memories are embedded from the full serialized conversation message (speaker, channel, timestamps, attachments, and more) instead of only the raw message text; existing databases are automatically re-embedded in batches on startup, and legacy insertion-time `createdAt` values are repaired from the message's actual timestamp
 - Per-user message dedupe: the same Discord message can now be stored once per user during backfill (bot replies previously collided on a global unique index and were attributed to whichever user's backfill ran first)
 

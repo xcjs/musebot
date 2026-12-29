@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import type { BaseMessageOptions } from 'discord.js';
 import { Message } from 'discord.js';
 
@@ -53,7 +60,8 @@ describe('DiscordReplySender.reply() edit path', () => {
   it('throws a TerminalTaskError when the edit finds the reply message deleted', async (): Promise<void> => {
     const error = Object.assign(new Error('Unknown Message'), { code: 10008 });
     const interaction = createEditMessage(
-      jest.fn<(payload: unknown) => Promise<unknown>>().mockRejectedValue(error));
+      jest.fn<(payload: unknown) => Promise<unknown>>().mockRejectedValue(error)
+    );
 
     try {
       await sender.reply(interaction, reply, true);
@@ -67,7 +75,10 @@ describe('DiscordReplySender.reply() edit path', () => {
   it('passes edit errors through unchanged when they are not unknown-message errors', async (): Promise<void> => {
     const original = new Error('network down');
     const interaction = createEditMessage(
-      jest.fn<(payload: unknown) => Promise<unknown>>().mockRejectedValue(original));
+      jest
+        .fn<(payload: unknown) => Promise<unknown>>()
+        .mockRejectedValue(original)
+    );
 
     try {
       await sender.reply(interaction, reply, true);
@@ -78,11 +89,17 @@ describe('DiscordReplySender.reply() edit path', () => {
   });
 
   it('edits the message using its cached content on success', async (): Promise<void> => {
-    const edit = jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue(undefined);
+    const edit = jest
+      .fn<(payload: unknown) => Promise<unknown>>()
+      .mockResolvedValue(undefined);
     const interaction = createEditMessage(edit);
 
     await sender.reply(interaction, reply, true);
 
-    expect(edit).toHaveBeenCalledWith({ content: 'streamed content', files: [], components: [] });
+    expect(edit).toHaveBeenCalledWith({
+      content: 'streamed content',
+      files: [],
+      components: [],
+    });
   });
 });

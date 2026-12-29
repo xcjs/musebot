@@ -5,7 +5,12 @@ import { ILlmHost } from '../models/ILlmHost.js';
 import { LlamaCppSingleLifecycleStrategy } from './LlamaCppSingleLifecycleStrategy.js';
 
 const mockLogger = {
-  debug: jest.fn(), info: jest.fn(), success: jest.fn(), warn: jest.fn(), error: jest.fn(), fatal: jest.fn()
+  debug: jest.fn(),
+  info: jest.fn(),
+  success: jest.fn(),
+  warn: jest.fn(),
+  error: jest.fn(),
+  fatal: jest.fn(),
 };
 
 function makeHost(url: string, token: string | null = null): ILlmHost {
@@ -26,7 +31,8 @@ describe('LlamaCppSingleLifecycleStrategy', () => {
     strategy = new LlamaCppSingleLifecycleStrategy(
       makeHost('http://localhost:8080'),
       'test-model',
-      mockLogger as never);
+      mockLogger as never
+    );
   });
 
   it('free() resolves true without any fetch call', async (): Promise<void> => {
@@ -42,7 +48,7 @@ describe('LlamaCppSingleLifecycleStrategy', () => {
   it('waitForModelUnload() polls /props until is_sleeping true, without calling free()', async (): Promise<void> => {
     fetchMock
       .mockResolvedValueOnce(mockResponse(200, { is_sleeping: false })) // still awake
-      .mockResolvedValueOnce(mockResponse(200, { is_sleeping: true }));  // sleeping
+      .mockResolvedValueOnce(mockResponse(200, { is_sleeping: true })); // sleeping
 
     const result = await strategy.waitForModelUnload(10);
 
@@ -57,8 +63,15 @@ describe('LlamaCppSingleLifecycleStrategy', () => {
   });
 
   it('hasInputModality() always false for every modality without any fetch call', async (): Promise<void> => {
-    for (const modality of [LlmModality.Text, LlmModality.Image, LlmModality.Audio, LlmModality.Video]) {
-      expect(await strategy.hasInputModality('test-model', modality)).toBe(false);
+    for (const modality of [
+      LlmModality.Text,
+      LlmModality.Image,
+      LlmModality.Audio,
+      LlmModality.Video,
+    ]) {
+      expect(await strategy.hasInputModality('test-model', modality)).toBe(
+        false
+      );
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });

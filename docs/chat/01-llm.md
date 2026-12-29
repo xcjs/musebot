@@ -21,11 +21,14 @@ Each host is an object with a `url` and, optionally, a `token` and an
       "llm": {
         "hosts": [
           { "url": "http://localhost:11434/v1" },
-          { "url": "https://api.openai-compatible.example.com/v1", "token": "sk-..." }
-        ]
-      }
-    }
-  ]
+          {
+            "url": "https://api.openai-compatible.example.com/v1",
+            "token": "sk-...",
+          },
+        ],
+      },
+    },
+  ],
 }
 ```
 
@@ -46,18 +49,18 @@ talking to and picks a matching lifecycle strategy. Non-local hosts never get
 model lifecycle management — unloading a model on someone else's server makes
 no sense.
 
-| Capability                     | Ollama                                  | llama.cpp (router mode)                             | llama.cpp (single model)                                | Hosted / cloud                    |
-| ------------------------------ | --------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- | --------------------------------- |
-| Detection                      | `GET /api/ps` responds                  | `GET /models` responds                              | `GET /props` responds                                   | Anything else                     |
-| Model unload (`free()`)         | Yes — `POST /api/generate` with `keep_alive: 0` | Yes — `POST /models/unload` with `{"model": name}` | No — only idle sleep (see below)                        | No                                |
-| Unload verification            | Yes — `GET /api/ps` until the model disappears | Yes — `GET /models` until status changes     | Yes — `GET /props` until `is_sleeping: true`            | No-op (always "unloaded")         |
-| Vision detection               | Auto — `POST /api/show` capabilities    | Auto — `/models` catalog `input_modalities`         | Config — per-model `inputModalities`                     | Auto — `/models` catalog when exposed |
-| Context window detection       | Auto — `POST /api/show`                 | Auto — `/models` catalog `context_length`           | None — set `llm.contextWindow` manually                  | Auto — `/models` catalog when exposed; else `llm.contextWindow` |
+| Capability               | Ollama                                          | llama.cpp (router mode)                            | llama.cpp (single model)                     | Hosted / cloud                                                  |
+| ------------------------ | ----------------------------------------------- | -------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------- |
+| Detection                | `GET /api/ps` responds                          | `GET /models` responds                             | `GET /props` responds                        | Anything else                                                   |
+| Model unload (`free()`)  | Yes — `POST /api/generate` with `keep_alive: 0` | Yes — `POST /models/unload` with `{"model": name}` | No — only idle sleep (see below)             | No                                                              |
+| Unload verification      | Yes — `GET /api/ps` until the model disappears  | Yes — `GET /models` until status changes           | Yes — `GET /props` until `is_sleeping: true` | No-op (always "unloaded")                                       |
+| Vision detection         | Auto — `POST /api/show` capabilities            | Auto — `/models` catalog `input_modalities`        | Config — per-model `inputModalities`         | Auto — `/models` catalog when exposed                           |
+| Context window detection | Auto — `POST /api/show`                         | Auto — `/models` catalog `context_length`          | None — set `llm.contextWindow` manually      | Auto — `/models` catalog when exposed; else `llm.contextWindow` |
 
 Configuration always wins over detection: a model with declared
 `inputModalities` or a manually set `llm.contextWindow` is never probed for
 that capability.
-| Authentication                | Optional per-host `token`               | Optional per-host `token`                           | Optional per-host `token`                                | Typically required — `token`     |
+| Authentication | Optional per-host `token` | Optional per-host `token` | Optional per-host `token` | Typically required — `token` |
 
 ### Ollama
 
@@ -126,12 +129,12 @@ read from the host's `/models` catalog when it exposes them, with
 Musebot only manages model lifecycle on **local** hosts. A host is considered
 local when:
 
-* The URL's hostname is `localhost`, starts with `127.`, or is `::1`, or
-* The hostname resolves (via DNS) to a private address: RFC 1918
+- The URL's hostname is `localhost`, starts with `127.`, or is `::1`, or
+- The hostname resolves (via DNS) to a private address: RFC 1918
   (`10/8`, `172.16/12`, `192.168/16`), the Tailscale CGNAT range
   `100.64/10`, link-local `169.254/16`, IPv6 unique-local `fc00::/7`, or
   IPv6 link-local `fe80::/10`, or
-* The hostname cannot be resolved at all (conservatively treated as local).
+- The hostname cannot be resolved at all (conservatively treated as local).
 
 An explicit `"isLocal": true` or `"isLocal": false` on the host object always
 overrides the automatic detection — useful when DNS or a reverse proxy makes
@@ -176,15 +179,15 @@ is capable of image input. Vision capability is resolved, in order:
 
 When Vision is enabled:
 
-* **Image attachments** on user messages are fetched, encoded, and passed
+- **Image attachments** on user messages are fetched, encoded, and passed
   alongside the message text to the vision-capable model during the normal chat
   response. The model can "see" and reason about images users post.
-* **Long-term memory** stores image interpretations: when a message with image
+- **Long-term memory** stores image interpretations: when a message with image
   attachments is stored as a memory, Musebot uses the vision model to generate a
   text description of each image, which is stored alongside the message. This
   allows the bot to recall the content of past images even though the embedding
   is text-based.
-* **Image-only messages** are eligible for long-term memory storage. Without
+- **Image-only messages** are eligible for long-term memory storage. Without
   Vision, messages with no text body are skipped.
 
 ## Web Link Reading
@@ -193,11 +196,11 @@ When a user posts a message containing URLs, Musebot extracts the link
 content and uses it as context for the response. This works for any model — no
 vision capability is required.
 
-* **Before replying**, Musebot fetches each URL, extracts the readable content
+- **Before replying**, Musebot fetches each URL, extracts the readable content
   using [Readability](https://github.com/mozilla/readability), and injects it
   as a system message into the LLM context. The bot can then answer questions
   about or reference the linked page.
-* **In long-term memory**, link content is stored as a `web` attachment on the
+- **In long-term memory**, link content is stored as a `web` attachment on the
   message. The extracted text is embedded alongside the message text so past
   link content is searchable.
 
@@ -300,7 +303,7 @@ falls back to a character-based token estimate (calibrated against actual usage
 samples when available). **Note:** This is an experimental feature.
 
 **Streaming reasoning.** When the model emits reasoning alongside its answer,
-Musebot shows a **🤔 *Thinking…*** message while it works: a fenced code
+Musebot shows a **🤔 _Thinking…_** message while it works: a fenced code
 block locked at a fixed height that holds the most recent reasoning as it
 streams — content grows downward, then scrolls from the tail once the
 reasoning exceeds the view — and is fully replaced by the answer once
@@ -321,13 +324,13 @@ Each host accepts an optional `token` field:
 }
 ```
 
-* The token is sent as an `Authorization: Bearer <token>` header on **every**
+- The token is sent as an `Authorization: Bearer <token>` header on **every**
   request to that host — and only when a token is configured. Local hosts
   without a token send no header.
-* On llama.cpp, tokens are configured server-side via `--api-key`
+- On llama.cpp, tokens are configured server-side via `--api-key`
   (comma-separated list for multiple keys); `GET /health` is exempt from
   authentication.
-* Tokens live only in `config.jsonc`, which is in `.gitignore` and must
+- Tokens live only in `config.jsonc`, which is in `.gitignore` and must
   **never** be committed to version control (see
   [ADR 003](../adr/003-drop-env-support.md)). Musebot does not read
   credentials from environment variables.

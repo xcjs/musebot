@@ -23,7 +23,10 @@ export function estimateContextChars(messages: readonly LlmMessage[]): number {
   try {
     return JSON.stringify(messages).length;
   } catch {
-    return messages.reduce((total, message) => total + message.content.length, 0);
+    return messages.reduce(
+      (total, message) => total + message.content.length,
+      0
+    );
   }
 }
 
@@ -33,7 +36,10 @@ export function estimateContextTokens(messages: readonly LlmMessage[]): number {
   return Math.ceil(estimateContextChars(messages) / 4);
 }
 
-function compactToolResultMessage(message: LlmMessage): { compacted: boolean; savedChars: number } {
+function compactToolResultMessage(message: LlmMessage): {
+  compacted: boolean;
+  savedChars: number;
+} {
   if (message.role !== LlmRole.User) {
     return { compacted: false, savedChars: 0 };
   }
@@ -48,22 +54,29 @@ function compactToolResultMessage(message: LlmMessage): { compacted: boolean; sa
     return { compacted: false, savedChars: 0 };
   }
 
-  if (parsed['type'] !== 'tool_result' || typeof parsed['result'] !== 'string') {
+  if (
+    parsed['type'] !== 'tool_result' ||
+    typeof parsed['result'] !== 'string'
+  ) {
     return { compacted: false, savedChars: 0 };
   }
   const result = parsed['result'];
-  if (result.length < MIN_COMPACTABLE_RESULT_CHARS || result.startsWith(COMPACTION_MARKER_PREFIX)) {
+  if (
+    result.length < MIN_COMPACTABLE_RESULT_CHARS ||
+    result.startsWith(COMPACTION_MARKER_PREFIX)
+  ) {
     return { compacted: false, savedChars: 0 };
   }
 
-  const toolName = typeof parsed['tool'] === 'string' ? parsed['tool'] : 'unknown';
+  const toolName =
+    typeof parsed['tool'] === 'string' ? parsed['tool'] : 'unknown';
   const originalChars = result.length;
   const marker = `${COMPACTION_MARKER_PREFIX}: ${originalChars} characters omitted from earlier result for '${toolName}'.]`;
   const next = {
     ...parsed,
     result: marker,
     compacted: true,
-    originalResultChars: originalChars
+    originalResultChars: originalChars,
   };
   const nextContent = JSON.stringify(next);
   const savedChars = message.content.length - nextContent.length;
@@ -74,19 +87,28 @@ function compactToolResultMessage(message: LlmMessage): { compacted: boolean; sa
   return { compacted: true, savedChars };
 }
 
-function compactOtherMessage(message: LlmMessage): { compacted: boolean; savedChars: number } {
+function compactOtherMessage(message: LlmMessage): {
+  compacted: boolean;
+  savedChars: number;
+} {
   if (message.role === LlmRole.System) {
     return { compacted: false, savedChars: 0 };
   }
-  if (message.content.length < MIN_COMPACTABLE_CONTENT_CHARS
-    || message.content.startsWith(COMPACTED_MESSAGE_PREFIX)) {
+  if (
+    message.content.length < MIN_COMPACTABLE_CONTENT_CHARS ||
+    message.content.startsWith(COMPACTED_MESSAGE_PREFIX)
+  ) {
     return { compacted: false, savedChars: 0 };
   }
 
   let label = 'message';
   try {
     const parsed = JSON.parse(message.content) as unknown;
-    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      !Array.isArray(parsed)
+    ) {
       const type = (parsed as Record<string, unknown>)['type'];
       if (typeof type === 'string' && type.length > 0) {
         label = type;
@@ -106,21 +128,33 @@ function compactOtherMessage(message: LlmMessage): { compacted: boolean; savedCh
   return { compacted: true, savedChars };
 }
 
-function compactEnvelopeCap(message: LlmMessage): { compacted: boolean; savedChars: number } {
-  if (message.role === LlmRole.System || message.content.length <= MAX_ENVELOPE_CHARS) {
+function compactEnvelopeCap(message: LlmMessage): {
+  compacted: boolean;
+  savedChars: number;
+} {
+  if (
+    message.role === LlmRole.System ||
+    message.content.length <= MAX_ENVELOPE_CHARS
+  ) {
     return { compacted: false, savedChars: 0 };
   }
   const originalChars = message.content.length;
   message.content = `${message.content.slice(0, MAX_ENVELOPE_CHARS)}\n[truncated ${originalChars - MAX_ENVELOPE_CHARS} characters from a large ${message.role} message.]`;
-  return { compacted: true, savedChars: originalChars - message.content.length };
+  return {
+    compacted: true,
+    savedChars: originalChars - message.content.length,
+  };
 }
 
-export function compactLoopContext(messages: readonly LlmMessage[], maxChars: number): IContextCompactionResult {
+export function compactLoopContext(
+  messages: readonly LlmMessage[],
+  maxChars: number
+): IContextCompactionResult {
   if (maxChars <= 0 || estimateContextChars(messages) <= maxChars) {
     return { messages: messages.slice(), compactedCount: 0, savedChars: 0 };
   }
 
-  const compacted = messages.map(message => ({ ...message }));
+  const compacted = messages.map((message) => ({ ...message }));
   let compactedCount = 0;
   let savedChars = 0;
 

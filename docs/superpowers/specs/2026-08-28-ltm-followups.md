@@ -7,7 +7,7 @@
 ## Goals
 
 - Never block a slash-command ack on a potentially multi-hour backfill (interaction tokens expire at 15 minutes).
-- Make every answer above reflect "did the user mean *this* conversation?" with "I'll remember you." — the backfill covers more than this conversation.
+- Make every answer above reflect "did the user mean _this_ conversation?" with "I'll remember you." — the backfill covers more than this conversation.
 - Store message timestamps (not insertion timestamps) so catch-up resumes from the right point.
 - Deduplicate bot messages per user so unrelated users' memories aren't attributed to whichever user happened to be backfilled first.
 - Existing databases gain the full-JSON embedding via a batched, paged migration.
@@ -25,7 +25,7 @@
 
 ### #10 — Race-free database open (`MemoryService`)
 
-**Before:** `#getDatabase()` cached the *instance*, so two concurrent first-callers could both see `null` and each construct a `MemoryDatabase` during the `await` gap of the dims probe.
+**Before:** `#getDatabase()` cached the _instance_, so two concurrent first-callers could both see `null` and each construct a `MemoryDatabase` during the `await` gap of the dims probe.
 
 **Fix:** `#getDatabase()` now caches the **promise** (`#databasePromise`), so every caller awaits the same in-flight construction. Exposed as `waitForInitialMigration()` for tests/shutdown.
 
@@ -52,6 +52,7 @@
 **Before (user report):** Rows written before the first fix round had embeddings of raw `message` text only; switching to JSON embeddings silently left them unsearchable (model/source mismatch excluded them from `queryMemories`).
 
 **Fix (three layers):**
+
 1. **Schema:** new `embeddingSource TEXT NOT NULL DEFAULT 'message'` column on `LlmChatMessage` (legacy rows default to `'message'`; new rows are `'json'`). Added via `#migrateExistingDb` with a sentinel-guaranteed `PRAGMA table_info` check so re-opening a migrated DB is a no-op.
 2. **Paged re-embed queue:** `getMemoriesNeedingReembed(embeddingModel, afterId, limit)` selects rows where `embeddingModel != current OR embeddingSource != 'json'`, ordered by `id`, batched (`BATCH = 32`). `#migrateEmbeddingModel` loops pages, calls `embedBatch` once per page, and `updateMemoryEmbedding(id, model, embedding, createdAt)` (transactional, inline rowid) commits model + source + repaired datetime together. A row that fails stays in the query and is retried on the next startup.
 3. **Batch API:** `OllamaClient.embedBatch(inputs: string[])` sends all inputs in a single `embed({ model, input: [...] })` request; empty input short-circuits without an HTTP call.

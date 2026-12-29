@@ -76,6 +76,7 @@ signatures.
 **Problem:** Multiple bot instances need to read workflow templates from isolated directories to support different workflows per bot, while allowing sharing when bots have the same identifier.
 
 **Requirements:**
+
 - Each bot must have a unique `botId` identifier
 - Workflow directory path: `./workflows/{botId}/`
 - Directory creation: Create bot directory if it doesn't exist
@@ -85,6 +86,7 @@ signatures.
 - Backward compatibility: Configuration is handled via `config.jsonc` — no `.env` fallback
 
 **Implementation:**
+
 1. Add `botId: string` field to `IBotConfig` interface
 2. Add `botId: string | null` to `IGlobalSettings` interface
 3. Add `botId: string | null` property to `IConfigurationService`
@@ -120,10 +122,10 @@ signatures.
 ### Phase 1: Configuration Refactor
 
 - [x] Define `IBotConfig` interface that matches the structure of
-  `IConfigurationService`.
+      `IConfigurationService`.
 - [x] Create a `ConfigLoader` utility that reads `config.json` or `config.jsonc`.
 - [x] Refactor `ConfigurationService` to accept a config source in its
-  constructor.
+      constructor.
 
 ### Phase 2: Container Restructuring
 
@@ -136,16 +138,16 @@ signatures.
 ### Phase 3: Bootstrapping & Lifecycle
 
 - [x] Refactor `app.ts` to initialize `GlobalServiceContainer` and multiple
-  `BotServiceContainer` instances.
+      `BotServiceContainer` instances.
 
 ### Phase 4: Verification & Cleanup
 
 - [x] Verify config.jsonc support — `ConfigLoader` reads `config.json` or
-  `config.jsonc` and `ConfigurationService` validates at startup.
+      `config.jsonc` and `ConfigurationService` validates at startup.
 - [x] Verify multi-instance support (`config.jsonc`) — `app.ts` iterates over
-  all bot configs via `forEach` loop.
+      all bot configs via `forEach` loop.
 - [x] Add workflow directory support for multiple bots
 - [x] Verify that the build still works (`npm run build`) — Build succeeds
-  with no errors.
+      with no errors.
 - [x] Run `npm run lint` — All linting checks pass.
 - [x] Run and update tests — All 269 tests passing.

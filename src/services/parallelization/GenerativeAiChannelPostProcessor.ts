@@ -21,7 +21,10 @@ export class GenerativeAiChannelPostProcessor implements ITaskChannelPostProcess
 
   readonly #logger: ILogger;
 
-  constructor(services: IBotServiceContainer, channelHostname: string | null = null) {
+  constructor(
+    services: IBotServiceContainer,
+    channelHostname: string | null = null
+  ) {
     this.#featureService = services.featureService;
     this.#llmClient = services.llmClient;
     this.#comfyUiClient = services.comfyUiClient;
@@ -38,41 +41,61 @@ export class GenerativeAiChannelPostProcessor implements ITaskChannelPostProcess
 
     if (this.#hasMediaFeature()) {
       if (this.#matchesChannelHostname(this.#comfyUiClient.host.hostname)) {
-        if (hasCompanionChannelTasks(this.#taskQueue, this.#parallelizationStrategy,
-          ResourceType.Media, this.#comfyUiClient.host)) {
+        if (
+          hasCompanionChannelTasks(
+            this.#taskQueue,
+            this.#parallelizationStrategy,
+            ResourceType.Media,
+            this.#comfyUiClient.host
+          )
+        ) {
           this.#logger.info(
-            `Skipping ComfyUI free(): a media task is still queued for ${this.#comfyUiClient.host.hostname}.`);
+            `Skipping ComfyUI free(): a media task is still queued for ${this.#comfyUiClient.host.hostname}.`
+          );
         } else {
           await this.#comfyUiClient.free();
         }
       } else {
-        this.#logger.info(`Skipping ComfyUI free(): this channel is scoped to '${this.#channelHostname}' but the ComfyUI host is ${this.#comfyUiClient.host.hostname}.`);
+        this.#logger.info(
+          `Skipping ComfyUI free(): this channel is scoped to '${this.#channelHostname}' but the ComfyUI host is ${this.#comfyUiClient.host.hostname}.`
+        );
       }
     }
 
     if (this.#featureService.hasFeature(SupportedFeature.Txt2Txt)) {
       if (this.#matchesChannelHostname(this.#llmClient.host.hostname)) {
-        if (hasCompanionChannelTasks(this.#taskQueue, this.#parallelizationStrategy,
-          ResourceType.LargeLanguageModel, this.#llmClient.host)) {
+        if (
+          hasCompanionChannelTasks(
+            this.#taskQueue,
+            this.#parallelizationStrategy,
+            ResourceType.LargeLanguageModel,
+            this.#llmClient.host
+          )
+        ) {
           this.#logger.info(
-            `Skipping LLM free(): an LLM task is still queued for ${this.#llmClient.host.hostname}.`);
+            `Skipping LLM free(): an LLM task is still queued for ${this.#llmClient.host.hostname}.`
+          );
         } else {
           await this.#llmClient.free();
         }
       } else {
-        this.#logger.info(`Skipping LLM free(): this channel is scoped to '${this.#channelHostname}' but the LLM host is ${this.#llmClient.host.hostname}.`);
+        this.#logger.info(
+          `Skipping LLM free(): this channel is scoped to '${this.#channelHostname}' but the LLM host is ${this.#llmClient.host.hostname}.`
+        );
       }
     }
   }
 
   #hasMediaFeature(): boolean {
-    return this.#featureService.hasFeature(SupportedFeature.Txt2Audio)
-      || this.#featureService.hasFeature(SupportedFeature.Txt2Img)
-      || this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img)
-      || this.#featureService.hasFeature(SupportedFeature.Img2Img)
-      || this.#featureService.hasFeature(SupportedFeature.Img2Vid)
-      || this.#featureService.hasFeature(SupportedFeature.Txt2Music)
-      || this.#featureService.hasFeature(SupportedFeature.Txt2Vid);
+    return (
+      this.#featureService.hasFeature(SupportedFeature.Txt2Audio) ||
+      this.#featureService.hasFeature(SupportedFeature.Txt2Img) ||
+      this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img) ||
+      this.#featureService.hasFeature(SupportedFeature.Img2Img) ||
+      this.#featureService.hasFeature(SupportedFeature.Img2Vid) ||
+      this.#featureService.hasFeature(SupportedFeature.Txt2Music) ||
+      this.#featureService.hasFeature(SupportedFeature.Txt2Vid)
+    );
   }
 
   #matchesChannelHostname(hostname: string): boolean {

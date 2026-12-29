@@ -7,7 +7,7 @@ export enum ResourceType {
   LargeLanguageModel = 'LargeLanguageModel',
 
   // Merged Resource Types
-  GenerativeAI = 'GenerativeAI'
+  GenerativeAI = 'GenerativeAI',
 }
 
 export const CHILD_TASK_CHANNEL_SUFFIX = 'Child';

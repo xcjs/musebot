@@ -16,7 +16,7 @@ export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
       return Promise.resolve(messages);
     }
 
-    const attachments = messages.flatMap(m => m.attachments);
+    const attachments = messages.flatMap((m) => m.attachments);
     let inCodeBlock = false;
     let languageTag = '';
     const result: IChatMessage[] = [];
@@ -39,14 +39,17 @@ export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
 
       result.push({
         content,
-        attachments: isLast ? attachments : []
+        attachments: isLast ? attachments : [],
       });
     }
 
     return Promise.resolve(result);
   }
 
-  async processStreaming(messages: IChatMessage[], _isDone: boolean): Promise<IChatMessage[]> {
+  async processStreaming(
+    messages: IChatMessage[],
+    _isDone: boolean
+  ): Promise<IChatMessage[]> {
     return await this.process(messages);
   }
 
@@ -60,7 +63,10 @@ export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
       fencePrefix = `${this.#codeFence}\n`;
     }
 
-    if (content.length + fencePrefix.length <= DiscordConstants.ContentMaxLength) {
+    if (
+      content.length + fencePrefix.length <=
+      DiscordConstants.ContentMaxLength
+    ) {
       return `${fencePrefix}${content}`;
     }
 
@@ -71,13 +77,19 @@ export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
     // The closing fence may be appended with a newline separator, so both
     // characters must fit inside the limit or the result overflows by one
     // and Discord rejects the message with 50035.
-    if (content.length + this.#codeFenceLength + 1 <= DiscordConstants.ContentMaxLength) {
+    if (
+      content.length + this.#codeFenceLength + 1 <=
+      DiscordConstants.ContentMaxLength
+    ) {
       return content.endsWith('\n')
         ? `${content}${this.#codeFence}`
         : `${content}\n${this.#codeFence}`;
     }
 
-    const trimmed = this.#trimToFit(content, DiscordConstants.ContentMaxLength - this.#codeFenceLength - 1);
+    const trimmed = this.#trimToFit(
+      content,
+      DiscordConstants.ContentMaxLength - this.#codeFenceLength - 1
+    );
     return `${trimmed}\n${this.#codeFence}`;
   }
 
@@ -97,7 +109,10 @@ export class DiscordCodeBlockSplitFilter implements IOutputChatMessageFilter {
     return trimmed[0];
   }
 
-  #getFenceState(content: string): { inCodeBlock: boolean; languageTag: string } {
+  #getFenceState(content: string): {
+    inCodeBlock: boolean;
+    languageTag: string;
+  } {
     const lines = content.split('\n');
     let inCodeBlock = false;
     let languageTag = '';
