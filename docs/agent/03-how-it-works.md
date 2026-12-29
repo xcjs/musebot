@@ -1,0 +1,82 @@
+# How It Works
+
+### Per-Response Threads
+
+Each response runs in a new thread on the triggering message (`startThread`)
+in guild channels. Answers and `chat_reply` post inside that thread; a turn
+already in a thread reuses it. Workspace state (media store, scratchpad, job
+inbox) stays keyed to the parent channel, so the thread shares the channel's
+workspace.
+
+Inside a thread the bot replies only when mentioned, addressed via its role, or
+replying to one of its own messages. DMs and channels that cannot host threads
+fall back to inline replies; a failed thread creation logs a warning and replies
+inline. Event turns reuse the origin message's thread when one exists. Thread
+creation requires `Create Public Threads`; posting in the thread requires
+`Send Messages in Threads`.
+
+### Workspace and Media Delivery
+
+- Workspace state is per channel and shared across users: an in-memory media
+  store and scratchpad, cleared on restart and never written to disk.
+- Media objects (attachments, downloads, imports, render outputs) are stored as
+  bytes under integer ids with filename and content-type metadata. Limits are in
+  the [Media Store](./02-configuration.md#media-store) config table.
+- Media reaches users only through `chat_reply` `media_ids`; the agent is
+  reminded once per turn about unsent media. Replies and edits over Discord's
+  2,000-character limit are auto-chunked (code fences reopened; attachments ride
+  the final chunk).
+- Tools that produce more than 30,000 characters park the text in the media
+  store and return an excerpt plus media id and
+  `{{ mediaStore.<id>.text }}` reference.
+- Job inputs stay pinned until settlement; `media_release` refuses to release
+  them.
+
+### Templating
+
+Tool string inputs pass through one single-pass Mustache-style substitution
+before execution:
+
+- `{{ mediaStore.<id>.<accessor> }}` — `.text`, `.json`, `.base64`,
+  `.base64url`, `.hex`, `.uint8array`, `.filename`, `.contentType`, `.size`
+- `{{ scratchpad.<key> }}`
+- `\{{` escapes a literal tag; `"parse_references": false` disables the pass
+  for one call.
+
+Tool-declared raw parameters (workflow JSON, templates, graphs, raw JSON,
+`encoding_json.text`, and similar) skip the pass. See
+[Chaining Tools and Editing Web Images](./05-chaining-tools.md#chaining-tools-and-editing-web-images)
+for the two template syntaxes.
+
+### Async Jobs
+
+`taskqueue_enqueue` returns a job id immediately. When the job settles, an event
+posts to the channel's agent inbox and triggers a follow-up agent turn with a
+`job_request` envelope and the settled `resultStoreIds`; results are parked in
+the media store. Multiple settlements in one channel coalesce into one event
+turn, and pending events also drain into the next normal turn. Drained events
+are acknowledged only after the turn completes, so failed turns leave them
+pending.
+
+### Skills and Workflows
+
+Skill packs are Markdown instructions under
+`workflows/<botId>/txt2txt/skills/`. The agent lists, reads, searches, creates,
+updates, and deletes packs; readonly packs (`SKILL.md` with the filesystem
+read-only attribute, set by `file_mark_readonly`) are rejected. No skill content
+enters the prompt unless the agent reads it by tool (progressive disclosure).
+
+Workflows present at startup and bundled examples are readonly; the agent can
+update or delete only workflows it created during the active run (the permit
+is in-memory and resets on restart or deletion). `file_mark_readonly` locks
+agent-authored files readonly one way; workflows need at least one successful
+run first.
+
+### Media Bots vs. Agentic Bots
+
+Media-mode bots load a workflow's sidecar `<workflow>.md` prompt guide
+automatically. Agentic bots never receive sidecar content:
+`comfyui_list_workflows` shows only a one-line `skill:` summary, and the agent
+reads packs under `workflows/<botId>/txt2txt/skills/<pack>/SKILL.md` with
+`skill_list`, `skill_search`, and `skill_read`. Workflows that need guidance
+name the skill pack in `$musebotDefaults.metadata.description`.

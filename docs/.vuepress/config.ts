@@ -38,7 +38,11 @@ export default defineUserConfig({
     text: 'Agent',
     prefix: 'agent',
     children: [
-          '01-agent-mode.md'
+          '01-agent-mode.md',
+          '02-configuration.md',
+          '03-how-it-works.md',
+          '04-tool-reference.md',
+          '05-chaining-tools.md'
     ]
       },
       {
