@@ -53,7 +53,7 @@ import { partitionToolBatches } from './AgentToolBatch.js';
 import { AgentToolRegistry } from './AgentToolRegistry.js';
 import { createReservedLookup, resolveTemplateArguments } from './templating/TemplateEngine.js';
 import { collectMediaStoreReferences, IAgentJobRecord, IAgentTool, IMediaRecord, IToolContext, IToolResult } from './tools/IAgentTool.js';
-import { buildToolReplayMessages, buildToolWireDefinitions, createStreamedToolCallAssembler, IToolCallRecord, safeParseArguments } from './wire/ToolWireAdapter.js';
+import { buildToolReplayMessages, buildToolWireDefinitions, createStreamedToolCallAssembler, IToolCallRecord, parseToolArguments } from './wire/ToolWireAdapter.js';
 
 // Turn-POST retry classification: timeouts, host saturation (429), and host
 // faults (5xx) are retryable; any other 4xx is a client error the same body
@@ -392,7 +392,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       const batches = partitionToolBatches(entries, entry => entry.tool?.parallelSafe === true);
       for (const batch of batches) {
         const results = await Promise.all(batch.map(entry =>
-          this.#dispatchToolCall(entry.toolCall, entry.tool, toolContext, templateLookup)));
+          this.#dispatchToolCall(entry.toolCall, entry.tool, tools, toolContext, templateLookup)));
         for (let index = 0; index < batch.length; index++) {
           const entry = batch[index];
           const result = results[index];
@@ -403,6 +403,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
             role: LlmRole.User,
             content: JSON.stringify({
               type: 'tool_result',
+              id: entry.toolCall.id,
               tool: entry.toolCall.name,
               ok: result.ok,
               result: result.content
@@ -487,12 +488,28 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   async #dispatchToolCall(
     toolCall: IToolCallRecord,
     tool: IAgentTool | undefined,
+    availableTools: readonly IAgentTool[],
     toolContext: IToolContext,
     templateLookup: ReturnType<typeof createReservedLookup>
   ): Promise<IToolResult> {
     const startedAt = Date.now();
     if (tool === undefined) {
-      return { ok: false, content: `Unknown tool '${toolCall.name}'.` };
+      const suggestion = suggestToolName(toolCall.name, availableTools);
+      return {
+        ok: false,
+        content: suggestion === undefined
+          ? `Unknown tool '${toolCall.name}'.`
+          : `Unknown tool '${toolCall.name}'. Did you mean '${suggestion}'?`
+      };
+    }
+
+    if (toolCall.argumentError !== undefined) {
+      const failure: IToolResult = {
+        ok: false,
+        content: `Invalid arguments for tool '${toolCall.name}': ${toolCall.argumentError}`
+      };
+      this.logger.debug(`Tool '${toolCall.name}' rejected malformed arguments in ${Date.now() - startedAt}ms.`);
+      return failure;
     }
 
     const permissionError = await this.#toolPermissionError(tool);
@@ -575,7 +592,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         };
         const member = await guild.members.fetch(this.#message.author.id);
         return new Set(Array.from(member.roles.cache.keys()));
-      })();
+      })().catch((error: unknown) => {
+        // Do not cache a rejected role lookup for the rest of the turn: a
+        // later tool gate should be able to re-attempt the fetch.
+        this.#callerRolesPromise = null;
+        throw error;
+      });
     }
     return this.#callerRolesPromise;
   }
@@ -735,9 +757,10 @@ export class AgentLoopTask extends LlmBaseTask<void> {
           throw error;
         }
 
-        // Nothing rendered yet: an invisible failure is cheap to retry,
-        // whatever threw, within the turn retry budget (Decision 82).
-        if (attempt < maxRetries) {
+        // Nothing rendered yet: an invisible failure follows the same retry
+        // classification as the non-streamed transport (timeout / 429 / 5xx
+        // retryable; other 4xx terminal) within the turn retry budget.
+        if (attempt < maxRetries && this.#isRetryableTurnError(error)) {
           this.logger.warn(`Agent streamed LLM turn failed (attempt ${attempt + 1}, retrying):`, error);
           await delay(TURN_RETRY_BASE_DELAY_MS);
           continue;
@@ -771,11 +794,15 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     const rawCalls = message?.tool_calls ?? [];
 
     const toolCalls = rawCalls
-      .map((call, index) => ({
-        name: call.function?.name ?? '',
-        arguments: safeParseArguments(call.function?.arguments),
-        id: call.id ?? `call_${index}`
-      }))
+      .map((call, index) => {
+        const parsed = parseToolArguments(call.function?.arguments);
+        return {
+          name: call.function?.name ?? '',
+          arguments: parsed.value,
+          id: call.id ?? `call_${index}`,
+          ...(parsed.error !== null ? { argumentError: parsed.error } : {})
+        };
+      })
       .filter(call => call.name.length > 0);
 
     return { content, toolCalls };
@@ -861,7 +888,13 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       return error.status >= RETRYABLE_STATUS_MIN || error.status === RATE_LIMIT_STATUS;
     }
 
-    return error instanceof Error && error.name === 'AbortError';
+    // fetch abort errors can be DOMException instances rather than Error
+    // subclasses depending on the runtime, so inspect the shape.
+    if (typeof error === 'object' && error !== null) {
+      const candidate = error as { name?: unknown; code?: unknown };
+      return candidate.name === 'AbortError' || candidate.code === 'ABORT_ERR';
+    }
+    return false;
   }
 
   // Display-only tool status (Decision 83): while tool calls execute, the
@@ -935,6 +968,50 @@ class TurnHttpError extends Error {
 
 function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Picks the closest registered tool name for an unknown call so the model can
+// recover from a typo without spending another full turn discovering the name.
+function suggestToolName(requested: string, tools: readonly IAgentTool[]): string | undefined {
+  const normalized = requested.trim().toLowerCase();
+  let best: { name: string; distance: number } | undefined;
+  for (const tool of tools) {
+    const distance = levenshteinDistance(normalized, tool.name.toLowerCase());
+    if (best === undefined || distance < best.distance) {
+      best = { name: tool.name, distance };
+    }
+  }
+  if (best === undefined) {
+    return undefined;
+  }
+  const threshold = Math.max(2, Math.floor(Math.max(requested.length, best.name.length) / 3));
+  return best.distance <= threshold ? best.name : undefined;
+}
+
+function levenshteinDistance(left: string, right: string): number {
+  if (left === right) {
+    return 0;
+  }
+  if (left.length === 0) {
+    return right.length;
+  }
+  if (right.length === 0) {
+    return left.length;
+  }
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex++) {
+    const current = [leftIndex];
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex++) {
+      const substitutionCost = left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1;
+      current[rightIndex] = Math.min(
+        (current[rightIndex - 1] ?? 0) + 1,
+        (previous[rightIndex] ?? 0) + 1,
+        (previous[rightIndex - 1] ?? 0) + substitutionCost
+      );
+    }
+    previous = current;
+  }
+  return previous[right.length] ?? 0;
 }
 
 // TaskStatus re-export guard: the loop marks itself Failed via the base

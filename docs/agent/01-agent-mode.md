@@ -83,6 +83,9 @@ is visible are reported as errors. Renders remain queue-native task segments.
   request.
 - Side-effect-free read tools marked parallel-safe run concurrently when called
   consecutively in one assistant turn; results append in original order.
+- Tool results carry the originating call id, unknown tool names suggest the
+  closest registered tool, and malformed or non-object tool arguments return an
+  error result instead of dispatching the tool with empty arguments.
 - Workflow listings include capability metadata: title/about, Handlebars
   placeholders, and sidecar skill summary.
 - `web_fetch` validates every redirect hop through the shared SSRF guard.

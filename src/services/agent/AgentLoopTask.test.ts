@@ -638,6 +638,7 @@ describe('AgentLoopTask', () => {
 
   type AgentContextEnvelope = {
     type?: string;
+    id?: string;
     tool?: string;
     ok?: boolean;
     result?: string;
@@ -748,24 +749,28 @@ describe('AgentLoopTask', () => {
     expect(toolResults(2)).toEqual([
       {
         type: 'tool_result',
+        id: 'call_write',
         tool: 'scratchpad_write',
         ok: true,
         result: expect.stringContaining("Wrote scratchpad note 'plan' (8 chars).")
       },
       {
         type: 'tool_result',
+        id: 'call_media_text',
         tool: 'encoding_base64',
         ok: true,
         result: Buffer.from('hello media').toString('base64')
       },
       {
         type: 'tool_result',
+        id: 'call_scratchpad',
         tool: 'encoding_base64',
         ok: true,
         result: Buffer.from('step one').toString('base64')
       },
       {
         type: 'tool_result',
+        id: 'call_accessors',
         tool: 'encoding_url',
         ok: true,
         result: 'note.txt%20text%2Fplain%2011'
@@ -809,17 +814,94 @@ describe('AgentLoopTask', () => {
     expect(toolResults(1)).toEqual([
       {
         type: 'tool_result',
+        id: 'call_missing_media',
         tool: 'encoding_base64',
         ok: false,
         result: 'Media id 99 is not held in memory (see media_list). No media is currently held in this channel.'
       },
       {
         type: 'tool_result',
+        id: 'call_missing_scratchpad',
         tool: 'scratchpad_read',
         ok: false,
         result: "Scratchpad note 'missing' does not exist. The scratchpad is empty."
       }
     ]);
+  }, 30000);
+
+  it('rejects malformed tool arguments without executing the tool', async (): Promise<void> => {
+    const services = makeServices();
+    const scratchpad = services.agentMediaStore.getChannelScratchpad('channel-1');
+    scratchpad.set('plan', 'keep me');
+
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [
+              {
+                id: 'call_bad_json',
+                function: { name: 'scratchpad_clear', arguments: '{not json' }
+              },
+              {
+                id: 'call_array_args',
+                function: { name: 'scratchpad_clear', arguments: '["plan"]' }
+              }
+            ]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'malformed handled' } }] }
+    ];
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    const results = toolResults(1);
+    expect(results).toHaveLength(2);
+    expect(results[0]).toMatchObject({
+      type: 'tool_result',
+      id: 'call_bad_json',
+      tool: 'scratchpad_clear',
+      ok: false
+    });
+    expect(results[0]?.result).toContain("Invalid arguments for tool 'scratchpad_clear'");
+    expect(results[0]?.result).toContain('Invalid JSON');
+    expect(results[1]).toMatchObject({
+      type: 'tool_result',
+      id: 'call_array_args',
+      tool: 'scratchpad_clear',
+      ok: false
+    });
+    expect(results[1]?.result).toContain('Expected a JSON object, received an array');
+    expect(scratchpad.get('plan')).toBe('keep me');
+    expect(sentReplies).toEqual(['malformed handled']);
+  }, 30000);
+
+  it('suggests the closest tool name for an unknown tool call', async (): Promise<void> => {
+    scriptedResponses = [
+      {
+        choices: [{
+          message: {
+            content: '',
+            tool_calls: [{
+              id: 'call_typo',
+              function: { name: 'scratchpad_red', arguments: '{}' }
+            }]
+          }
+        }]
+      },
+      { choices: [{ message: { content: 'typo handled' } }] }
+    ];
+
+    await new AgentLoopTask(makeServices(), makeMessage()).process();
+
+    const results = toolResults(1);
+    expect(results).toHaveLength(1);
+    expect(results[0]?.id).toBe('call_typo');
+    expect(results[0]?.ok).toBe(false);
+    expect(results[0]?.result).toBe("Unknown tool 'scratchpad_red'. Did you mean 'scratchpad_read'?");
   }, 30000);
 
   it('skips template resolution for tool rawParameters', async (): Promise<void> => {
@@ -859,6 +941,7 @@ describe('AgentLoopTask', () => {
     expect(toolResults(1)).toEqual([
       {
         type: 'tool_result',
+        id: 'call_json',
         tool: 'encoding_json',
         ok: true,
         result: '"{{ mediaStore.1.text }}"'
@@ -1483,6 +1566,24 @@ describe('AgentLoopTask', () => {
     expect(JSON.parse(requestBodies[0])).toMatchObject({ model: 'test-model' });
     expect(sentReplies).toEqual(['non-streamed fallback answer']);
     expect(streamBatches).toEqual([]);
+  }, 30000);
+
+  it('does not retry a non-retryable streamed 4xx and falls back to non-streamed transport', async (): Promise<void> => {
+    scriptedResponses = [{ choices: [{ message: { content: 'fallback after stream 400' } }] }];
+    const streamBatches: string[] = [];
+    const statusViews: string[] = [];
+    const streamChatTurn = jest.fn((): unknown =>
+      Promise.reject(new LlmHttpError(400, 'The LLM API responded with status 400')));
+
+    const services = makeStreamedServices(streamChatTurn, streamBatches, statusViews,
+      { llmAgentTurnRetries: 2, llmAgentTurnTimeoutSeconds: 0 });
+
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(streamChatTurn).toHaveBeenCalledTimes(1);
+    expect(requestBodies.length).toBe(1);
+    expect(sentReplies).toEqual(['fallback after stream 400']);
   }, 30000);
 
   it('retries an invisible streamed turn failure and succeeds on the next attempt', async (): Promise<void> => {

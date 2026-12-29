@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { LlmStreamToolCall } from '../../clients/llm/models/LlmStreamToolCall.js';
 import { IAgentTool, IToolParameters } from '../tools/IAgentTool.js';
-import { buildToolReplayMessages, buildToolWireDefinitions, createStreamedToolCallAssembler, safeParseArguments } from './ToolWireAdapter.js';
+import { buildToolReplayMessages, buildToolWireDefinitions, createStreamedToolCallAssembler, parseToolArguments, safeParseArguments } from './ToolWireAdapter.js';
 
 function makeTool(name: string): IAgentTool {
   return {
@@ -75,6 +75,26 @@ describe('ToolWireAdapter', () => {
     expect(safeParseArguments('{"a": 1}')).toEqual({ a: 1 });
   });
 
+  it('reports malformed and non-object tool arguments explicitly', () => {
+    expect(parseToolArguments(undefined)).toEqual({ value: {}, error: null });
+    expect(parseToolArguments('  ')).toEqual({ value: {}, error: null });
+    expect(parseToolArguments('{"a": 1}')).toEqual({ value: { a: 1 }, error: null });
+
+    const malformed = parseToolArguments('not json');
+    expect(malformed.value).toEqual({});
+    expect(malformed.error).toContain('Invalid JSON');
+
+    const array = parseToolArguments('[1, 2]');
+    expect(array.value).toEqual({});
+    expect(array.error).toContain('Expected a JSON object, received an array');
+
+    const primitive = parseToolArguments('"text"');
+    expect(primitive.error).toContain('Expected a JSON object, received string');
+
+    const nullValue = parseToolArguments('null');
+    expect(nullValue.error).toContain('Expected a JSON object, received null');
+  });
+
   describe('createStreamedToolCallAssembler', () => {
     it('folds fragments split across chunks by index', () => {
       const assembler = createStreamedToolCallAssembler();
@@ -138,6 +158,7 @@ describe('ToolWireAdapter', () => {
 
       expect(calls).toHaveLength(1);
       expect(calls[0].arguments).toEqual({});
+      expect(calls[0].argumentError).toContain('Invalid JSON');
     });
   });
 });

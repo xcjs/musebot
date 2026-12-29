@@ -21,6 +21,15 @@ export interface IToolCallRecord {
   name: string;
   arguments: Record<string, unknown>;
   id: string;
+  // Present when the raw arguments string could not be parsed as a JSON
+  // object. The dispatcher reports this to the model instead of running the
+  // tool with an empty argument object.
+  argumentError?: string;
+}
+
+export interface IParsedToolArguments {
+  value: Record<string, unknown>;
+  error: string | null;
 }
 
 // Reserved per-call escape flag (Decision 108 amendment): injected into every
@@ -61,24 +70,40 @@ export function buildToolReplayMessages(toolCalls: IToolCallRecord[]): LlmMessag
   ];
 }
 
-// Parses a tool call's raw arguments string; malformed payloads collapse to
-// an empty object (tool implementations validate their own inputs).
-export function safeParseArguments(value: string | undefined): Record<string, unknown> {
-  if (value === undefined || value.length === 0) {
-    return {};
+// Parses a tool call's raw arguments string. The caller gets both the parsed
+// object fallback and an explicit error so the loop can report malformed
+// arguments to the model without executing the tool on an empty object.
+export function parseToolArguments(value: string | undefined): IParsedToolArguments {
+  if (value === undefined || value.trim().length === 0) {
+    return { value: {}, error: null };
   }
 
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(value);
-
-    if (parsed !== null && typeof parsed === 'object') {
-      return parsed as Record<string, unknown>;
-    }
-
-    return {};
-  } catch {
-    return {};
+    parsed = JSON.parse(value);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'invalid JSON';
+    return {
+      value: {},
+      error: `Invalid JSON (${detail}). Re-issue the call with a valid JSON object matching the tool schema.`
+    };
   }
+
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    const received = parsed === null ? 'null' : Array.isArray(parsed) ? 'an array' : typeof parsed;
+    return {
+      value: {},
+      error: `Expected a JSON object, received ${received}. Re-issue the call with a valid JSON object matching the tool schema.`
+    };
+  }
+
+  return { value: parsed as Record<string, unknown>, error: null };
+}
+
+// Backwards-compatible object-only view of parseToolArguments. Prefer
+// parseToolArguments when the caller needs to surface malformed input.
+export function safeParseArguments(value: string | undefined): Record<string, unknown> {
+  return parseToolArguments(value).value;
 }
 
 // Folds streamed tool_call fragments (delta.tool_calls) into complete calls.
@@ -120,11 +145,15 @@ export function createStreamedToolCallAssembler(): {
     materialize: (): IToolCallRecord[] => {
       return [...callsByIndex.entries()]
         .sort((left, right) => left[0] - right[0])
-        .map(([index, entry]) => ({
-          id: entry.id ?? `call_${index}`,
-          name: entry.name ?? '',
-          arguments: safeParseArguments(entry.arguments)
-        }))
+        .map(([index, entry]) => {
+          const parsed = parseToolArguments(entry.arguments);
+          return {
+            id: entry.id ?? `call_${index}`,
+            name: entry.name ?? '',
+            arguments: parsed.value,
+            ...(parsed.error !== null ? { argumentError: parsed.error } : {})
+          };
+        })
         .filter(call => call.name.length > 0);
     }
   };
