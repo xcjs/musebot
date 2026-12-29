@@ -3,13 +3,25 @@
 // channel's media store atomically, and report result store ids back to the
 // queue for the settlement/completion-event hook.
 
+import { TaskQueueStrategy } from '../../../enums/TaskQueueStrategy.js';
 import { MediaCollectionResponse } from '../../clients/media/comfy-ui/extensions/MediaResponse.js';
+import { SupportedFeature } from '../../features/enum/SupportedFeature.js';
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
 import { ResourceType } from '../../parallelization/ResourceType.js';
 import { BaseTask, ITaskJobOwner } from '../../tasks/models/BaseTask.js';
 import { TerminalTaskError } from '../../tasks/TerminalTaskError.js';
 import { IMediaRecord } from '../tools/IAgentTool.js';
 import { resolveContentType } from '../tools/MediaContentType.js';
+
+const MEDIA_FEATURES: SupportedFeature[] = [
+  SupportedFeature.ContextualImg2Img,
+  SupportedFeature.Img2Img,
+  SupportedFeature.Img2Vid,
+  SupportedFeature.Txt2Audio,
+  SupportedFeature.Txt2Img,
+  SupportedFeature.Txt2Music,
+  SupportedFeature.Txt2Vid
+];
 
 export interface IComfyJobPayload {
   prompt: unknown;
@@ -47,6 +59,27 @@ export class AgentLlmJobTask extends BaseTask<unknown> {
     this.jobKind = 'llm_subagent';
     this.jobLabel = `LLM subagent: ${payload.prompt.slice(0, 60)}`;
     this.jobOwner = owner;
+  }
+
+  override async preProcess(): Promise<void> {
+    await super.preProcess();
+
+    const { configurationService, featureService, comfyUiClient } = this.services;
+    if (configurationService.taskQueueStrategy !== TaskQueueStrategy.Serial) {
+      return;
+    }
+    if (!MEDIA_FEATURES.some(feature => featureService.hasFeature(feature))) {
+      return;
+    }
+    if (!this.isChild && this.isCompanionChannelBusy(ResourceType.Media, comfyUiClient.host)) {
+      this.logger.info('Skipping the ComfyUI free(); a render is currently in progress.');
+      return;
+    }
+
+    const freed = await comfyUiClient.free();
+    if (!freed) {
+      throw new Error('ComfyUI VRAM could not be freed; aborting to prevent LLM VRAM contention.');
+    }
   }
 
   override async process(): Promise<void> {
@@ -115,6 +148,25 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
         this.logger.warn(`Failed to interrupt cancelled ComfyUI job ${this.id}: ${(error as Error).message}`);
       });
     };
+  }
+
+  override async preProcess(): Promise<void> {
+    await super.preProcess();
+
+    const { configurationService, featureService, llmClient } = this.services;
+    if (configurationService.taskQueueStrategy !== TaskQueueStrategy.Serial
+      || !featureService.hasFeature(SupportedFeature.Txt2Txt)) {
+      return;
+    }
+    if (this.isCompanionChannelBusy(ResourceType.LargeLanguageModel, llmClient.host)) {
+      this.logger.info('Waiting for the LLM response to finish before starting this render.');
+      await this.waitForCompanionChannelDrain(ResourceType.LargeLanguageModel, llmClient.host);
+    }
+
+    const freed = await llmClient.free();
+    if (!freed) {
+      throw new Error('LLM VRAM could not be freed; aborting to prevent ComfyUI VRAM contention.');
+    }
   }
 
   override async process(): Promise<void> {

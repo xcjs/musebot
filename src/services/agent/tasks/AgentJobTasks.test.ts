@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { TaskQueueStrategy } from '../../../enums/TaskQueueStrategy.js';
 import { createMockLogger, createMockServiceContainer, MockContainer } from '../../../test-utils/mockBotServiceContainer.js';
 import type { ILlmClient } from '../../clients/llm/ILlmClient.js';
 import type { ComfyUiClient } from '../../clients/media/comfy-ui/ComfyUiClient.js';
 import { MediaCollectionResponse, MediaContainer } from '../../clients/media/comfy-ui/extensions/MediaResponse.js';
 import type { IConfigurationService } from '../../environment-settings/IConfigurationService.js';
+import type { SupportedFeature } from '../../features/enum/SupportedFeature.js';
+import type { IFeatureService } from '../../features/IFeatureService.js';
 import type { IBotServiceContainer } from '../../IBotServiceContainer.js';
 import type { ILogger } from '../../ILogger.js';
 import { ResourceType } from '../../parallelization/ResourceType.js';
@@ -57,8 +60,10 @@ describe('AgentJobTasks', () => {
 
   function createServices(options: {
     config?: Partial<IConfigurationService>;
+    featureService?: Partial<IFeatureService>;
     llmClient?: Partial<ILlmClient>;
     comfyUiClient?: Partial<ComfyUiClient>;
+    taskQueue?: Partial<ITaskQueue>;
   } = {}): IBotServiceContainer {
     const configurationService = {
       ...baseServices.configurationService,
@@ -68,8 +73,16 @@ describe('AgentJobTasks', () => {
     return {
       ...baseServices,
       configurationService,
+      featureService: {
+        hasFeature: jest.fn(() => true),
+        ...options.featureService
+      },
       agentMediaStore: new AgentMediaStore(configurationService, mockLogger),
-      taskQueue: { reportJobResult },
+      taskQueue: {
+        reportJobResult,
+        isChannelActive: jest.fn(() => false),
+        ...options.taskQueue
+      },
       llmClient: {
         host: new URL('http://llm.test/v1/'),
         ...options.llmClient
@@ -89,6 +102,65 @@ describe('AgentJobTasks', () => {
   }
 
   describe('AgentLlmJobTask', () => {
+    it('frees ComfyUI in serial mode before starting the LLM subagent', async (): Promise<void> => {
+      const comfyFree = jest.fn<ComfyUiClient['free']>().mockResolvedValue(true);
+      const taskQueue = { isChannelActive: jest.fn((_channelName: string): boolean => false) };
+      const services = createServices({ comfyUiClient: { free: comfyFree }, taskQueue });
+      const task = new AgentLlmJobTask(services, { prompt: 'Say hello' }, owner);
+
+      await task.preProcess();
+
+      expect(taskQueue.isChannelActive).toHaveBeenCalledWith('Media:comfy.test');
+      expect(comfyFree).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips freeing ComfyUI when a media task is already active', async (): Promise<void> => {
+      const comfyFree = jest.fn<ComfyUiClient['free']>().mockResolvedValue(true);
+      const services = createServices({
+        comfyUiClient: { free: comfyFree },
+        taskQueue: { isChannelActive: jest.fn(() => true) }
+      });
+      const task = new AgentLlmJobTask(services, { prompt: 'Say hello' }, owner);
+
+      await task.preProcess();
+
+      expect(comfyFree).not.toHaveBeenCalled();
+    });
+
+    it('rejects in serial mode when ComfyUI cannot be freed', async (): Promise<void> => {
+      const comfyFree = jest.fn<ComfyUiClient['free']>().mockResolvedValue(false);
+      const services = createServices({ comfyUiClient: { free: comfyFree } });
+      const task = new AgentLlmJobTask(services, { prompt: 'Say hello' }, owner);
+
+      await expect(task.preProcess()).rejects.toThrow('ComfyUI VRAM could not be freed');
+    });
+
+    it('does not free ComfyUI in parallel mode', async (): Promise<void> => {
+      const comfyFree = jest.fn<ComfyUiClient['free']>().mockResolvedValue(true);
+      const services = createServices({
+        config: { taskQueueStrategy: TaskQueueStrategy.Parallel },
+        comfyUiClient: { free: comfyFree }
+      });
+      const task = new AgentLlmJobTask(services, { prompt: 'Say hello' }, owner);
+
+      await task.preProcess();
+
+      expect(comfyFree).not.toHaveBeenCalled();
+    });
+
+    it('does not free ComfyUI when only text features are available', async (): Promise<void> => {
+      const comfyFree = jest.fn<ComfyUiClient['free']>().mockResolvedValue(true);
+      const services = createServices({
+        comfyUiClient: { free: comfyFree },
+        featureService: { hasFeature: jest.fn((feature: SupportedFeature): boolean => feature === undefined) }
+      });
+      const task = new AgentLlmJobTask(services, { prompt: 'Say hello' }, owner);
+
+      await task.preProcess();
+
+      expect(comfyFree).not.toHaveBeenCalled();
+    });
+
     it('exposes its job metadata, resource type, and task channel', (): void => {
       const services = createServices();
       const prompt = 'p'.repeat(80);
@@ -181,6 +253,39 @@ describe('AgentJobTasks', () => {
   });
 
   describe('AgentComfyUiJobTask', () => {
+    it('frees the LLM in serial mode before starting the queued render', async (): Promise<void> => {
+      const llmFree = jest.fn<ILlmClient['free']>().mockResolvedValue(true);
+      const taskQueue = { isChannelActive: jest.fn((_channelName: string): boolean => false) };
+      const services = createServices({ llmClient: { free: llmFree }, taskQueue });
+      const task = new AgentComfyUiJobTask(services, { prompt: 'A cat', workflowName: 'wf' }, owner);
+
+      await task.preProcess();
+
+      expect(taskQueue.isChannelActive).toHaveBeenCalledWith('LargeLanguageModel:llm.test');
+      expect(llmFree).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects in serial mode when the LLM cannot be freed', async (): Promise<void> => {
+      const llmFree = jest.fn<ILlmClient['free']>().mockResolvedValue(false);
+      const services = createServices({ llmClient: { free: llmFree } });
+      const task = new AgentComfyUiJobTask(services, { prompt: 'A cat', workflowName: 'wf' }, owner);
+
+      await expect(task.preProcess()).rejects.toThrow('LLM VRAM could not be freed');
+    });
+
+    it('does not free the LLM when Txt2Txt is unavailable', async (): Promise<void> => {
+      const llmFree = jest.fn<ILlmClient['free']>().mockResolvedValue(true);
+      const services = createServices({
+        featureService: { hasFeature: jest.fn(() => false) },
+        llmClient: { free: llmFree }
+      });
+      const task = new AgentComfyUiJobTask(services, { prompt: 'A cat', workflowName: 'wf' }, owner);
+
+      await task.preProcess();
+
+      expect(llmFree).not.toHaveBeenCalled();
+    });
+
     it('exposes its job metadata, resource type, and task channel', (): void => {
       const services = createServices();
       const task = new AgentComfyUiJobTask(services, { prompt: {}, workflowName: 'wf' }, owner);
