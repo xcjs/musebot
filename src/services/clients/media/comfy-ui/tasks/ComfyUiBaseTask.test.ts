@@ -159,16 +159,16 @@ describe('ComfyUiBaseTask', () => {
   });
 
   describe('preProcess()', () => {
-    it('should not unload the LLM model when the LLM channel is idle', async (): Promise<void> => {
+    it('should unload the LLM model when the LLM channel is idle', async (): Promise<void> => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
-      expect(mockLlmClient.free).not.toHaveBeenCalled();
+      expect(mockLlmClient.free).toHaveBeenCalledTimes(1);
       expect(mockTaskQueue.isChannelActive).toHaveBeenCalledWith('127.0.0.1:11434');
       expect(mockTaskQueue.isChannelActive).toHaveBeenCalledWith('child_127.0.0.1:11434');
     });
 
-    it('should wait for a streaming LLM response to finish instead of unloading the model', async (): Promise<void> => {
+    it('should wait for a streaming LLM response to finish before unloading the model', async (): Promise<void> => {
       let busyChecks = 0;
       mockTaskQueue = createMockTaskQueue((channelName: string): boolean => channelName === '127.0.0.1:11434' && ++busyChecks <= 1);
       task = new TestableComfyUiTask(createMockServices(
@@ -178,10 +178,10 @@ describe('ComfyUiBaseTask', () => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
-      expect(mockLlmClient.free).not.toHaveBeenCalled();
+      expect(mockLlmClient.free).toHaveBeenCalledTimes(1);
     });
 
-    it('should not wait when the LLM channel is the same as this task channel (forceSerialAcrossHosts)', async (): Promise<void> => {
+    it('should still unload the LLM model without waiting when the LLM channel is the same as this task channel (forceSerialAcrossHosts)', async (): Promise<void> => {
       mockTaskQueue = createMockTaskQueue((): boolean => true);
       task = new TestableComfyUiTask(createMockServices(
         mockConfig, mockLogger, mockFeatureService, mockComfyUiClient, mockLlmClient, mockWorkflowService, mockTaskQueue,
@@ -191,7 +191,14 @@ describe('ComfyUiBaseTask', () => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
+      expect(mockLlmClient.free).toHaveBeenCalledTimes(1);
       expect(mockTaskQueue.isChannelActive).not.toHaveBeenCalled();
+    });
+
+    it('should reject when the LLM model cannot be unloaded', async (): Promise<void> => {
+      mockLlmClient.free.mockResolvedValue(false);
+
+      await expect(task.preProcess()).rejects.toThrow('LLM VRAM could not be freed');
     });
 
     it('should not check the LLM channel when not in serial mode', async (): Promise<void> => {
@@ -203,6 +210,7 @@ describe('ComfyUiBaseTask', () => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockTaskQueue.isChannelActive).not.toHaveBeenCalled();
     });
 
@@ -215,6 +223,7 @@ describe('ComfyUiBaseTask', () => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockTaskQueue.isChannelActive).not.toHaveBeenCalled();
     });
   });

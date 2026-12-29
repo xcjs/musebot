@@ -45,11 +45,19 @@ export abstract class ComfyUiBaseTask extends BaseTask<void> {
   override async preProcess(): Promise<void> {
     await super.preProcess();
 
-    if (this.configurationService.taskQueueStrategy === TaskQueueStrategy.Serial
-      && this.#featureService.hasFeature(SupportedFeature.Txt2Txt)
-      && this.isCompanionChannelBusy(ResourceType.LargeLanguageModel, this.#llmClient.host)) {
+    if (this.configurationService.taskQueueStrategy !== TaskQueueStrategy.Serial
+      || !this.#featureService.hasFeature(SupportedFeature.Txt2Txt)) {
+      return;
+    }
+
+    if (this.isCompanionChannelBusy(ResourceType.LargeLanguageModel, this.#llmClient.host)) {
       this.logger.info('Waiting for the LLM response to finish before starting this render.');
       await this.waitForCompanionChannelDrain(ResourceType.LargeLanguageModel, this.#llmClient.host);
+    }
+
+    const freed = await this.#llmClient.free();
+    if (!freed) {
+      throw new Error('LLM VRAM could not be freed; aborting to prevent ComfyUI VRAM contention.');
     }
   }
 
