@@ -1,5 +1,6 @@
 import { AttachmentBuilder, BaseMessageOptions, Message } from 'discord.js';
 
+import { BotMode } from '../../../../../enums/BotMode.js';
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ILogger } from '../../../../ILogger.js';
 import { isUnknownMessageError,TerminalTaskError } from '../../../../tasks/TerminalTaskError.js';
@@ -73,7 +74,9 @@ export class DiscordChatMessageFactory implements IChatMessageFactory<IReplyTarg
     isLast: boolean): Promise<Message> {
     const payload = {
       content: chatMessage.content,
-      components: isLast ? new ChatActionRow(this.#services).build() : [],
+      components: isLast && this.#services.configurationService.botFunction === BotMode.Chat
+        ? new ChatActionRow(this.#services).build()
+        : [],
       files: this.#toAttachmentBuilders(chatMessage.attachments)
     };
 

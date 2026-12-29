@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Message } from 'discord.js';
 
+import { BotMode } from '../../../../../enums/BotMode.js';
 import type { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import type { ILogger } from '../../../../ILogger.js';
 import { TerminalTaskError } from '../../../../tasks/TerminalTaskError.js';
@@ -19,11 +20,14 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockServices(logger: jest.Mocked<ILogger>): IBotServiceContainer {
+function createMockServices(
+  logger: jest.Mocked<ILogger>,
+  botFunction: BotMode = BotMode.Chat
+): IBotServiceContainer {
   return {
     getLogger: () => logger,
-    actionRowBuilderFactory: { buildActionRows: () => [] },
-    configurationService: {},
+    actionRowBuilderFactory: { buildActionRows: () => ['action-row'] },
+    configurationService: { botFunction },
   } as unknown as IBotServiceContainer;
 }
 
@@ -188,6 +192,30 @@ describe('DiscordChatMessageFactory', () => {
 
       expect(updated.length).toBe(1);
       expect(updated[0]).toEqual({ id: 'reply-1' });
+    });
+  });
+
+  describe('action bar by bot mode', () => {
+    it('attaches the chat action row to the last message in chat mode', async (): Promise<void> => {
+      const chatFactory = new DiscordChatMessageFactory(createMockServices(mockLogger, BotMode.Chat));
+      const reply = jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue({ id: 'reply-1' });
+      const target = createReplyStub('target-1', reply);
+
+      await chatFactory.createMessages(target, [chatMessage]);
+
+      const firstPayload = reply.mock.calls[0][0] as { components: unknown[] };
+      expect(firstPayload.components).toEqual(['action-row']);
+    });
+
+    it.each([BotMode.Agent, BotMode.Media])('omits the action bar in %s mode', async (botFunction): Promise<void> => {
+      const nonChatFactory = new DiscordChatMessageFactory(createMockServices(mockLogger, botFunction));
+      const reply = jest.fn<(payload: unknown) => Promise<unknown>>().mockResolvedValue({ id: 'reply-1' });
+      const target = createReplyStub('target-1', reply);
+
+      await nonChatFactory.createMessages(target, [chatMessage]);
+
+      const firstPayload = reply.mock.calls[0][0] as { components: unknown[] };
+      expect(firstPayload.components).toEqual([]);
     });
   });
 
