@@ -90,6 +90,29 @@ describe('WebIndexTools', () => {
     expect(index.readByUrl('https://example.com/new')?.content).toContain('Fresh content');
   });
 
+  it('indexes non-HTML text extracted by fetchResource', async (): Promise<void> => {
+    context.services = {
+      webIndexService: index,
+      webContentService: {
+        fetchResource: jest.fn(() => Promise.resolve({
+          ok: true,
+          result: {
+            url: 'https://example.com/feed.json',
+            title: 'Feed JSON',
+            content: '{\n  "title": "Feed JSON"\n}',
+            format: 'json'
+          }
+        }))
+      }
+    } as never;
+
+    const result = await new WebIndexAddTool().execute({ url: 'https://example.com/feed.json' }, context);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('Indexed page #1: Feed JSON');
+    expect(index.readByUrl('https://example.com/feed.json')?.content).toContain('"title"');
+  });
+
   it('removes indexed pages and refuses empty remove filters', async (): Promise<void> => {
     const tool = new WebIndexRemoveTool();
     expect(tool.destructive).toBe(true);

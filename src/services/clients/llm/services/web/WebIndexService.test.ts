@@ -62,6 +62,27 @@ describe('WebIndexService', () => {
     expect(service.readById(first.id)?.content).toContain('refreshed page');
   });
 
+  it('does not let a search snippet overwrite richer fetched content', (): void => {
+    const rich = service.indexPage({
+      url: 'https://example.com/rich',
+      title: 'Rich Page',
+      content: 'Full fetched article content that should be preserved.',
+      source: WebIndexSource.WebFetch
+    });
+    const snippet = service.indexPage({
+      url: 'https://example.com/rich',
+      title: 'Snippet Title',
+      content: 'short snippet',
+      source: WebIndexSource.WebSearch
+    });
+
+    expect(snippet.id).toBe(rich.id);
+    const stored = service.readByUrl('https://example.com/rich');
+    expect(stored?.title).toBe('Rich Page');
+    expect(stored?.source).toBe('web_fetch');
+    expect(stored?.content).toContain('Full fetched article');
+  });
+
   it('filters by host and paginates lists', (): void => {
     service.indexPage({ url: 'https://docs.example.com/a', title: 'A', content: 'alpha', source: WebIndexSource.WebFetch });
     service.indexPage({ url: 'https://docs.example.com/b', title: 'B', content: 'beta', source: WebIndexSource.WebCrawl });

@@ -255,9 +255,9 @@ name with `bots[].agent.excludedTools`.
 | `taskqueue_list` | List queued, running, and settled agent jobs for this channel with status, attempts, and errors. |
 | `taskqueue_remove` | Remove an owned job or cancel it if queued/running; running jobs get cooperative cancellation. |
 | `time_now` | Report the current UTC timestamp, Unix epoch, and local wall clock for an optional IANA timezone. |
-| `web_crawl` | Crawl a site's seed page and same-host linked pages breadth-first (about 5 pages per call), honoring robots.txt. |
-| `web_fetch` | Fetch a page as readable text, or with `binary: true` download a file into the media store and return its id; readable pages are indexed. |
-| `web_index_add` | Fetch a public URL and add/update it in the bot's persistent web index (write tool). |
+| `web_crawl` | Crawl a site's seed page and same-host linked pages breadth-first (about 5 pages per call), honoring robots.txt. HTML pages contribute links; JSON, XML/feeds, and plain-text seeds/pages are extracted as readable text. |
+| `web_fetch` | Fetch a URL as readable text (HTML, JSON, XML/RSS/Atom feeds, or plain text), or with `binary: true` download a file into the media store and return its id; readable pages are indexed. |
+| `web_index_add` | Fetch a public URL (HTML, JSON, XML/feeds, or plain text) and add/update it in the bot's persistent web index (write tool). |
 | `web_index_list` | List indexed pages and hosts with timestamps, source, and size. |
 | `web_index_read` | Read a stored page by id or URL without re-fetching it. |
 | `web_index_remove` | Remove indexed pages by id, URL, or host (destructive tool). |

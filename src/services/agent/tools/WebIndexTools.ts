@@ -153,7 +153,7 @@ export class WebIndexListTool implements IAgentTool {
 export class WebIndexAddTool implements IAgentTool {
   readonly name = 'web_index_add';
   readonly write = true;
-  readonly description = 'Fetch a public http(s) URL and add or refresh its readable text in the bot\'s web index. Rejects local/private addresses.';
+  readonly description = 'Fetch a public http(s) URL (HTML, JSON, XML/RSS/Atom, or plain text) and add or refresh its readable text in the bot\'s web index. Rejects local/private addresses.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -186,9 +186,27 @@ export class WebIndexAddTool implements IAgentTool {
       return { ok: false, content: 'The URL resolves to a local or private address; only public sites are indexable.' };
     }
 
-    const fetched = await context.services.webContentService.fetchContent(parsed.toString());
+    const webContentService = context.services.webContentService;
+    let fetched: Awaited<ReturnType<typeof webContentService.fetchContent>>;
+    let failureReason: string | null = null;
+    if (typeof webContentService.fetchResource === 'function') {
+      const outcome = await webContentService.fetchResource(parsed.toString());
+      if ('result' in outcome) {
+        fetched = outcome.result;
+      } else {
+        fetched = null;
+        failureReason = outcome.reason;
+      }
+    } else {
+      fetched = await webContentService.fetchContent(parsed.toString());
+    }
     if (fetched === null) {
-      return { ok: false, content: `Could not fetch readable HTML from ${parsed.toString()}.` };
+      return {
+        ok: false,
+        content: failureReason === null
+          ? `Could not fetch readable text from ${parsed.toString()}.`
+          : `Could not fetch ${parsed.toString()}: ${failureReason}.`
+      };
     }
     try {
       const page = index.indexPage({

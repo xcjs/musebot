@@ -13,6 +13,8 @@
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 
+import { detectWebContentFormat, extractWebContent, WebContentFormat } from '../../../clients/llm/services/web/web-content-extractor.js';
+
 export { isPrivateHost, isPrivateIpLiteral } from '../../../../utilities/network-utilities.js';
 
 // Honest crawler identity: unlike the search providers (which send a
@@ -554,38 +556,37 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
       continue;
     }
 
-    let contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-    const html = (await response.text()).slice(0, 1500000);
-    if (contentType.length === 0) {
-      // No declared type (common on small/homebrew servers). Sniff the body:
-      // an HTML-looking prefix is crawled, anything else is skipped.
-      if (/^<[!?]?html|^<!doctype/i.test(html.trimStart().slice(0, 256))) {
-        contentType = 'text/html';
-      } else {
-        skipped.push({ url: target.href, reason: 'not HTML' });
-        continue;
-      }
-    }
-    if (!contentType.includes('html') && !contentType.includes('xhtml')) {
-      skipped.push({ url: target.href, reason: 'not HTML' });
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    const body = (await response.text()).slice(0, 1500000);
+    const format = detectWebContentFormat(contentType, body);
+    if (format === null) {
+      skipped.push({ url: target.href, reason: 'not HTML or readable text' });
       continue;
     }
 
     const base = response.url.length > 0 ? new URL(response.url) : target;
-    const readable = extractReadable(html);
-    const links = extractLinks(html, base);
+    if (format === WebContentFormat.Html) {
+      const links = extractLinks(body, base);
 
-    for (const link of links) {
-      if (link.url.host === seed.host) {
-        enqueue(link.url);
-      } else if (isRelatedHostname(link.url.hostname, registrable)) {
-        discoveredHosts.add(link.url.hostname);
-      } else {
-        offHostLinks += 1;
+      for (const link of links) {
+        if (link.url.host === seed.host) {
+          enqueue(link.url);
+        } else if (isRelatedHostname(link.url.hostname, registrable)) {
+          discoveredHosts.add(link.url.hostname);
+        } else {
+          offHostLinks += 1;
+        }
       }
     }
 
-    if (readable === null) {
+    const readable: { title: string; content: string } | null = format === WebContentFormat.Html
+      ? ((): { title: string; content: string } | null => {
+          const extracted = extractReadable(body);
+          return extracted === null ? null : { title: extracted.title, content: extracted.text };
+        })()
+      : extractWebContent(format, body, base.href);
+
+    if (readable === null || readable.content.length === 0) {
       skipped.push({ url: target.href, reason: 'no readable text' });
       continue;
     }
@@ -593,8 +594,8 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
     pages.push({
       url: normalizeCrawlUrl(base).href,
       title: readable.title,
-      excerpt: readable.text.slice(0, 1200),
-      content: readable.text
+      excerpt: readable.content.slice(0, 1200),
+      content: readable.content
     });
   }
 

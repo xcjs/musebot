@@ -141,6 +141,15 @@ function makeSnippet(content: string, contentLower: string, terms: string[]): st
   return `${start > 0 ? '…' : ''}${excerpt}${end < content.length ? '…' : ''}`;
 }
 
+const SOURCE_RANKS: Record<string, number> = {
+  [WebIndexSource.WebSearch]: 0,
+  [WebIndexSource.ChatLink]: 1
+};
+
+function sourceRank(source: string): number {
+  return SOURCE_RANKS[source] ?? 2;
+}
+
 function toPage(row: IWebPageRow): IWebIndexPage {
   return {
     id: row.id,
@@ -198,25 +207,37 @@ export class WebIndexService {
     const content = input.content.trim().slice(0, MAX_WEB_INDEX_CONTENT_CHARS);
     const now = new Date().toISOString();
 
-    const existing = this.#db.prepare('SELECT id FROM web_pages WHERE url = ?').get(url) as { id: number } | undefined;
+    const existing = this.#db.prepare('SELECT * FROM web_pages WHERE url = ?').get(url) as IWebPageRow | undefined;
     if (existing !== undefined) {
-      this.#db.prepare(`
-        UPDATE web_pages
-        SET host = ?, title = ?, content = ?, source = ?,
-            origin_channel_id = COALESCE(?, origin_channel_id),
-            origin_user_id = COALESCE(?, origin_user_id),
-            updated_at = ?
-        WHERE id = ?
-      `).run(
-        host,
-        title,
-        content,
-        input.source,
-        input.originChannelId ?? null,
-        input.originUserId ?? null,
-        now,
-        existing.id
-      );
+      const keepExistingContent = sourceRank(existing.source) > sourceRank(input.source);
+      const nextTitle = title === url && existing.title !== url ? existing.title : title;
+
+      if (keepExistingContent) {
+        this.#db.prepare(`
+          UPDATE web_pages
+          SET origin_channel_id = COALESCE(?, origin_channel_id),
+              origin_user_id = COALESCE(?, origin_user_id)
+          WHERE id = ?
+        `).run(input.originChannelId ?? null, input.originUserId ?? null, existing.id);
+      } else {
+        this.#db.prepare(`
+          UPDATE web_pages
+          SET host = ?, title = ?, content = ?, source = ?,
+              origin_channel_id = COALESCE(?, origin_channel_id),
+              origin_user_id = COALESCE(?, origin_user_id),
+              updated_at = ?
+          WHERE id = ?
+        `).run(
+          host,
+          nextTitle,
+          content,
+          input.source,
+          input.originChannelId ?? null,
+          input.originUserId ?? null,
+          now,
+          existing.id
+        );
+      }
       const updated = this.#db.prepare('SELECT * FROM web_pages WHERE id = ?').get(existing.id) as IWebPageRow;
       this.#logger.debug(`Updated web index page #${existing.id}: ${url}`);
       return toPage(updated);

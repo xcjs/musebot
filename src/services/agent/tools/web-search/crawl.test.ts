@@ -452,6 +452,25 @@ describe('crawlSite', () => {
     expect(summary.pages.length).toBe(2);
   });
 
+  it('extracts non-HTML seed pages such as JSON feeds', async (): Promise<void> => {
+    seedRoute('/robots.txt', { body: 'User-agent: *' });
+    seedRoute('/data.json', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Data Feed', items: ['alpha', 'beta'] })
+    });
+
+    const summary = await crawlSite({
+      seed: new URL(`${origin}/data.json`),
+      maxPages: 1,
+      delayMilliseconds: 1,
+      budgetMilliseconds: 10000
+    });
+
+    expect(summary.pages).toHaveLength(1);
+    expect(summary.pages[0].title).toBe('Data Feed');
+    expect(summary.pages[0].content).toContain('"alpha"');
+  });
+
   it('stays within budget when pages are slow', async (): Promise<void> => {
     seedRoute('/robots.txt', { body: 'User-agent: *' });
     seedRoute('/', { body: '<html><body><a href="/slow1">s1</a><a href="/slow2">s2</a></body></html>' });

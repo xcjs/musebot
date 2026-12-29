@@ -15,13 +15,13 @@ import { isPrivateHost } from './web-search/crawl.js';
 export class WebFetchTool implements IAgentTool {
   readonly name = 'web_fetch';
   readonly parallelSafe = true;
-  readonly description = 'Fetch a web resource. Default: a web page\'s readable text (HTML pages only). With binary=true: download a non-HTML/non-JSON file (image, audio, document, ...) into the channel media store and return its integer media id usable for taskqueue_enqueue media_id (e.g. editing a web image with an img2img ComfyUI workflow), chat_reply attachments, llm_analyze_media, or template references. Optionally set the HTTP Accept header the server sees.';
+  readonly description = 'Fetch a web resource. Default: readable text from HTML pages, JSON, XML/RSS/Atom feeds, and plain text (Markdown, CSV, logs, etc.). With binary=true: download a non-text file (image, audio, document, ...) into the channel media store and return its integer media id usable for taskqueue_enqueue media_id (e.g. editing a web image with an img2img ComfyUI workflow), chat_reply attachments, llm_analyze_media, or template references. Optionally set the HTTP Accept header the server sees.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       url: { type: 'string', description: 'The http(s) URL to fetch.' },
       binary: { type: 'boolean', description: 'Download as a binary file into the media registry instead of extracting page text.' },
-      accept: { type: 'string', description: 'Optional HTTP Accept header for content negotiation (e.g. image/png, application/pdf, application/rdf+xml). Omit for a sensible default. Text mode still extracts HTML page text regardless.' }
+      accept: { type: 'string', description: 'Optional HTTP Accept header for content negotiation (e.g. image/png, application/pdf, application/rdf+xml). Omit for a sensible default. Text mode extracts readable HTML, JSON, XML/feeds, and plain text regardless.' }
     },
     required: ['url'],
     additionalProperties: false
@@ -63,10 +63,30 @@ export class WebFetchTool implements IAgentTool {
       return await this.#fetchBinary(parsed, accept, context);
     }
 
-    const result = await this.#webContentService.fetchContent(parsed.toString(), accept !== null ? { accept } : undefined);
+    const options = accept !== null ? { accept } : undefined;
+    let result: Awaited<ReturnType<WebContentService['fetchContent']>>;
+    let failureReason: string | null = null;
+
+    if (typeof this.#webContentService.fetchResource === 'function') {
+      const outcome = await this.#webContentService.fetchResource(parsed.toString(), options);
+      if ('result' in outcome) {
+        result = outcome.result;
+      } else {
+        result = null;
+        failureReason = outcome.reason;
+      }
+    } else {
+      // Backward-compatible path for lightweight test doubles that only mock fetchContent.
+      result = await this.#webContentService.fetchContent(parsed.toString(), options);
+    }
 
     if (result === null) {
-      return { ok: false, content: 'The page could not be fetched as HTML text (timeout, error, or non-HTML content).' };
+      return {
+        ok: false,
+        content: failureReason === null
+          ? 'The page could not be fetched as readable text (timeout, error, or unsupported content).'
+          : `Could not fetch ${parsed.toString()}: ${failureReason}.`
+      };
     }
 
     try {

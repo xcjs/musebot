@@ -264,6 +264,48 @@ describe('web_fetch Accept header (Decision 79)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(registry.size).toBe(0);
   });
+
+  it('returns the detailed failure reason from fetchResource', async () => {
+    const { registry, ...context } = makeContext();
+
+    const fetchResource = jest.fn(() => Promise.resolve({ ok: false, reason: 'HTTP 404' }));
+    const result = await new WebFetchTool({ fetchResource } as never)
+      .execute({ url: 'https://example.com/missing' }, context);
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('HTTP 404');
+    expect(registry.size).toBe(0);
+  });
+
+  it('fetches JSON and indexes the extracted text', async () => {
+    const { registry, ...context } = makeContext();
+    const indexPage = jest.fn();
+    const indexedContext = {
+      ...context,
+      services: { webIndexService: { indexPage } } as never
+    };
+
+    const fetchResource = jest.fn(() => Promise.resolve({
+      ok: true,
+      result: {
+        url: 'https://example.com/data.json',
+        title: 'Data Feed',
+        content: '{\n  "items": [\n    "alpha"\n  ]\n}',
+        format: 'json'
+      }
+    }));
+    const result = await new WebFetchTool({ fetchResource } as never)
+      .execute({ url: 'https://example.com/data.json' }, indexedContext);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('"items"');
+    expect(indexPage).toHaveBeenCalledWith(expect.objectContaining({
+      url: 'https://example.com/data.json',
+      title: 'Data Feed',
+      source: 'web_fetch'
+    }));
+    expect(registry.size).toBe(0);
+  });
 });
 
 // Installs a jest.fn for global.fetch without a pinned response so callers
