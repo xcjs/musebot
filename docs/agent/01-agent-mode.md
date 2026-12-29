@@ -89,6 +89,10 @@ is visible are reported as errors. Renders remain queue-native task segments.
 - Workflow listings include capability metadata: title/about, Handlebars
   placeholders, and sidecar skill summary.
 - `web_fetch` validates every redirect hop through the shared SSRF guard.
+- `web_fetch`, `web_crawl`, `web_search`, chat link fetches, and explicit
+  `web_index_add` calls populate a bot-scoped persistent SQLite web index;
+  indexed page text is returned to the model as untrusted data (never as a
+  system message).
 - Agent tasks for the same channel serialize through a per-channel lock, so
   media-store, scratchpad, and workflow state cannot race.
 
@@ -251,8 +255,13 @@ name with `bots[].agent.excludedTools`.
 | `taskqueue_remove` | Remove an owned job or cancel it if queued/running; running jobs get cooperative cancellation. |
 | `time_now` | Report the current UTC timestamp, Unix epoch, and local wall clock for an optional IANA timezone. |
 | `web_crawl` | Crawl a site's seed page and same-host linked pages breadth-first (about 5 pages per call), honoring robots.txt. |
-| `web_fetch` | Fetch a page as readable text, or with `binary: true` download a file into the media store and return its id. |
-| `web_search` | Search the web across configured/bundled providers with pagination; results are annotated with their source provider. |
+| `web_fetch` | Fetch a page as readable text, or with `binary: true` download a file into the media store and return its id; readable pages are indexed. |
+| `web_index_add` | Fetch a public URL and add/update it in the bot's persistent web index (write tool). |
+| `web_index_list` | List indexed pages and hosts with timestamps, source, and size. |
+| `web_index_read` | Read a stored page by id or URL without re-fetching it. |
+| `web_index_remove` | Remove indexed pages by id, URL, or host (destructive tool). |
+| `web_index_search` | Search previously indexed pages by keywords, optionally filtered to a host. |
+| `web_search` | Search the web across configured/bundled providers with pagination; results are annotated with their source provider and indexed. |
 | `web_search_list_providers` | List the available `web_search` providers and their availability. |
 
 ## Chaining Tools and Editing Web Images

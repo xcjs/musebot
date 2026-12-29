@@ -7,6 +7,7 @@ import { LlmChatMessage } from '../models/LlmChatMessage.js';
 import { LlmChatMessageAttachment } from '../models/LlmChatMessageAttachment.js';
 import { IMemoryService } from '../services/IMemoryService.js';
 import { WebContentService } from '../services/web/WebContentService.js';
+import { WebIndexSource } from '../services/web/WebIndexService.js';
 import { LlmBaseTask } from './LlmBaseTask.js';
 
 export class LlmEmbedTask extends LlmBaseTask<void> {
@@ -87,6 +88,19 @@ export class LlmEmbedTask extends LlmBaseTask<void> {
         const result = await this.#webContentService.fetchContent(attachment.url);
         attachment.interpretation = result?.content ?? '';
         this.logger.info(`Fetched web content for '${attachment.url}' (${attachment.interpretation.length} chars).`);
+        if (result !== null && this.#services.webIndexService !== undefined) {
+          try {
+            this.#services.webIndexService.indexPage({
+              url: result.url,
+              title: result.title,
+              content: result.content,
+              source: WebIndexSource.ChatLink,
+              originUserId: this.#ownerUserId ?? null
+            });
+          } catch (indexError) {
+            this.logger.warn(`Failed to add ${result.url} to the web index:`, indexError);
+          }
+        }
       } catch (error) {
         this.logger.error(`Failed to fetch web content for '${attachment.url}':`, error);
       }

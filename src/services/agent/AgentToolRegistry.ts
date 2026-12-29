@@ -21,6 +21,7 @@ import { TaskQueueEnqueueTool, TaskQueueListTool, TaskQueueRemoveTool } from './
 import { TimeNowTool } from './tools/TimeTools.js';
 import { WebCrawlTool } from './tools/WebCrawlTool.js';
 import { WebFetchTool } from './tools/WebFetchTool.js';
+import { WebIndexAddTool, WebIndexListTool, WebIndexReadTool, WebIndexRemoveTool, WebIndexSearchTool } from './tools/WebIndexTools.js';
 import { WebSearchListProvidersTool, WebSearchTool } from './tools/WebSearchTool.js';
 
 export class AgentToolRegistry {
@@ -60,6 +61,11 @@ export class AgentToolRegistry {
 
     tools.push(new WebFetchTool(this.#services.webContentService));
     tools.push(new WebCrawlTool(this.#services.webContentService));
+    tools.push(new WebIndexSearchTool());
+    tools.push(new WebIndexReadTool());
+    tools.push(new WebIndexListTool());
+    tools.push(new WebIndexAddTool());
+    tools.push(new WebIndexRemoveTool());
     tools.push(new MediaListTool());
     tools.push(new MediaDescribeTool());
     tools.push(new MediaReleaseTool());

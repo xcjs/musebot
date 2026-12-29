@@ -8,6 +8,7 @@
 
 import { guardedFetch, PrivateAddressError } from '../../../utilities/network-utilities.js';
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
+import { WebIndexSource } from '../../clients/llm/services/web/WebIndexService.js';
 import { allocateMediaId, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, mediaCleanupNudge, mediaObjectCapBytes, truncateTextWithMediaStore, tryRegisterMedia } from './IAgentTool.js';
 import { isPrivateHost } from './web-search/crawl.js';
 
@@ -66,6 +67,19 @@ export class WebFetchTool implements IAgentTool {
 
     if (result === null) {
       return { ok: false, content: 'The page could not be fetched as HTML text (timeout, error, or non-HTML content).' };
+    }
+
+    try {
+      context.services?.webIndexService?.indexPage({
+        url: result.url,
+        title: result.title ?? parsed.toString(),
+        content: result.content,
+        source: WebIndexSource.WebFetch,
+        originChannelId: context.channelId,
+        originUserId: context.userId
+      });
+    } catch {
+      // Indexing is best-effort: a failed index write must not break the fetch.
     }
 
     const hostName = parsed.hostname.replace(/[^a-zA-Z0-9.-]/g, '_');

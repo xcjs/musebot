@@ -31,6 +31,7 @@ describe('AgentToolRegistry', () => {
       'chat_read_channel', 'chat_read_server', 'chat_lookup_user', 'chat_list_emojis',
       'chat_react', 'chat_reply', 'chat_edit_message',
       'web_fetch', 'web_search', 'web_search_list_providers',
+      'web_index_search', 'web_index_read', 'web_index_list', 'web_index_add', 'web_index_remove',
       'media_list', 'media_describe', 'media_release', 'media_import',
       'llm_list_models',
       'math_random_number', 'math_calculate', 'math_random_choice', 'math_shuffle', 'math_roll',

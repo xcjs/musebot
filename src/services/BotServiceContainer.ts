@@ -59,6 +59,7 @@ import { IContextService } from './clients/llm/services/IContextService.js';
 import { ILlmChatMessageFactory } from './clients/llm/services/ILlmChatMessageFactory.js';
 import { IMemoryService } from './clients/llm/services/IMemoryService.js';
 import { WebContentService } from './clients/llm/services/web/WebContentService.js';
+import { WebIndexService } from './clients/llm/services/web/WebIndexService.js';
 import { LlmEmbedTask } from './clients/llm/tasks/LlmEmbedTask.js';
 import { LlmEmojiReactionTask } from './clients/llm/tasks/LlmEmojiReactionTask.js';
 import { LlmGenerateStructuredTask } from './clients/llm/tasks/LlmGenerateStructuredTask.js';
@@ -159,6 +160,17 @@ export class BotServiceContainer implements IBotServiceContainer {
   readonly #webContentService: WebContentService;
   get webContentService(): WebContentService {
     return this.#webContentService;
+  }
+
+  #webIndexService: WebIndexService | null = null;
+  get webIndexService(): WebIndexService {
+    if (this.#webIndexService === null) {
+      this.#webIndexService = new WebIndexService(
+        `./workflows/${this.#configurationService.botId}/web-index.db`,
+        this.getLogger('WebIndexService')
+      );
+    }
+    return this.#webIndexService;
   }
 
   #llmHostFlavorRegistry: LlmHostFlavorRegistry | null = null;

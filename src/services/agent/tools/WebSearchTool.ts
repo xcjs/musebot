@@ -4,6 +4,7 @@
 // 64). Merged in provider order — no re-ranking (builder call on merge
 // policy kept simple per Decision 62).
 
+import { WebIndexSource } from '../../clients/llm/services/web/WebIndexService.js';
 import { IAgentTool, ISearchPagination, IToolContext, IToolParameters, IToolResult, truncateTextWithMediaStore } from './IAgentTool.js';
 import { ISearchProvider, ISearchRequest } from './web-search/ISearchProvider.js';
 import { HackerNewsSearchProvider, StackExchangeSearchProvider, WikipediaSearchProvider } from './web-search/VerticalSearchProviders.js';
@@ -106,6 +107,20 @@ export class WebSearchTool implements IAgentTool {
           annotations.push(result.title.length === 0 && result.url.length === 0
             ? `- [${result.provider}] ${result.snippet}`
             : `- [${result.provider}] ${result.title} — ${result.url}\n  ${result.snippet}`);
+          if (result.url.length > 0) {
+            try {
+              context.services?.webIndexService?.indexPage({
+                url: result.url,
+                title: result.title.length > 0 ? result.title : result.url,
+                content: result.snippet,
+                source: WebIndexSource.WebSearch,
+                originChannelId: context.channelId,
+                originUserId: context.userId
+              });
+            } catch {
+              // Search result metadata indexing is best-effort.
+            }
+          }
         }
       } else {
         failed.push(selected[i].name);

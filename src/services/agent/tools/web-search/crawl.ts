@@ -44,6 +44,7 @@ export interface ICrawlPageResult {
   url: string;
   title: string;
   excerpt: string;
+  content: string;
 }
 
 // A URL the crawl considered but did not read, with the reason.
@@ -592,7 +593,8 @@ export async function crawlSite(options: ICrawlSiteOptions): Promise<ICrawlSumma
     pages.push({
       url: normalizeCrawlUrl(base).href,
       title: readable.title,
-      excerpt: readable.text.slice(0, 1200)
+      excerpt: readable.text.slice(0, 1200),
+      content: readable.text
     });
   }
 

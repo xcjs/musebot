@@ -11,6 +11,7 @@
 //   tools.push(new WebCrawlTool(this.#services.webContentService));
 
 import { WebContentService } from '../../clients/llm/services/web/WebContentService.js';
+import { WebIndexSource } from '../../clients/llm/services/web/WebIndexService.js';
 import { IAgentTool, IToolContext, IToolParameters, IToolResult, truncateTextWithMediaStore } from './IAgentTool.js';
 import { crawlSite, ICrawlSummary, isPrivateHost, normalizeCrawlUrl, pickSubdomainCandidates, probeHostDefault } from './web-search/crawl.js';
 
@@ -83,6 +84,24 @@ export class WebCrawlTool implements IAgentTool {
 
     const hostProbes = await this.#probeHostCandidates(parsed.hostname, summary);
 
+    const index = context.services?.webIndexService;
+    if (index !== undefined) {
+      for (const page of summary.pages) {
+        try {
+          index.indexPage({
+            url: page.url,
+            title: page.title,
+            content: page.content || page.excerpt,
+            source: WebIndexSource.WebCrawl,
+            originChannelId: context.channelId,
+            originUserId: context.userId
+          });
+        } catch {
+          // Indexing is best-effort; keep the crawl summary result intact.
+        }
+      }
+    }
+
     const rendered = WebCrawlTool.#renderSummary(summary, hostProbes);
     return truncateTextWithMediaStore(context, rendered, {
       inlineLimit: WebCrawlTool.#RESULT_CHARACTER_CAP,
@@ -108,7 +127,9 @@ export class WebCrawlTool implements IAgentTool {
   // per candidate — at most ~32s of the budget across the cap of 8. Null
   // probes (dead/timeout) are reported as unresolved.
   async #probeHostCandidates(seedHost: string, summary: ICrawlSummary): Promise<Array<{ host: string; reachable: boolean; status: number | null; finalUrl: string | null }>> {
-    const discovered = [...summary.discoveredHosts, ...this.#webContentService.extractUrls(JSON.stringify(summary.pages)).map(url => {
+    const discovered = [...summary.discoveredHosts, ...this.#webContentService.extractUrls(JSON.stringify(
+      summary.pages.map(page => ({ url: page.url, title: page.title, excerpt: page.excerpt }))
+    )).map(url => {
       try {
         return new URL(url).hostname;
       } catch {
