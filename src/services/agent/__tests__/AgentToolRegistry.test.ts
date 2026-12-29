@@ -85,6 +85,7 @@ describe('AgentToolRegistry', () => {
     expect(names).toContain('comfyui_workflow_metadata');
     expect(names).toContain('comfyui_list_workflows');
     expect(names).toContain('comfyui_read_workflow');
+    expect(names).toContain('comfyui_search_workflows');
     expect(names).toContain('comfyui_validate_workflow');
     expect(names).toContain('comfyui_create_workflow');
   });

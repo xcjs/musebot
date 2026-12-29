@@ -204,6 +204,7 @@ name with `bots[].agent.excludedTools`.
 | `comfyui_list_workflows` | List saved catalog workflows and bundled examples with metadata and sidecar skill summaries; requires ComfyUI. |
 | `comfyui_queue_status` | Show running and pending ComfyUI jobs (prompt ids and queued timestamps); requires ComfyUI. |
 | `comfyui_read_workflow` | Read a catalog workflow's JSON template by name; requires ComfyUI. |
+| `comfyui_search_workflows` | Recursively full-text search workflow JSON paths and contents (including nested subdirectories) with matching-line excerpts; requires ComfyUI. |
 | `comfyui_system_stats` | Report ComfyUI host context: GPU/VRAM, queue depth, version; requires ComfyUI. |
 | `comfyui_update_workflow` | Overwrite a catalog workflow's JSON template; requires ComfyUI. |
 | `comfyui_validate_workflow` | Validate a workflow's syntax and node links, with optional deep checks against the host; requires ComfyUI. |

@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import { AttachmentBuilder } from 'discord.js';
 
+import { BufferEncoding } from '../../../enums/BufferEncoding.js';
 import { joinUrl } from '../../../utilities/url-utilities.js';
 import { DiscordConstants } from '../../clients/chat/discord/enums/DiscordConstants.js';
 import { ComfyUiClient } from '../../clients/media/comfy-ui/ComfyUiClient.js';
@@ -295,6 +296,164 @@ function summarizeWorkflowSkill(skillString: string | undefined): string | null 
   return summary.length > 140 ? `${summary.slice(0, 137)}...` : summary;
 }
 
+// Recursive full-text search bounds: workflow templates are small JSON files,
+// so cap per-file reads and return the matching lines (up to three excerpts per
+// workflow) with the workflow path.
+const WORKFLOW_SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024;
+const WORKFLOW_SEARCH_MAX_EXCERPTS_PER_FILE = 3;
+const WORKFLOW_SEARCH_EXCERPT_CONTEXT = 80;
+const WORKFLOW_SEARCH_EXCERPT_LENGTH = 240;
+
+async function listWorkflowJsonFiles(root: string): Promise<string[]> {
+  const files: string[] = [];
+
+  async function walk(dir: string): Promise<void> {
+    let entries: import('node:fs').Dirent[];
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    entries.sort((left, right) => left.name.localeCompare(right.name));
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) {
+        continue;
+      }
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await walk(fullPath);
+        continue;
+      }
+      if (entry.isFile() && entry.name.toLowerCase().endsWith('.json')) {
+        files.push(fullPath);
+      }
+    }
+  }
+
+  await walk(root);
+  return files;
+}
+
+function formatWorkflowSearchEntry(
+  relativePath: string,
+  content: string,
+  contentLower: string,
+  queryLower: string
+): string | null {
+  const pathMatches = relativePath.toLowerCase().includes(queryLower);
+  let matchCount = 0;
+  let searchFrom = 0;
+  const excerptLines: string[] = [];
+
+  for (;;) {
+    const index = contentLower.indexOf(queryLower, searchFrom);
+    if (index === -1) {
+      break;
+    }
+    matchCount++;
+
+    if (excerptLines.length < WORKFLOW_SEARCH_MAX_EXCERPTS_PER_FILE) {
+      const lineStart = content.lastIndexOf('\n', index) + 1;
+      const nextNewline = content.indexOf('\n', index);
+      const lineEnd = nextNewline === -1 ? content.length : nextNewline;
+      const lineNumber = content.slice(0, index).split('\n').length;
+      const excerptStart = Math.max(lineStart, index - WORKFLOW_SEARCH_EXCERPT_CONTEXT);
+      const excerpt = content
+        .slice(excerptStart, Math.min(lineEnd, excerptStart + WORKFLOW_SEARCH_EXCERPT_LENGTH))
+        .trim();
+      excerptLines.push(`  line ${lineNumber}: ${excerpt}`);
+    }
+
+    searchFrom = index + Math.max(1, queryLower.length);
+  }
+
+  if (matchCount === 0 && !pathMatches) {
+    return null;
+  }
+
+  const details: string[] = [];
+  if (pathMatches) {
+    details.push('path match');
+  }
+  if (matchCount > 0) {
+    details.push(`${matchCount} content match${matchCount === 1 ? '' : 'es'}`);
+  }
+
+  const output = [`- ${relativePath} (${details.join(', ')})`, ...excerptLines];
+  if (matchCount > excerptLines.length) {
+    output.push(`  … ${matchCount - excerptLines.length} more content match${matchCount - excerptLines.length === 1 ? '' : 'es'}`);
+  }
+  return output.join('\n');
+}
+
+// Full-text recursive workflow search over the configured workflows tree
+// (workflows/[botId]/**.json). Searches the workflow path and raw JSON text;
+// sidecar markdown guides and skill packs are deliberately excluded.
+export class ComfyUiSearchWorkflowsTool implements IAgentTool {
+  readonly name = 'comfyui_search_workflows';
+  readonly parallelSafe = true;
+  readonly description = 'Recursively search workflow JSON files (paths and full text contents, case-insensitive) in the configured workflows tree, including nested subdirectories, and return matching workflow paths with line excerpts. Use this to find workflows by model name, node class, metadata guidance, or placeholder before calling comfyui_read_workflow. Sidecar markdown guides and skill packs are not searched (use skill_search for skills).';
+  readonly parameters: IToolParameters = {
+    type: 'object',
+    properties: {
+      query: { type: 'string', description: 'Case-insensitive text to match in workflow paths or JSON contents.' }
+    },
+    required: ['query'],
+    additionalProperties: false
+  };
+
+  readonly #services: IBotServiceContainer;
+
+  constructor(services: IBotServiceContainer) {
+    this.#services = services;
+  }
+
+  async execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+    const query = safeString(input['query']).trim();
+    if (query.length === 0) {
+      return { ok: false, content: 'The query parameter is required.' };
+    }
+
+    const botId = this.#services.configurationService.botId || null;
+    const root = path.resolve(getWorkflowBasePath(botId));
+    const queryLower = query.toLowerCase();
+    const files = await listWorkflowJsonFiles(root);
+    const matches: string[] = [];
+
+    for (const filePath of files) {
+      try {
+        const stats = await fs.stat(filePath);
+        if (stats.size > WORKFLOW_SEARCH_MAX_FILE_BYTES) {
+          continue;
+        }
+        const content = await fs.readFile(filePath, BufferEncoding.UTF8);
+        const relativePath = path.relative(root, filePath).replaceAll('\\', '/');
+        const entry = formatWorkflowSearchEntry(relativePath, content, content.toLowerCase(), queryLower);
+        if (entry !== null) {
+          matches.push(entry);
+        }
+      } catch {
+        // Skip unreadable or disappeared files while walking the tree.
+      }
+    }
+
+    if (matches.length === 0) {
+      return { ok: true, content: `No workflows matched '${query}'.` };
+    }
+
+    const output = `Workflows matching '${query}':\n${matches.join('\n')}`;
+    return truncateTextWithMediaStore(context, output, {
+      inlineLimit: 30000,
+      filename: 'comfyui-workflow-search.txt',
+      contentType: 'text/plain',
+      sourceTool: this.name,
+      description: `ComfyUI workflow search results for '${query}'.`,
+      sourceDetail: { query }
+    });
+  }
+}
+
 // Lists catalog workflows (locally saved) + bundled presets (Decision 46).
 export class ComfyUiListWorkflowsTool implements IAgentTool {
   readonly name = 'comfyui_list_workflows';
@@ -513,7 +672,7 @@ export class ComfyUiCreateWorkflowTool implements IAgentTool {
     };
 
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(filePath, JSON.stringify(scaffold, null, 2), 'utf8');
+    await fs.writeFile(filePath, JSON.stringify(scaffold, null, 2), BufferEncoding.UTF8);
     markAgentCreatedWorkflow(this.#services, filePath);
 
     // Reload the catalog so the scaffold resolves by its own name immediately
@@ -584,7 +743,7 @@ export class ComfyUiUpdateWorkflowTool implements IAgentTool {
       return { ok: false, content: startupWorkflowReadonlyError('updated') };
     }
 
-    await fs.writeFile(filePath, content, 'utf8');
+    await fs.writeFile(filePath, content, BufferEncoding.UTF8);
 
     // Reload the catalog so the next render uses fresh content.
     const workflowService = this.#services.workflowService as WorkflowService;
