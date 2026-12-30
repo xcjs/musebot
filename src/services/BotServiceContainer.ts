@@ -616,13 +616,22 @@ export class BotServiceContainer implements IBotServiceContainer {
     if (latest === undefined) {
       return;
     }
+
+    const targetThread =
+      latest.originThreadId ?? latest.originChannelId ?? channelId;
+    const group = pending.filter(
+      (event) =>
+        (event.originThreadId ?? event.originChannelId ?? channelId) ===
+        targetThread
+    );
+
     await this.#dispatchAgentEventTurn(
       latest.jobId,
       channelId,
       latest.originChannelId ?? channelId,
       latest.originMessageId ?? null,
       latest.originThreadId ?? null,
-      pending.map((event) => event.id)
+      group.map((event) => event.id)
     );
   }
 
@@ -654,9 +663,16 @@ export class BotServiceContainer implements IBotServiceContainer {
         this.#handleAgentEventDeliveryFailure(channelId, eventIds);
         return;
       }
+      const processedIds = new Set(eventIds);
       const task = new AgentLoopTask(this, message, {
         eventTurn: true,
         eventThreadId: originThreadId,
+        onEventTurnComplete: (): void => {
+          const remaining = this.#agentMediaStore.peekJobEvents(channelId);
+          if (remaining.some((event) => !processedIds.has(event.id))) {
+            this.#scheduleAgentEventDispatch(channelId);
+          }
+        },
         onEventDeliveryFailed: (failedEventIds: string[]): void => {
           this.#handleAgentEventDeliveryFailure(channelId, failedEventIds);
         },

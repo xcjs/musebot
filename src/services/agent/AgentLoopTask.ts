@@ -155,6 +155,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #eventTurn: boolean;
   readonly #onEventDeliveryFailed?: (eventIds: string[]) => void;
   readonly #eventThreadId: string | null;
+  readonly #onEventTurnComplete?: () => void;
   #pendingEventIds: string[] = [];
   #callerRolesPromise: Promise<Set<string>> | null = null;
   // Workspace channel id: media store, scratchpad, job inbox, and the channel
@@ -175,6 +176,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     options?: {
       eventTurn?: boolean;
       onEventDeliveryFailed?: (eventIds: string[]) => void;
+      onEventTurnComplete?: () => void;
       eventThreadId?: string | null;
     }
   ) {
@@ -184,6 +186,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     this.#message = message;
     this.#eventTurn = options?.eventTurn === true;
     this.#onEventDeliveryFailed = options?.onEventDeliveryFailed;
+    this.#onEventTurnComplete = options?.onEventTurnComplete;
     this.#eventThreadId = options?.eventThreadId ?? null;
     this.#replyService = services.getReplyService();
     this.#attachmentService = new DiscordAttachmentService();
@@ -339,19 +342,25 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   }
 
   override async process(): Promise<void> {
-    await this.#services.agentMediaStore.runExclusive(
-      this.#workspaceChannelId,
-      async () => {
-        try {
-          await this.#processLocked();
-        } catch (error) {
-          if (this.#pendingEventIds.length > 0) {
-            this.#onEventDeliveryFailed?.(this.#pendingEventIds);
+    try {
+      await this.#services.agentMediaStore.runExclusive(
+        this.#workspaceChannelId,
+        async () => {
+          try {
+            await this.#processLocked();
+          } catch (error) {
+            if (this.#pendingEventIds.length > 0) {
+              this.#onEventDeliveryFailed?.(this.#pendingEventIds);
+            }
+            throw error;
           }
-          throw error;
         }
+      );
+    } finally {
+      if (this.#eventTurn) {
+        this.#onEventTurnComplete?.();
       }
-    );
+    }
   }
 
   async #processLocked(): Promise<void> {
