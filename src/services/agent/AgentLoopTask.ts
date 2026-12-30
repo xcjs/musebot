@@ -83,6 +83,15 @@ const RATE_LIMIT_STATUS = 429;
 const TURN_RETRY_BASE_DELAY_MS = 3000;
 const TIMEOUT_CANCEL_REPLY =
   '⚠️ This request took too long and was cancelled. Please try again.';
+const SKILL_REVIEW_REMINDER_INSTRUCTION =
+  'Before sending the final answer, review whether this turn revealed a reusable skill or a lasting user response preference (tone, format, length, form of address, recurring behavior). If so, use skill_list/skill_search to check existing skills and skill_create/skill_update to save or refine one; keep per-user response preferences in a skill named user-preferences-<userId>. If nothing durable came up or the skill was already updated, answer the user normally. Never save secrets, credentials, or transient details.';
+const PREFERENCE_OR_SKILL_CUE_PATTERN =
+  /\b(?:skill|skills|prefer(?:ence|s)?|from now on|going forward|remember (?:that|to|this)|always (?:answer|reply|respond|use|be)|never (?:answer|reply|respond|use|be)|don'?t (?:do|use|call|address|reply|respond)|do not (?:do|use|call|address|reply|respond)|call me|address me as|my (?:name is|style|format|tone|preferences?)|respond (?:in|with|as)|reply (?:in|with|as)|reusable|repeatable|procedure|workflow template|every time|whenever|when i ask|save (?:this|that) as)\b/i;
+const SKILL_MUTATION_TOOL_NAMES = new Set([
+  'skill_create',
+  'skill_update',
+  'skill_delete',
+]);
 
 // Discord thread names are capped at 100 characters. The thread is anchored on
 // the triggering message and named from its text; an empty message falls back
@@ -405,6 +414,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     // call): a premature final when media is still held resumes the loop
     // once, then a repeated final ends the turn with the media dropped.
     let reminderFired = false;
+    // One end-of-turn skill review nudge per turn, only when the user's text
+    // suggests a lasting preference or reusable procedure; ordinary turns
+    // never pay an extra model round-trip.
+    let skillReviewReminderFired = false;
+    let skillMutatedThisTurn = false;
+    const skillReviewCue = PREFERENCE_OR_SKILL_CUE_PATTERN.test(userText);
     // A streamed final turn was already rendered through the streaming
     // pipeline while it streamed; it must not be re-posted (Decision 83).
     let finalDeliveredInline = false;
@@ -499,6 +514,28 @@ export class AgentLoopTask extends LlmBaseTask<void> {
           continue;
         }
 
+        if (
+          !skillReviewReminderFired &&
+          skillReviewCue &&
+          !skillMutatedThisTurn &&
+          iterations < maxIterations
+        ) {
+          context.push({
+            role: LlmRole.Assistant,
+            content: turn.content || '(final answer withheld)',
+          });
+          context.push({
+            role: LlmRole.User,
+            content: JSON.stringify({
+              type: 'skill_review_reminder',
+              userId: this.#message.author.id,
+              instruction: SKILL_REVIEW_REMINDER_INSTRUCTION,
+            }),
+          });
+          skillReviewReminderFired = true;
+          continue;
+        }
+
         finalText = turn.content;
         finalDeliveredInline = turn.deliveredInline;
         break;
@@ -518,6 +555,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         content: turn.content,
         toolCalls: toLlmToolCalls(turn.toolCalls),
       });
+
+      if (
+        turn.toolCalls.some((call) => SKILL_MUTATION_TOOL_NAMES.has(call.name))
+      ) {
+        skillMutatedThisTurn = true;
+      }
 
       const entries = turn.toolCalls.map((toolCall) => ({
         toolCall,

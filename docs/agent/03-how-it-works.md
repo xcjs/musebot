@@ -66,6 +66,14 @@ updates, and deletes packs; readonly packs (`SKILL.md` with the filesystem
 read-only attribute, set by `file_mark_readonly`) are rejected. No skill content
 enters the prompt unless the agent reads it by tool (progressive disclosure).
 
+When a user message suggests a lasting response preference or reusable
+procedure, the loop adds one end-of-turn `skill_review_reminder` envelope before
+the final answer (unless the agent already created, updated, or deleted a skill
+during the turn). The agent can then save the preference with `skill_create` or
+`skill_update`; per-user response preferences use the skill name
+`user-preferences-<userId>`. Ordinary turns skip the reminder to avoid an extra
+model round-trip.
+
 Workflows present at startup and bundled examples are readonly; the agent can
 update or delete only workflows it created during the active run (the permit
 is in-memory and resets on restart or deletion). `file_mark_readonly` locks

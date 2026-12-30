@@ -316,6 +316,153 @@ describe('AgentLoopTask', () => {
     }
   }, 30000);
 
+  it('adds an end-of-turn skill review reminder for a lasting preference and lets the agent save it', async () => {
+    const originalCwd = process.cwd();
+    const workspace = mkdtempSync(join(tmpdir(), 'musebot-skill-review-test-'));
+    process.chdir(workspace);
+
+    try {
+      scriptedResponses = [
+        {
+          choices: [
+            {
+              message: {
+                content: 'Understood — I will keep answers concise.',
+              },
+            },
+          ],
+        },
+        {
+          choices: [
+            {
+              message: {
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'call_pref',
+                    function: {
+                      name: 'skill_create',
+                      arguments: JSON.stringify({
+                        name: 'user-preferences-user-1',
+                        body: 'Keep answers concise and use short bullet points.',
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        {
+          choices: [{ message: { content: 'Saved that preference.' } }],
+        },
+      ];
+
+      const message = makeMessage();
+      message.content =
+        '<@bot> From now on I prefer concise bullet answers for everything.';
+      const services = makeServices();
+      const task = new AgentLoopTask(services, message);
+      await task.process();
+
+      expect(requestBodies.length).toBe(3);
+
+      const secondRequest = JSON.parse(requestBodies[1]) as {
+        messages: LlmMessage[];
+      };
+      const reminder = secondRequest.messages
+        .filter((entry) => entry.role === LlmRole.User)
+        .map(
+          (entry) =>
+            JSON.parse(entry.content) as {
+              type?: string;
+              instruction?: string;
+              userId?: string;
+            }
+        )
+        .find((entry) => entry.type === 'skill_review_reminder');
+      expect(reminder).toBeDefined();
+      expect(reminder?.userId).toBe('user-1');
+      expect(reminder?.instruction).toContain('skill_create');
+      expect(reminder?.instruction).toContain('user-preferences-<userId>');
+
+      const thirdRequest = JSON.parse(requestBodies[2]) as {
+        messages: LlmMessage[];
+      };
+      const skillResult = thirdRequest.messages.find(
+        (entry) =>
+          entry.role === LlmRole.Tool && entry.toolCallId === 'call_pref'
+      );
+      const parsedResult = JSON.parse(skillResult?.content ?? '{}') as {
+        tool?: string;
+        ok?: boolean;
+        result?: string;
+      };
+      expect(parsedResult.tool).toBe('skill_create');
+      expect(parsedResult.ok).toBe(true);
+      expect(parsedResult.result).toContain('user-preferences-user-1');
+      expect(sentReplies).toEqual(['Saved that preference.']);
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  }, 30000);
+
+  it('skips the skill review reminder when the turn already created a skill', async () => {
+    const originalCwd = process.cwd();
+    const workspace = mkdtempSync(join(tmpdir(), 'musebot-skill-review-skip-'));
+    process.chdir(workspace);
+
+    try {
+      scriptedResponses = [
+        {
+          choices: [
+            {
+              message: {
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'call_pref',
+                    function: {
+                      name: 'skill_create',
+                      arguments: JSON.stringify({
+                        name: 'user-preferences-user-1',
+                        body: 'Use concise bullet points.',
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        {
+          choices: [{ message: { content: 'Saved.' } }],
+        },
+      ];
+
+      const message = makeMessage();
+      message.content = '<@bot> From now on I prefer concise answers.';
+      const services = makeServices();
+      const task = new AgentLoopTask(services, message);
+      await task.process();
+
+      expect(requestBodies.length).toBe(2);
+      const secondRequest = JSON.parse(requestBodies[1]) as {
+        messages: LlmMessage[];
+      };
+      const reminderCount = secondRequest.messages
+        .filter((entry) => entry.role === LlmRole.User)
+        .map((entry) => JSON.parse(entry.content) as { type?: string })
+        .filter((entry) => entry.type === 'skill_review_reminder').length;
+      expect(reminderCount).toBe(0);
+      expect(sentReplies).toEqual(['Saved.']);
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  }, 30000);
+
   type ReminderEnvelope = {
     type?: string;
     instruction?: string;
