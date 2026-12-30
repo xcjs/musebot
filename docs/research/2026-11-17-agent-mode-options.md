@@ -365,7 +365,7 @@ shawnrushefsky's `build_node`/`get_node_info`/`find_nodes_by_type`/`validate_wor
 ([tools referenced in §1](#1-comfyui-mcp-servers)). The natural Musebot fit is to persist created
 graphs into the existing per-bot workflow catalog (`workflows/<botId>/<featureType>/`) that
 `WorkflowService` already reads, and execute via `ComfyUiClient` — the existing task queue,
-post-processors, and attachment flow all apply unchanged ([Musebot architecture](../../../AGENTS.md)).
+post-processors, and attachment flow all apply unchanged ([Agent Mode architecture](../agent/03-how-it-works.md)).
 
 **MCP's marginal value here** is not execution (ComfyUiClient does that) but its _ecosystem
 tools_: registry search, model download, failure diagnosis, template libraries. Those can be

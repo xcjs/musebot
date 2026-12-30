@@ -58,7 +58,7 @@ running:
   - Ensure the ComfyUI backend is accessible at
     `http://localhost:7801/ComfyBackendDirect`.
   - (Optional but helpful) Install Musebot's recommended custom nodes (detailed
-    in the [full SwarmUI integration guide](integrations/swarm-ui.md)).
+    in the [full SwarmUI integration guide](media/01-swarm-ui.md)).
 - **For Both:** Musebot can offer multimodal functionality if both the above
   solutions are available and configured. You will still select media, chat,
   or agent functionality.
