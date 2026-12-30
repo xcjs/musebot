@@ -155,6 +155,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #eventTurn: boolean;
   readonly #onEventDeliveryFailed?: (eventIds: string[]) => void;
   readonly #eventThreadId: string | null;
+  readonly #eventIds: Set<string> | null;
   readonly #onEventTurnComplete?: () => void;
   #pendingEventIds: string[] = [];
   #callerRolesPromise: Promise<Set<string>> | null = null;
@@ -178,6 +179,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       onEventDeliveryFailed?: (eventIds: string[]) => void;
       onEventTurnComplete?: () => void;
       eventThreadId?: string | null;
+      eventIds?: string[];
     }
   ) {
     super(services);
@@ -188,6 +190,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     this.#onEventDeliveryFailed = options?.onEventDeliveryFailed;
     this.#onEventTurnComplete = options?.onEventTurnComplete;
     this.#eventThreadId = options?.eventThreadId ?? null;
+    this.#eventIds =
+      options?.eventIds === undefined ? null : new Set(options.eventIds);
     this.#replyService = services.getReplyService();
     this.#attachmentService = new DiscordAttachmentService();
     this.#workspaceChannelId = this.#resolveWorkspaceChannelId(message);
@@ -366,9 +370,15 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   async #processLocked(): Promise<void> {
     await super.process();
 
-    const pendingEvents = this.#services.agentMediaStore.peekJobEvents(
+    const allPendingEvents = this.#services.agentMediaStore.peekJobEvents(
       this.#workspaceChannelId
     );
+    const pendingEvents =
+      this.#eventIds === null
+        ? allPendingEvents
+        : allPendingEvents.filter(
+            (event) => this.#eventIds?.has(event.id) === true
+          );
     if (this.#eventTurn && pendingEvents.length === 0) {
       return;
     }

@@ -667,6 +667,7 @@ export class BotServiceContainer implements IBotServiceContainer {
       const task = new AgentLoopTask(this, message, {
         eventTurn: true,
         eventThreadId: originThreadId,
+        eventIds,
         onEventTurnComplete: (): void => {
           const remaining = this.#agentMediaStore.peekJobEvents(channelId);
           if (remaining.some((event) => !processedIds.has(event.id))) {

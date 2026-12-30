@@ -2739,6 +2739,51 @@ describe('AgentLoopTask', () => {
     expect(sentReplies).toEqual([]);
   }, 30000);
 
+  it('consumes only the job events assigned to this event turn', async (): Promise<void> => {
+    const services = makeServices();
+    const eventOne = services.agentMediaStore.appendJobEvent('channel-1', {
+      jobId: 'job-1',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: ['1'],
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-1',
+        userId: 'user-1',
+        username: 'tester',
+      },
+    });
+    services.agentMediaStore.appendJobEvent('channel-1', {
+      jobId: 'job-2',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: ['2'],
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-1',
+        userId: 'user-1',
+        username: 'tester',
+      },
+    });
+    scriptedResponses = [
+      { choices: [{ message: { content: 'First thread done.' } }] },
+    ];
+
+    const task = new AgentLoopTask(services, makeMessage(), {
+      eventTurn: true,
+      eventIds: [eventOne.id],
+    });
+    await task.process();
+
+    expect(services.agentMediaStore.peekJobEvents('channel-1')).toHaveLength(1);
+    expect(services.agentMediaStore.peekJobEvents('channel-1')[0]?.jobId).toBe(
+      'job-2'
+    );
+    const firstRequest = requestBodies[0] ?? '';
+    expect(firstRequest).toContain('job-1');
+    expect(firstRequest).not.toContain('job-2');
+  }, 30000);
+
   it('streams the final answer into the created thread', async (): Promise<void> => {
     const threadSend = jest.fn(
       (_payload: { content?: string }): Promise<unknown> =>
