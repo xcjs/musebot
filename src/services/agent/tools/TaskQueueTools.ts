@@ -1,7 +1,8 @@
 // Explicit task queue control tools (Decisions 109, 112): taskqueue_list,
 // taskqueue_enqueue, taskqueue_remove. Enqueue returns immediately with a job
-// id; outputs park into the owning channel media store and a completion event
-// is forwarded to the channel's agent context when the job settles.
+// id; outputs park into the owning workspace media store and a completion
+// event is forwarded to the originating conversation's agent context when the
+// job settles.
 
 import { IWorkflow } from '../../clients/media/comfy-ui/models/IWorkflow.js';
 import { SerializableRenderRequest } from '../../clients/media/comfy-ui/models/SerializableRenderRequest.js';
@@ -37,7 +38,8 @@ function ownerFor(
 ): ITaskJobOwner {
   return {
     botId: services.configurationService.botId,
-    channelId: context.workspaceChannelId ?? context.channelId,
+    channelId: context.channelId,
+    workspaceChannelId: context.workspaceChannelId ?? context.channelId,
     originChannelId: context.originChannelId ?? context.channelId,
     originThreadId: context.channelId,
     userId: context.userId,
@@ -54,7 +56,7 @@ export class TaskQueueListTool implements IAgentTool {
   readonly name = 'taskqueue_list';
   readonly parallelSafe = true;
   readonly description =
-    'List queued, running, and settled agent jobs for this channel (job id, kind, status, attempts, result store ids, error). Results are parked in the channel media store and referenced with {{ mediaStore.<id>.* }}.';
+    'List queued, running, and settled agent jobs for this conversation/thread (job id, kind, status, attempts, result store ids, error). Results are parked in the channel workspace media store and referenced with {{ mediaStore.<id>.* }}.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -119,7 +121,7 @@ export class TaskQueueListTool implements IAgentTool {
     const botId = this.#services.configurationService.botId;
     const jobs = queue.listJobs({
       botId,
-      channelId: context.workspaceChannelId ?? context.channelId,
+      channelId: context.channelId,
       ...(status !== undefined ? { status: status as TaskQueueJobStatus } : {}),
       limit,
     });
@@ -128,7 +130,7 @@ export class TaskQueueListTool implements IAgentTool {
     if (jobs.length === 0) {
       return Promise.resolve({
         ok: true,
-        content: `No agent jobs are tracked for this channel. (Queue channels: ${channels.join(', ') || 'none'})`,
+        content: `No agent jobs are tracked for this conversation. (Queue channels: ${channels.join(', ') || 'none'})`,
       });
     }
 
@@ -162,7 +164,7 @@ export class TaskQueueListTool implements IAgentTool {
 export class TaskQueueEnqueueTool implements IAgentTool {
   readonly name = 'taskqueue_enqueue';
   readonly description =
-    'Enqueue an asynchronous agent job (ComfyUI render or LLM subagent) on the task queue and return its job id immediately. For ComfyUI: pass a catalog workflow name (from comfyui_list_workflows) or a workflow/graph JSON (for image edits, bind the source image with media_id and include a "{{{ image }}}" node input or equivalent graph binding; workflow templates use Handlebars {{{ prompt }}}/{{{ image }}}/{{{ seed }}} placeholders that are preserved). Use {{ mediaStore.<id>.<accessor> }} references in string inputs or stored graph/workflow text to pull stored objects; they are expanded once when enqueued, while unknown workflow placeholders pass through. Outputs are parked into this channel\'s media store under new integer ids; when the job settles a job_event with resultStoreIds is forwarded into the channel context automatically.';
+    'Enqueue an asynchronous agent job (ComfyUI render or LLM subagent) on the task queue and return its job id immediately. For ComfyUI: pass a catalog workflow name (from comfyui_list_workflows) or a workflow/graph JSON (for image edits, bind the source image with media_id and include a "{{{ image }}}" node input or equivalent graph binding; workflow templates use Handlebars {{{ prompt }}}/{{{ image }}}/{{{ seed }}} placeholders that are preserved). Use {{ mediaStore.<id>.<accessor> }} references in string inputs or stored graph/workflow text to pull stored objects; they are expanded once when enqueued, while unknown workflow placeholders pass through. Outputs are parked into the channel workspace media store under new integer ids; when the job settles a job_event with resultStoreIds is forwarded into the originating conversation thread automatically.';
   readonly rawParameters = ['graph', 'workflow'];
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -277,7 +279,7 @@ export class TaskQueueEnqueueTool implements IAgentTool {
     this.#services.taskQueue.add(task);
     return {
       ok: true,
-      content: `Job queued: ${task.id}\nkind: llm_subagent\nstatus: queued\nA completion job_event will be forwarded into this channel's context when it settles; outputs will park in the media store.`,
+      content: `Job queued: ${task.id}\nkind: llm_subagent\nstatus: queued\nA completion job_event will be forwarded into this conversation's context when it settles; outputs will park in the workspace media store.`,
     };
   }
 
@@ -421,7 +423,7 @@ export class TaskQueueEnqueueTool implements IAgentTool {
     this.#services.taskQueue.add(task);
     return {
       ok: true,
-      content: `Job queued: ${task.id}\nkind: comfyui_render\nworkflow: ${workflow.name}\nstatus: queued\nA completion job_event will be forwarded into this channel's context when it settles; outputs will park in the media store.`,
+      content: `Job queued: ${task.id}\nkind: comfyui_render\nworkflow: ${workflow.name}\nstatus: queued\nA completion job_event will be forwarded into this conversation's context when it settles; outputs will park in the workspace media store.`,
     };
   }
 

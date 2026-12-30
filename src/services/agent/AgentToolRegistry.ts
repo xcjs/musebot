@@ -195,7 +195,7 @@ export class AgentToolRegistry {
     tools.push(new JsonGetTool());
     tools.push(new JsonBuildTool());
 
-    // Scratchpad notes (ephemeral, per-task in-memory state).
+    // Scratchpad notes (in-memory, scoped to the conversation thread).
     tools.push(new ScratchpadWriteTool());
     tools.push(new ScratchpadReadTool());
     tools.push(new ScratchpadClearTool());

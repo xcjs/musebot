@@ -50,25 +50,25 @@ is visible are reported as errors. Renders remain queue-native task segments.
 
 ### Scratchpad
 
-| Key                                     | Default | Description                                       |
-| --------------------------------------- | ------- | ------------------------------------------------- |
-| `bots[].agent.scratchpad.maxValueChars` | `4096`  | Maximum characters per note.                      |
-| `bots[].agent.scratchpad.maxEntries`    | `20`    | Maximum notes per channel.                        |
-| `bots[].agent.scratchpad.maxTotalChars` | `8192`  | Maximum characters across all notes in a channel. |
+| Key                                     | Default | Description                                            |
+| --------------------------------------- | ------- | ------------------------------------------------------ |
+| `bots[].agent.scratchpad.maxValueChars` | `4096`  | Maximum characters per note.                           |
+| `bots[].agent.scratchpad.maxEntries`    | `20`    | Maximum notes per conversation thread.                 |
+| `bots[].agent.scratchpad.maxTotalChars` | `8192`  | Maximum characters across all notes in a conversation. |
 
 ### Jobs and Job Events
 
 | Key                                          | Default | Description                                                                                   |
 | -------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `bots[].agent.jobs.maxHistoryPerChannel`     | `100`   | Settled job history retained per channel.                                                     |
+| `bots[].agent.jobs.maxHistoryPerChannel`     | `100`   | Settled job history retained per conversation thread (legacy key name).                       |
 | `bots[].agent.jobEvents.maxDeliveryAttempts` | `3`     | Delivery attempts before a failed follow-up event turn is dead-lettered; `0` means unlimited. |
 | `bots[].agent.jobEvents.retryDelaySeconds`   | `30`    | Delay between failed follow-up event-turn retries.                                            |
 
 ### Runtime Behavior
 
-- Multiple job settlements in one channel coalesce into one follow-up event
-  turn. Drained events are acknowledged only after the turn completes, so
-  failed turns leave them pending.
+- Multiple job settlements in one conversation thread coalesce into one
+  follow-up event turn. Drained events are acknowledged only after the turn
+  completes, so failed turns leave them pending.
 - Follow-up event turns include a `job_request` envelope with the original user
   request.
 - Side-effect-free read tools marked parallel-safe run concurrently when called
@@ -84,5 +84,7 @@ is visible are reported as errors. Renders remain queue-native task segments.
   stored in the same database file as long-term memory (`workflows/<botId>/txt2txt/memory.db`);
   indexed page text is returned to the model as untrusted data (never as a
   system message).
-- Agent tasks for the same channel serialize through a per-channel lock, so
-  media-store, scratchpad, and workflow state cannot race.
+- Agent tasks in the same conversation thread serialize through a per-thread
+  lock, so event inbox, scratchpad, and conversation state cannot race.
+  Threads in the same parent channel share the workspace media store but run
+  their turns independently.

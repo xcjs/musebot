@@ -4,9 +4,22 @@
 
 Each response runs in a new thread on the triggering message (`startThread`)
 in guild channels. Answers and `chat_reply` post inside that thread; a turn
-already in a thread reuses it. Workspace state (media store, scratchpad, job
-inbox) stays keyed to the parent channel, so the thread shares the channel's
-workspace.
+already in a thread reuses it.
+
+State is split into three scopes:
+
+- **Conversation** (keyed to the thread id, or the plain/DM channel id for
+  inline turns): turn lock, job ownership and `taskqueue_list`, job-event
+  inbox and dispatch, scratchpad, and delivery-reminder tracking. Turns in
+  different threads run independently and do not consume each other's events
+  or scratchpad notes.
+- **Workspace** (keyed to the parent channel id): the shared media store, so
+  threads and users in the same channel can see, remix, and reference each
+  other's media by id.
+- **Global/bot**: task queue and hosts, workflows, skills, long-term memory,
+  and `chat_*` tools. Cross-thread context is accessed deliberately through
+  `chat_*` tools (channel/thread ids) or the consent-gated `memory_*` tools,
+  not by leaking another thread's live turn state.
 
 Inside a thread the bot replies only when mentioned, addressed via its role, or
 replying to one of its own messages. DMs and channels that cannot host threads
@@ -17,8 +30,9 @@ creation requires `Create Public Threads`; posting in the thread requires
 
 ### Workspace and Media Delivery
 
-- Workspace state is per channel and shared across users: an in-memory media
-  store and scratchpad, cleared on restart and never written to disk.
+- The media store is per workspace (parent channel) and shared across users
+  and threads: an in-memory store cleared on restart and never written to
+  disk. Scratchpads are per conversation thread.
 - Media objects (attachments, downloads, imports, render outputs) are stored as
   bytes under integer ids with filename and content-type metadata. Limits are in
   the [Media Store](./02-configuration.md#media-store) config table.
@@ -51,11 +65,12 @@ for the two template syntaxes.
 ### Async Jobs
 
 `taskqueue_enqueue` returns a job id immediately. When the job settles, an event
-posts to the channel's agent inbox and triggers a follow-up agent turn with a
-`job_request` envelope and the settled `resultStoreIds`; results are parked in
-the media store. Multiple settlements in one channel coalesce into one event
-turn, and pending events also drain into the next normal turn. Drained events
-are acknowledged only after the turn completes, so failed turns leave them
+posts to the originating conversation thread's agent inbox and triggers a
+follow-up agent turn with a `job_request` envelope and the settled
+`resultStoreIds`; results are parked in the workspace media store. Multiple
+settlements in one thread coalesce into one event turn, and pending events
+also drain into that thread's next normal turn. Drained events are
+acknowledged only after the turn completes, so failed turns leave them
 pending.
 
 ### Context Status and Compaction

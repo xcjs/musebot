@@ -1,5 +1,6 @@
-// Agent scratchpad tools: channel-scoped in-memory notes the model can use
-// to keep track of plans, intermediate results, and multi-step bookkeeping.
+// Agent scratchpad tools: conversation-scoped in-memory notes (keyed to the
+// thread or inline channel) the model can use to keep track of plans,
+// intermediate results, and multi-step bookkeeping.
 // The pad lives in AgentMediaStore for the process lifetime so async job
 // follow-up turns see notes from the originating turn.
 // `scratchpad_*` is the family prefix — add future note utilities alongside
@@ -94,7 +95,7 @@ function scratchpadCleanupNudge(
 export class ScratchpadWriteTool implements IAgentTool {
   readonly name = 'scratchpad_write';
   readonly description =
-    "Write or replace a note in this channel's scratchpad (in-memory notes shared across turns and async job follow-ups until the process restarts).";
+    "Write or replace a note in this conversation thread's scratchpad (in-memory notes shared across turns and async job follow-ups until the process restarts).";
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -165,7 +166,7 @@ export class ScratchpadReadTool implements IAgentTool {
   readonly name = 'scratchpad_read';
   readonly parallelSafe = true;
   readonly description =
-    "Read a note from this channel's scratchpad by key, or list all notes when key is omitted.";
+    "Read a note from this conversation thread's scratchpad by key, or list all notes when key is omitted.";
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {

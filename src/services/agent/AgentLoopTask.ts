@@ -150,19 +150,23 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     IBotServiceContainer['agentMediaStore']['getChannelHandle']
   >;
   readonly #mediaRegistry: Map<string, IMediaRecord>;
-  readonly #scratchpad: Map<string, string>;
+  #scratchpad: Map<string, string>;
   readonly #comfyUiJobs: IAgentJobRecord[] = [];
   readonly #eventTurn: boolean;
   readonly #onEventDeliveryFailed?: (eventIds: string[]) => void;
   readonly #eventThreadId: string | null;
+  readonly #eventConversationId: string | null;
   readonly #eventIds: Set<string> | null;
   readonly #onEventTurnComplete?: () => void;
   #pendingEventIds: string[] = [];
   #callerRolesPromise: Promise<Set<string>> | null = null;
-  // Workspace channel id: media store, scratchpad, job inbox, and the channel
-  // lock follow the PARENT channel when the turn runs inside a thread, so a
-  // per-turn thread shares its parent's workspace.
+  // Workspace channel id: the shared media store follows the PARENT channel
+  // when the turn runs inside a thread, so threads and users in that channel
+  // can remix each other's media.
   readonly #workspaceChannelId: string;
+  // Conversation id: the reply thread id (or plain/DM channel id for inline
+  // turns). Job-event inbox, scratchpad, and the turn lock are keyed by it.
+  #conversationId: string;
   #threadChannel: IAgentThreadChannel | null = null;
   #replyTarget: IReplyTarget;
 
@@ -179,6 +183,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       onEventDeliveryFailed?: (eventIds: string[]) => void;
       onEventTurnComplete?: () => void;
       eventThreadId?: string | null;
+      eventConversationId?: string | null;
       eventIds?: string[];
     }
   ) {
@@ -190,6 +195,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     this.#onEventDeliveryFailed = options?.onEventDeliveryFailed;
     this.#onEventTurnComplete = options?.onEventTurnComplete;
     this.#eventThreadId = options?.eventThreadId ?? null;
+    this.#eventConversationId = options?.eventConversationId ?? null;
     this.#eventIds =
       options?.eventIds === undefined ? null : new Set(options.eventIds);
     this.#replyService = services.getReplyService();
@@ -199,8 +205,10 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       this.#workspaceChannelId
     );
     this.#mediaRegistry = this.#mediaStoreHandle.map;
-    this.#scratchpad = services.agentMediaStore.getChannelScratchpad(
-      this.#workspaceChannelId
+    this.#conversationId =
+      this.#eventConversationId ?? this.#eventThreadId ?? message.channelId;
+    this.#scratchpad = services.agentMediaStore.getConversationScratchpad(
+      this.#conversationId
     );
     this.#replyTarget = message;
   }
@@ -347,8 +355,17 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
   override async process(): Promise<void> {
     try {
+      if (!this.#eventTurn) {
+        await this.#acquireThread();
+        this.#conversationId =
+          this.#threadChannel?.id ?? this.#message.channelId;
+        this.#scratchpad =
+          this.#services.agentMediaStore.getConversationScratchpad(
+            this.#conversationId
+          );
+      }
       await this.#services.agentMediaStore.runExclusive(
-        this.#workspaceChannelId,
+        this.#conversationId,
         async () => {
           try {
             await this.#processLocked();
@@ -371,7 +388,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     await super.process();
 
     const allPendingEvents = this.#services.agentMediaStore.peekJobEvents(
-      this.#workspaceChannelId
+      this.#conversationId
     );
     const pendingEvents =
       this.#eventIds === null
@@ -383,7 +400,9 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       return;
     }
     this.#pendingEventIds = pendingEvents.map((event) => event.id);
-    await this.#acquireThread();
+    if (this.#eventTurn) {
+      await this.#acquireThread();
+    }
 
     const registry = new AgentToolRegistry(this.#services);
     const tools = registry.buildTools();
@@ -606,7 +625,11 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       if (turn.toolCalls.length === 0) {
         const undeliveredRecords = Array.from(
           this.#mediaRegistry.values()
-        ).filter((record) => record.delivered !== true);
+        ).filter(
+          (record) =>
+            record.delivered !== true &&
+            record.conversationId === this.#conversationId
+        );
 
         if (
           !reminderFired &&
@@ -748,7 +771,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     // next turn/retry (Decision 131).
     if (finalReplyDelivered) {
       this.#services.agentMediaStore.ackJobEvents(
-        this.#workspaceChannelId,
+        this.#conversationId,
         pendingEvents.map((event) => event.id)
       );
     } else if (pendingEvents.length > 0) {

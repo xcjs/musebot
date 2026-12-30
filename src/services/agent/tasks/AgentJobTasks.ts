@@ -86,9 +86,10 @@ export class AgentLlmJobTask extends BaseTask<unknown> {
     }
 
     const owner = this.jobOwner;
-    const handle = this.services.agentMediaStore.getChannelHandle(
-      owner?.channelId ?? 'unknown'
-    );
+    const workspaceChannelId =
+      owner?.workspaceChannelId ?? owner?.channelId ?? 'unknown';
+    const handle =
+      this.services.agentMediaStore.getChannelHandle(workspaceChannelId);
     const filename = `subagent-${this.id.slice(0, 8)}.txt`;
     const batch = handle.registerBatch([
       {
@@ -99,6 +100,9 @@ export class AgentLlmJobTask extends BaseTask<unknown> {
         sourceDetail: { kind: 'llm_subagent', jobId: this.id },
         description: 'LLM subagent response.',
         requestedBy: ownerRequester(owner),
+        ...(owner?.channelId !== undefined
+          ? { conversationId: owner.channelId }
+          : {}),
       },
     ]);
 
@@ -203,6 +207,9 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
           },
           description: `Render output of workflow ${this.#payload.workflowName}.`,
           requestedBy: ownerRequester(this.jobOwner),
+          ...(this.jobOwner?.channelId !== undefined
+            ? { conversationId: this.jobOwner.channelId }
+            : {}),
         });
       }
     }
@@ -212,9 +219,10 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
     }
 
     const owner = this.jobOwner;
-    const handle = this.services.agentMediaStore.getChannelHandle(
-      owner?.channelId ?? 'unknown'
-    );
+    const workspaceChannelId =
+      owner?.workspaceChannelId ?? owner?.channelId ?? 'unknown';
+    const handle =
+      this.services.agentMediaStore.getChannelHandle(workspaceChannelId);
     const batch = handle.registerBatch(inputs);
     if ('error' in batch) {
       throw new TerminalTaskError(`store_overflow: ${batch.error}`);

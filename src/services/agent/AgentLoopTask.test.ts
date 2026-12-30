@@ -1330,7 +1330,7 @@ describe('AgentLoopTask', () => {
   it('rejects malformed tool arguments without executing the tool', async (): Promise<void> => {
     const services = makeServices();
     const scratchpad =
-      services.agentMediaStore.getChannelScratchpad('channel-1');
+      services.agentMediaStore.getConversationScratchpad('channel-1');
     scratchpad.set('plan', 'keep me');
 
     scriptedResponses = [
@@ -2666,20 +2666,149 @@ describe('AgentLoopTask', () => {
     const handleSpy = jest.spyOn(services.agentMediaStore, 'getChannelHandle');
     const scratchpadSpy = jest.spyOn(
       services.agentMediaStore,
-      'getChannelScratchpad'
+      'getConversationScratchpad'
     );
     const task = new AgentLoopTask(services, message);
     await task.process();
 
     expect(handleSpy).toHaveBeenCalledWith('channel-1');
-    expect(scratchpadSpy).toHaveBeenCalledWith('channel-1');
+    expect(scratchpadSpy).toHaveBeenCalledWith('thread-1');
     expect(channelSend).toHaveBeenCalledWith({
       content: 'Thread follow-up answer.',
     });
     expect(sentReplies).toEqual([]);
   }, 30000);
 
-  it('delivers a job-event turn into the requesting thread while keying workspace state by the parent channel', async (): Promise<void> => {
+  it('locks by thread and drains only that thread’s job events while sharing the parent workspace', async (): Promise<void> => {
+    const threadSend = jest.fn(
+      (_payload: { content?: string }): Promise<unknown> =>
+        Promise.resolve({ id: 'thread-msg-2' })
+    );
+    const message = {
+      author: { id: 'user-1', username: 'tester', displayName: 'Tester' },
+      channel: {
+        id: 'thread-1',
+        parentId: 'channel-1',
+        isThread: () => true,
+        isTextBased: () => true,
+        isDMBased: () => false,
+        send: threadSend,
+      },
+      guildId: 'guild-1',
+      guild: { members: { fetch: jest.fn() } },
+      content: '<@bot> follow up',
+      id: 'msg-2',
+      channelId: 'thread-1',
+      attachments: new Map(),
+      mentions: { users: new Map() },
+    } as unknown as DiscordMessage;
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const otherThreadEvent = services.agentMediaStore.appendJobEvent(
+      'channel-1',
+      {
+        jobId: 'job-parent',
+        kind: 'txt2img',
+        status: 'completed',
+        resultStoreIds: [],
+        originMessageId: 'msg-parent',
+        originChannelId: 'channel-1',
+        requester: null,
+      }
+    );
+    services.agentMediaStore.appendJobEvent('thread-1', {
+      jobId: 'job-thread',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: ['1'],
+      originMessageId: 'msg-2',
+      originChannelId: 'thread-1',
+      originThreadId: 'thread-1',
+      requester: null,
+    });
+    scriptedResponses = [
+      { choices: [{ message: { content: 'Thread-scoped answer.' } }] },
+    ];
+
+    spyAttachmentDownload();
+    const lockSpy = jest.spyOn(services.agentMediaStore, 'runExclusive');
+    const task = new AgentLoopTask(services, message);
+    await task.process();
+
+    expect(lockSpy).toHaveBeenCalledWith('thread-1', expect.any(Function));
+    expect(services.agentMediaStore.peekJobEvents('thread-1')).toEqual([]);
+    expect(
+      services.agentMediaStore.peekJobEvents('channel-1').map((e) => e.id)
+    ).toEqual([otherThreadEvent.id]);
+    expect(requestBodies[0]).toContain('job-thread');
+    expect(requestBodies[0]).not.toContain('job-parent');
+    expect(threadSend).toHaveBeenCalledWith({
+      content: 'Thread-scoped answer.',
+    });
+  }, 30000);
+
+  it('reminds only about undelivered media from the current thread while sharing the workspace store', async (): Promise<void> => {
+    const threadSend = jest.fn(
+      (_payload: { content?: string }): Promise<unknown> =>
+        Promise.resolve({ id: 'thread-msg-2' })
+    );
+    const message = {
+      author: { id: 'user-1', username: 'tester', displayName: 'Tester' },
+      channel: {
+        id: 'thread-1',
+        parentId: 'channel-1',
+        isThread: () => true,
+        isTextBased: () => true,
+        isDMBased: () => false,
+        send: threadSend,
+      },
+      guildId: 'guild-1',
+      guild: { members: { fetch: jest.fn() } },
+      content: '<@bot> follow up',
+      id: 'msg-2',
+      channelId: 'thread-1',
+      attachments: new Map(),
+      mentions: { users: new Map() },
+    } as unknown as DiscordMessage;
+    const services = makeServices({}, makeDeliveryChannelStub());
+    const handle = services.agentMediaStore.getChannelHandle('channel-1');
+    expect(
+      handle.register({
+        id: '1',
+        filename: 'other.png',
+        contentType: 'image/png',
+        bytes: Buffer.from('other'),
+        sourceTool: 'test',
+        sourceDetail: {},
+        conversationId: 'thread-2',
+      })
+    ).toBeNull();
+    expect(
+      handle.register({
+        id: '2',
+        filename: 'mine.png',
+        contentType: 'image/png',
+        bytes: Buffer.from('mine'),
+        sourceTool: 'test',
+        sourceDetail: {},
+        conversationId: 'thread-1',
+      })
+    ).toBeNull();
+    scriptedResponses = [
+      { choices: [{ message: { content: 'premature final' } }] },
+      { choices: [{ message: { content: 'finished' } }] },
+    ];
+
+    spyAttachmentDownload();
+    const task = new AgentLoopTask(services, message);
+    await task.process();
+
+    const reminders = collectReminderBodies();
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]?.undelivered.map((entry) => entry.id)).toEqual(['2']);
+    expect(threadSend).toHaveBeenCalledWith({ content: 'finished' });
+  }, 30000);
+
+  it('delivers a job-event turn into the requesting thread while keying workspace media by the parent channel', async (): Promise<void> => {
     const threadSend = jest.fn(
       (_payload: { content?: string }): Promise<unknown> =>
         Promise.resolve({ id: 'thread-msg-3' })
@@ -2703,16 +2832,17 @@ describe('AgentLoopTask', () => {
       mentions: { users: new Map() },
     } as unknown as DiscordMessage;
     const services = makeServices({}, makeDeliveryChannelStub());
-    services.agentMediaStore.appendJobEvent('channel-1', {
+    services.agentMediaStore.appendJobEvent('thread-1', {
       jobId: 'job-1',
       kind: 'txt2img',
       status: 'completed',
       resultStoreIds: ['1'],
       originMessageId: 'msg-2',
       originChannelId: 'thread-1',
+      originThreadId: 'thread-1',
       requester: {
         botId: 'bot-1',
-        channelId: 'channel-1',
+        channelId: 'thread-1',
         userId: 'user-1',
         username: 'tester',
       },
@@ -2725,14 +2855,14 @@ describe('AgentLoopTask', () => {
     const handleSpy = jest.spyOn(services.agentMediaStore, 'getChannelHandle');
     const scratchpadSpy = jest.spyOn(
       services.agentMediaStore,
-      'getChannelScratchpad'
+      'getConversationScratchpad'
     );
     const task = new AgentLoopTask(services, message, { eventTurn: true });
     await task.process();
 
     expect(handleSpy).toHaveBeenCalledWith('channel-1');
-    expect(scratchpadSpy).toHaveBeenCalledWith('channel-1');
-    expect(services.agentMediaStore.peekJobEvents('channel-1')).toEqual([]);
+    expect(scratchpadSpy).toHaveBeenCalledWith('thread-1');
+    expect(services.agentMediaStore.peekJobEvents('thread-1')).toEqual([]);
     expect(threadSend).toHaveBeenCalledWith({
       content: 'Your image is ready.',
     });

@@ -328,6 +328,7 @@ function makeJob(
 const expectedOwner = (): ITaskJobOwner => ({
   botId: 'bot-1',
   channelId: 'channel-1',
+  workspaceChannelId: 'channel-1',
   userId: 'user-1',
   username: 'tester',
   originMessageId: 'message-1',
@@ -358,7 +359,7 @@ describe('TaskQueueListTool', () => {
     expect(empty).toEqual({
       ok: true,
       content:
-        'No agent jobs are tracked for this channel. (Queue channels: none)',
+        'No agent jobs are tracked for this conversation. (Queue channels: none)',
     });
     expect(queue.listJobsCalls[0]).toEqual({
       botId: 'bot-1',
@@ -371,7 +372,7 @@ describe('TaskQueueListTool', () => {
     expect(withChannels).toEqual({
       ok: true,
       content:
-        'No agent jobs are tracked for this channel. (Queue channels: llm_channel, media_channel)',
+        'No agent jobs are tracked for this conversation. (Queue channels: llm_channel, media_channel)',
     });
   });
 
@@ -454,6 +455,54 @@ describe('TaskQueueListTool', () => {
       botId: 'bot-1',
       channelId: 'channel-1',
       status: 'failed',
+      limit: 20,
+    });
+  });
+
+  it('scopes job listing to the conversation thread rather than the workspace channel', async (): Promise<void> => {
+    const { services, queue } = makeServices();
+    queue.jobs.set(
+      'job-thread',
+      makeJob({
+        id: 'job-thread',
+        owner: {
+          botId: 'bot-1',
+          channelId: 'thread-1',
+          workspaceChannelId: 'channel-1',
+          userId: 'user-1',
+          username: 'tester',
+        },
+      })
+    );
+    queue.jobs.set(
+      'job-other',
+      makeJob({
+        id: 'job-other',
+        owner: {
+          botId: 'bot-1',
+          channelId: 'thread-2',
+          workspaceChannelId: 'channel-1',
+          userId: 'user-1',
+          username: 'tester',
+        },
+      })
+    );
+
+    const result = await new TaskQueueListTool(services).execute(
+      {},
+      makeContext({
+        channelId: 'thread-1',
+        workspaceChannelId: 'channel-1',
+        originChannelId: 'channel-1',
+      })
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('job-thread:');
+    expect(result.content).not.toContain('job-other:');
+    expect(queue.listJobsCalls[0]).toEqual({
+      botId: 'bot-1',
+      channelId: 'thread-1',
       limit: 20,
     });
   });
@@ -702,7 +751,7 @@ describe('TaskQueueEnqueueTool', () => {
       expect(task.jobOwner).toEqual(expectedOwner());
       expect(result.content).toContain(`Job queued: ${task.id}`);
       expect(result.content).toContain(
-        "kind: llm_subagent\nstatus: queued\nA completion job_event will be forwarded into this channel's context when it settles; outputs will park in the media store."
+        "kind: llm_subagent\nstatus: queued\nA completion job_event will be forwarded into this conversation's context when it settles; outputs will park in the workspace media store."
       );
 
       await task.process();
@@ -711,6 +760,29 @@ describe('TaskQueueEnqueueTool', () => {
         undefined,
         expect.objectContaining({ signal: expect.anything() })
       );
+    });
+
+    it('stamps conversation and workspace ids separately for thread jobs', async (): Promise<void> => {
+      const { services, queue } = makeLlmServices();
+      const tool = new TaskQueueEnqueueTool(services);
+
+      const result = await tool.execute(
+        { kind: 'llm_subagent', prompt: 'Hi' },
+        makeContext({
+          channelId: 'thread-1',
+          workspaceChannelId: 'channel-1',
+          originChannelId: 'channel-1',
+        })
+      );
+
+      expect(result.ok).toBe(true);
+      const task = queue.added[0];
+      expect(task.jobOwner).toMatchObject({
+        channelId: 'thread-1',
+        workspaceChannelId: 'channel-1',
+        originThreadId: 'thread-1',
+        originChannelId: 'channel-1',
+      });
     });
 
     it('passes a validated configured-pool model and temperature to the queued task', async (): Promise<void> => {

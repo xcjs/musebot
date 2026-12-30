@@ -1,8 +1,8 @@
-// Persistent in-memory, channel-scoped media store (Decisions 107, 112).
-// Entries live for the process lifetime (never written to disk), are shared
-// across turns and queued jobs for the same bot+channel, and are addressed by
-// per-channel autoincrementing integer ids. Also owns the per-channel job
-// completion event inbox that forwards TaskQueue settlement into agent context.
+// Persistent in-memory media store and conversation state (Decisions 107, 112).
+// Media bytes live in workspace-scoped stores keyed to the parent channel, so
+// threads and users in that channel can remix each other's media. Job-event
+// inboxes, dead letters, scratchpads, and turn locks are conversation-scoped:
+// keyed to the thread channel id (or the plain channel id for inline turns).
 
 import { IConfigurationService } from '../environment-settings/IConfigurationService.js';
 import { ILogger } from '../ILogger.js';
@@ -34,22 +34,27 @@ export interface IAgentStoreJobEvent {
   deadLetterReason?: string;
 }
 
-interface IChannelState {
+interface IWorkspaceMediaState {
   readonly channelId: string;
   readonly map: Map<string, IMediaRecord>;
   readonly pins: Map<string, Set<string>>;
+  nextId: number;
+  handle: ChannelMediaStoreHandle | null;
+}
+
+interface IConversationState {
+  readonly conversationId: string;
   readonly events: IAgentStoreJobEvent[];
   readonly deadLetters: IAgentStoreJobEvent[];
   readonly scratchpad: Map<string, string>;
-  nextId: number;
-  handle: ChannelMediaStoreHandle | null;
 }
 
 export class AgentMediaStore {
   readonly #config: IConfigurationService;
   readonly #logger: ILogger | null;
-  readonly #channels = new Map<string, IChannelState>();
-  readonly #channelLocks = new Map<string, Promise<void>>();
+  readonly #workspaces = new Map<string, IWorkspaceMediaState>();
+  readonly #conversations = new Map<string, IConversationState>();
+  readonly #conversationLocks = new Map<string, Promise<void>>();
   #eventCounter = 1;
 
   constructor(config: IConfigurationService, logger?: ILogger) {
@@ -57,25 +62,28 @@ export class AgentMediaStore {
     this.#logger = logger ?? null;
   }
 
+  // Media-store handles are workspace-scoped (parent channel id).
   getChannelHandle(channelId: string): IAgentMediaStoreHandle {
-    return this.#state(channelId).handle ?? this.#makeHandle(channelId);
+    return (
+      this.#workspaceState(channelId).handle ?? this.#makeHandle(channelId)
+    );
   }
 
   getChannelMap(channelId: string): Map<string, IMediaRecord> {
-    return this.#state(channelId).map;
+    return this.#workspaceState(channelId).map;
   }
 
-  // Channel-scoped scratchpad notes, shared across turns and job follow-ups
-  // for the process lifetime (Decision 130).
-  getChannelScratchpad(channelId: string): Map<string, string> {
-    return this.#state(channelId).scratchpad;
+  // Conversation-scoped scratchpad notes, shared across turns and job
+  // follow-ups for the process lifetime (Decision 130).
+  getConversationScratchpad(conversationId: string): Map<string, string> {
+    return this.#conversationState(conversationId).scratchpad;
   }
 
   appendJobEvent(
-    channelId: string,
+    conversationId: string,
     event: Omit<IAgentStoreJobEvent, 'id' | 'createdAt'>
   ): IAgentStoreJobEvent {
-    const state = this.#state(channelId);
+    const state = this.#conversationState(conversationId);
     const record: IAgentStoreJobEvent = {
       ...event,
       id: `event-${this.#eventCounter++}`,
@@ -87,22 +95,23 @@ export class AgentMediaStore {
     return record;
   }
 
-  drainJobEvents(channelId: string): IAgentStoreJobEvent[] {
-    const state = this.#state(channelId);
+  drainJobEvents(conversationId: string): IAgentStoreJobEvent[] {
+    const state = this.#conversationState(conversationId);
     const drained = state.events.slice();
     state.events.length = 0;
     return drained;
   }
 
-  peekJobEvents(channelId: string): IAgentStoreJobEvent[] {
-    return this.#state(channelId).events.slice();
+  peekJobEvents(conversationId: string): IAgentStoreJobEvent[] {
+    return this.#conversationState(conversationId).events.slice();
   }
 
   async runExclusive<T>(
-    channelId: string,
+    conversationId: string,
     operation: () => Promise<T>
   ): Promise<T> {
-    const previous = this.#channelLocks.get(channelId) ?? Promise.resolve();
+    const previous =
+      this.#conversationLocks.get(conversationId) ?? Promise.resolve();
     let release!: () => void;
     const gate = new Promise<void>((resolve): void => {
       release = resolve;
@@ -111,24 +120,24 @@ export class AgentMediaStore {
       () => gate,
       () => gate
     );
-    this.#channelLocks.set(channelId, chained);
+    this.#conversationLocks.set(conversationId, chained);
     await previous.catch(() => undefined);
     try {
       return await operation();
     } finally {
       release();
-      if (this.#channelLocks.get(channelId) === chained) {
-        this.#channelLocks.delete(channelId);
+      if (this.#conversationLocks.get(conversationId) === chained) {
+        this.#conversationLocks.delete(conversationId);
       }
     }
   }
 
   recordJobEventFailure(
-    channelId: string,
+    conversationId: string,
     eventIds: readonly string[],
     maxAttempts: number
   ): { retrying: IAgentStoreJobEvent[]; deadLettered: IAgentStoreJobEvent[] } {
-    const state = this.#state(channelId);
+    const state = this.#conversationState(conversationId);
     const ids = new Set(eventIds);
     const now = new Date().toISOString();
     const retrying: IAgentStoreJobEvent[] = [];
@@ -160,16 +169,16 @@ export class AgentMediaStore {
     return { retrying, deadLettered };
   }
 
-  getDeadLetterJobEvents(channelId: string): IAgentStoreJobEvent[] {
-    return this.#state(channelId).deadLetters.slice();
+  getDeadLetterJobEvents(conversationId: string): IAgentStoreJobEvent[] {
+    return this.#conversationState(conversationId).deadLetters.slice();
   }
 
-  ackJobEvents(channelId: string, eventIds: readonly string[]): void {
+  ackJobEvents(conversationId: string, eventIds: readonly string[]): void {
     if (eventIds.length === 0) {
       return;
     }
     const acknowledged = new Set(eventIds);
-    const state = this.#state(channelId);
+    const state = this.#conversationState(conversationId);
     for (let index = state.events.length - 1; index >= 0; index--) {
       const event = state.events[index];
       if (event !== undefined && acknowledged.has(event.id)) {
@@ -189,7 +198,7 @@ export class AgentMediaStore {
     const cutoff = now - ttlMinutes * 60_000;
     let evicted = 0;
 
-    for (const state of this.#channels.values()) {
+    for (const state of this.#workspaces.values()) {
       for (const [id, record] of Array.from(state.map.entries())) {
         if (this.#isPinnedState(state, id)) {
           continue;
@@ -209,7 +218,7 @@ export class AgentMediaStore {
 
   get totalBytes(): number {
     let total = 0;
-    for (const state of this.#channels.values()) {
+    for (const state of this.#workspaces.values()) {
       for (const record of state.map.values()) {
         total += record.bytes.length;
       }
@@ -217,28 +226,41 @@ export class AgentMediaStore {
     return total;
   }
 
-  #state(channelId: string): IChannelState {
-    const existing = this.#channels.get(channelId);
+  #workspaceState(channelId: string): IWorkspaceMediaState {
+    const existing = this.#workspaces.get(channelId);
     if (existing !== undefined) {
       return existing;
     }
 
-    const state: IChannelState = {
+    const state: IWorkspaceMediaState = {
       channelId,
       map: new Map<string, IMediaRecord>(),
       pins: new Map<string, Set<string>>(),
-      events: [],
-      deadLetters: [],
-      scratchpad: new Map<string, string>(),
       nextId: 1,
       handle: null,
     };
-    this.#channels.set(channelId, state);
+    this.#workspaces.set(channelId, state);
+    return state;
+  }
+
+  #conversationState(conversationId: string): IConversationState {
+    const existing = this.#conversations.get(conversationId);
+    if (existing !== undefined) {
+      return existing;
+    }
+
+    const state: IConversationState = {
+      conversationId,
+      events: [],
+      deadLetters: [],
+      scratchpad: new Map<string, string>(),
+    };
+    this.#conversations.set(conversationId, state);
     return state;
   }
 
   #makeHandle(channelId: string): ChannelMediaStoreHandle {
-    const state = this.#state(channelId);
+    const state = this.#workspaceState(channelId);
     const handle = new ChannelMediaStoreHandle(
       this,
       state,
@@ -249,7 +271,7 @@ export class AgentMediaStore {
     return handle;
   }
 
-  // Evicts least-recently-used unpinned entries across channels until
+  // Evicts least-recently-used unpinned entries across workspaces until
   // `neededBytes` fits under the bot total cap or nothing more is evictable.
   evictLruFor(neededBytes: number): void {
     const maxTotal = this.#config.agentMediaStoreMaxTotalBytes;
@@ -258,9 +280,11 @@ export class AgentMediaStore {
       return;
     }
 
-    const candidates: Array<{ state: IChannelState; record: IMediaRecord }> =
-      [];
-    for (const state of this.#channels.values()) {
+    const candidates: Array<{
+      state: IWorkspaceMediaState;
+      record: IMediaRecord;
+    }> = [];
+    for (const state of this.#workspaces.values()) {
       for (const [id, record] of state.map.entries()) {
         if (!this.#isPinnedState(state, id)) {
           candidates.push({ state, record });
@@ -285,14 +309,14 @@ export class AgentMediaStore {
     }
   }
 
-  #isPinnedState(state: IChannelState, id: string): boolean {
+  #isPinnedState(state: IWorkspaceMediaState, id: string): boolean {
     return (state.pins.get(id)?.size ?? 0) > 0;
   }
 }
 
 class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
   readonly #store: AgentMediaStore;
-  readonly #state: IChannelState;
+  readonly #state: IWorkspaceMediaState;
   readonly #config: IConfigurationService;
   readonly #logger: ILogger | null;
 
@@ -302,7 +326,7 @@ class ChannelMediaStoreHandle implements IAgentMediaStoreHandle {
 
   constructor(
     store: AgentMediaStore,
-    state: IChannelState,
+    state: IWorkspaceMediaState,
     config: IConfigurationService,
     logger: ILogger | null
   ) {

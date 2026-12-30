@@ -62,6 +62,11 @@ export interface IMediaRecord {
   // Who asked for this media, stamped at registration; null when no
   // requester identity applies.
   requestedBy?: { userId: string; username: string } | null;
+  // Conversation (thread or inline channel) that registered this record.
+  // The media store itself is workspace-scoped and shared, but per-turn
+  // delivery reminders only consider records created in the active
+  // conversation.
+  conversationId?: string;
   // Store lifecycle metadata (Decision 112); set by the channel media store.
   createdAt?: string;
   lastAccessedAt?: string;
@@ -137,8 +142,9 @@ export interface IAgentJobRecord {
 export interface IToolContext {
   services: import('../../IBotServiceContainer.js').IBotServiceContainer;
   channelId: string;
-  // Parent channel id when the conversation runs inside a thread; channel-scoped
-  // workspace state (media store, scratchpad, jobs) is keyed by it.
+  // Parent channel id when the conversation runs inside a thread; the shared
+  // workspace media store is keyed by it. Conversation-scoped state (events,
+  // scratchpad, turn lock, job ownership) uses channelId instead.
   workspaceChannelId?: string;
   guildId: string | null;
   userId: string;
@@ -155,8 +161,8 @@ export interface IToolContext {
   // Persistent per-channel store handle (Decision 107); optional so pure
   // tool tests can construct a bare mediaRegistry map without a store.
   mediaStore?: IAgentMediaStoreHandle;
-  // Channel-scoped scratchpad notes persisted in AgentMediaStore across turns
-  // and async job follow-ups for the lifetime of this process.
+  // Conversation-scoped scratchpad notes persisted in AgentMediaStore across
+  // turns and async job follow-ups for the lifetime of this process.
   scratchpad: Map<string, string>;
   // ComfyUI render jobs submitted during this conversation session.
   comfyUiJobs: IAgentJobRecord[];
@@ -185,6 +191,7 @@ export function tryRegisterMedia(
   record: IMediaRecord,
   maxBytes: number = MAX_MEDIA_TOTAL_BYTES
 ): string | null {
+  record.conversationId ??= context.channelId;
   if (context.mediaStore !== undefined) {
     if (!/^\d+$/.test(record.id) || context.mediaStore.map.has(record.id)) {
       record.id = context.mediaStore.allocateId();

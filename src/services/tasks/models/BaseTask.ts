@@ -11,7 +11,11 @@ import { ITaskQueue } from '../ITaskQueue.js';
 
 export interface ITaskJobOwner {
   botId: string;
+  // Conversation that owns the job: the reply thread id, or the plain/DM
+  // channel id when the turn runs inline.
   channelId: string;
+  // Parent channel id whose shared media store holds the job's inputs/outputs.
+  workspaceChannelId?: string;
   userId?: string;
   username?: string;
   originMessageId?: string | null;

@@ -4,22 +4,49 @@ import { createMockServiceContainer } from '../../test-utils/mockBotServiceConta
 import { IConfigurationService } from '../environment-settings/IConfigurationService.js';
 import { AgentMediaStore } from './AgentMediaStore.js';
 
-describe('AgentMediaStore channel scratchpad', () => {
+describe('AgentMediaStore conversation state', () => {
   function makeStore(): AgentMediaStore {
     const config = createMockServiceContainer()
       .configurationService as unknown as IConfigurationService;
     return new AgentMediaStore(config);
   }
 
-  it('keeps one scratchpad map per channel across handles and turns', (): void => {
+  it('keeps one scratchpad map per conversation across handles and turns', (): void => {
     const store = makeStore();
-    store.getChannelScratchpad('channel-1').set('draft', 'hello');
+    store.getConversationScratchpad('channel-1').set('draft', 'hello');
 
-    expect(store.getChannelScratchpad('channel-1').get('draft')).toBe('hello');
-    expect(store.getChannelScratchpad('channel-2').size).toBe(0);
-    expect(store.getChannelScratchpad('channel-1')).toBe(
-      store.getChannelScratchpad('channel-1')
+    expect(store.getConversationScratchpad('channel-1').get('draft')).toBe(
+      'hello'
     );
+    expect(store.getConversationScratchpad('channel-2').size).toBe(0);
+    expect(store.getConversationScratchpad('channel-1')).toBe(
+      store.getConversationScratchpad('channel-1')
+    );
+  });
+
+  it('keeps conversation event inboxes isolated while media stays shared by workspace', (): void => {
+    const store = makeStore();
+    const threadOne = store.appendJobEvent('thread-1', {
+      jobId: 'job-1',
+      kind: 'txt2img',
+      status: 'completed',
+      resultStoreIds: [],
+    });
+    expect(store.peekJobEvents('thread-2')).toEqual([]);
+    expect(store.peekJobEvents('thread-1').map((event) => event.id)).toEqual([
+      threadOne.id,
+    ]);
+    expect(
+      store.getChannelHandle('channel-1').register({
+        id: '1',
+        filename: 'a.png',
+        contentType: 'image/png',
+        bytes: Buffer.from('shared'),
+        sourceTool: 'test',
+        sourceDetail: {},
+      })
+    ).toBeNull();
+    expect(store.getChannelHandle('channel-1').map.has('1')).toBe(true);
   });
 
   it('accepts job events with label and originMessageId', (): void => {
