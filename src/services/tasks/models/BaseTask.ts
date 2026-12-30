@@ -16,6 +16,7 @@ export interface ITaskJobOwner {
   username?: string;
   originMessageId?: string | null;
   originChannelId?: string;
+  originThreadId?: string | null;
 }
 
 export abstract class BaseTask<T> {

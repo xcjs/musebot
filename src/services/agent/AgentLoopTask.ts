@@ -154,6 +154,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
   readonly #comfyUiJobs: IAgentJobRecord[] = [];
   readonly #eventTurn: boolean;
   readonly #onEventDeliveryFailed?: (eventIds: string[]) => void;
+  readonly #eventThreadId: string | null;
   #pendingEventIds: string[] = [];
   #callerRolesPromise: Promise<Set<string>> | null = null;
   // Workspace channel id: media store, scratchpad, job inbox, and the channel
@@ -174,6 +175,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     options?: {
       eventTurn?: boolean;
       onEventDeliveryFailed?: (eventIds: string[]) => void;
+      eventThreadId?: string | null;
     }
   ) {
     super(services);
@@ -182,6 +184,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     this.#message = message;
     this.#eventTurn = options?.eventTurn === true;
     this.#onEventDeliveryFailed = options?.onEventDeliveryFailed;
+    this.#eventThreadId = options?.eventThreadId ?? null;
     this.#replyService = services.getReplyService();
     this.#attachmentService = new DiscordAttachmentService();
     this.#workspaceChannelId = this.#resolveWorkspaceChannelId(message);
@@ -253,6 +256,36 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     };
 
     if (this.#eventTurn) {
+      if (this.#eventThreadId !== null) {
+        try {
+          const threadChannel =
+            await this.#services.discordClient.channels.fetch(
+              this.#eventThreadId
+            );
+          const candidate = threadChannel as unknown as {
+            id?: string;
+            isThread?: () => boolean;
+            send?: (payload: BaseMessageOptions) => Promise<DiscordMessage>;
+          } | null;
+          if (
+            candidate !== null &&
+            typeof candidate.id === 'string' &&
+            typeof candidate.isThread === 'function' &&
+            candidate.isThread() === true &&
+            typeof candidate.send === 'function'
+          ) {
+            this.#setThreadTarget({
+              id: candidate.id,
+              send: (payload) => candidate.send(payload),
+            });
+            return;
+          }
+        } catch (error) {
+          this.logger.warn(
+            `Could not fetch the job's reply thread ${this.#eventThreadId}; falling back: ${(error as Error).message}`
+          );
+        }
+      }
       if (
         origin.hasThread === true &&
         origin.thread !== null &&
@@ -369,6 +402,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       userId: this.#message.author.id,
       username: this.#message.author.username,
       originMessageId: this.#message.id,
+      originChannelId: this.#message.channelId,
       mediaRegistry: this.#mediaRegistry,
       mediaStore: this.#mediaStoreHandle,
       scratchpad: this.#scratchpad,

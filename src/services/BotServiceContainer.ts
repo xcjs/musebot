@@ -542,6 +542,7 @@ export class BotServiceContainer implements IBotServiceContainer {
         status: job.status,
         originMessageId: owner.originMessageId ?? null,
         originChannelId: owner.originChannelId ?? owner.channelId,
+        originThreadId: owner.originThreadId ?? null,
         resultStoreIds: job.resultStoreIds,
         ...(job.error !== undefined ? { error: job.error } : {}),
         ...(overflow ? { cleanupHint: handle.cleanupNudge() } : {}),
@@ -620,6 +621,7 @@ export class BotServiceContainer implements IBotServiceContainer {
       channelId,
       latest.originChannelId ?? channelId,
       latest.originMessageId ?? null,
+      latest.originThreadId ?? null,
       pending.map((event) => event.id)
     );
   }
@@ -629,6 +631,7 @@ export class BotServiceContainer implements IBotServiceContainer {
     channelId: string,
     originChannelId: string,
     originMessageId: string | null,
+    originThreadId: string | null,
     eventIds: string[]
   ): Promise<void> {
     if (originMessageId === null) {
@@ -653,6 +656,7 @@ export class BotServiceContainer implements IBotServiceContainer {
       }
       const task = new AgentLoopTask(this, message, {
         eventTurn: true,
+        eventThreadId: originThreadId,
         onEventDeliveryFailed: (failedEventIds: string[]): void => {
           this.#handleAgentEventDeliveryFailure(channelId, failedEventIds);
         },

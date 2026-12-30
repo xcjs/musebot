@@ -38,7 +38,8 @@ function ownerFor(
   return {
     botId: services.configurationService.botId,
     channelId: context.workspaceChannelId ?? context.channelId,
-    originChannelId: context.channelId,
+    originChannelId: context.originChannelId ?? context.channelId,
+    originThreadId: context.channelId,
     userId: context.userId,
     username: context.username,
     originMessageId: context.originMessageId,

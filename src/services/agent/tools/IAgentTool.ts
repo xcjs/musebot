@@ -145,6 +145,9 @@ export interface IToolContext {
   username: string;
   // Message the current agent turn originated from (for replies / reactions).
   originMessageId: string | null;
+  // Channel containing the originating message (may differ from the reply
+  // thread id when agent mode created a per-response thread).
+  originChannelId?: string;
   // Channel media store map (same reference as mediaStore.map when a store
   // handle is present; chat_read_message bindings, web binaries, imported
   // objects, ComfyUI outputs) — keyed by IMediaRecord.id.

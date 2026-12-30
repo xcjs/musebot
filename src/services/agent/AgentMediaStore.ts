@@ -20,6 +20,7 @@ export interface IAgentStoreJobEvent {
   cleanupHint?: string;
   originMessageId?: string | null;
   originChannelId?: string | null;
+  originThreadId?: string | null;
   requester?: {
     botId: string;
     channelId: string;
