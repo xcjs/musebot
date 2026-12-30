@@ -47,6 +47,14 @@ Lint:
     - docker
   script:
     - npm run lint
+
+Format Check:
+  stage: Lint
+  image: node:24
+  needs: ['Install Linux Dependencies']
+  tags:
+    - docker
+  script:
     - npm run format:check
 
 Test:
@@ -66,7 +74,7 @@ Test:
 Build Musebot Docker Image:
   stage: Build
   image: docker:dind
-  needs: ['Install Linux Dependencies', 'Lint', 'Test']
+  needs: ['Install Linux Dependencies', 'Lint', 'Format Check', 'Test']
   services:
     - docker:dind
   except:
@@ -79,7 +87,7 @@ Build Musebot Docker Image:
 Build Docs Docker Image:
   stage: Build
   image: docker:dind
-  needs: ['Install Linux Dependencies', 'Lint']
+  needs: ['Install Linux Dependencies', 'Lint', 'Format Check']
   services:
     - docker:dind
   except:
@@ -92,7 +100,7 @@ Build Docs Docker Image:
 Build Linux Distributable:
   stage: Build
   image: node:24
-  needs: ['Install Linux Dependencies', 'Lint', 'Test']
+  needs: ['Install Linux Dependencies', 'Lint', 'Format Check', 'Test']
   tags:
     - docker
   script:
@@ -120,7 +128,7 @@ Build Linux Distributable:
 Build Windows Distributable:
   stage: Build
   image: node:24
-  needs: ['Install Windows Dependencies', 'Lint', 'Test']
+  needs: ['Install Windows Dependencies', 'Lint', 'Format Check', 'Test']
   tags:
     - docker
   script:
@@ -147,7 +155,7 @@ Build Windows Distributable:
 Publish Musebot Docker Image:
   stage: Publish
   image: docker:dind
-  needs: ['Install Linux Dependencies', 'Lint', 'Test']
+  needs: ['Install Linux Dependencies', 'Lint', 'Format Check', 'Test']
   services:
     - docker:dind
   only:
@@ -163,7 +171,7 @@ Publish Musebot Docker Image:
 Publish Docs Docker Image:
   stage: Publish
   image: docker:dind
-  needs: ['Install Linux Dependencies', 'Lint']
+  needs: ['Install Linux Dependencies', 'Lint', 'Format Check']
   services:
     - docker:dind
   only:

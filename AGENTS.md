@@ -317,7 +317,8 @@ Tests are excluded from the TypeScript compilation via `tsconfig.build.json`
 - `scripts/` is ignored by ESLint.
 - **Formatting:** Prettier (`prettier`, `eslint-config-prettier`) with
   `.prettierrc.json` and `.prettierignore`; run `npm run format` to format and
-  `npm run format:check` to verify.
+  `npm run format:check` to verify. CI runs ESLint and Prettier as separate
+  `Lint` and `Format Check` jobs in the `Lint` stage.
 
 ## Coding Conventions
 
