@@ -12,6 +12,7 @@ export class TaskChannel {
   readonly #name: string;
   #queue: BaseTask<unknown>[] = [];
   #postProcessor: ITaskChannelPostProcessor | null = null;
+  #isTransitioning = false;
 
   get name(): string {
     return this.#name;
@@ -22,6 +23,9 @@ export class TaskChannel {
   }
 
   get isActive(): boolean {
+    if (this.#isTransitioning) {
+      return true;
+    }
     const numBusyTasks = this.#queue.filter(
       (x) => x.taskStatus === TaskStatus.Busy
     ).length;
@@ -71,6 +75,23 @@ export class TaskChannel {
 
     if (!this.hasTasks && this.#postProcessor !== null) {
       void this.#postProcessor.postProcess();
+    }
+  }
+
+  async beforeNextTask(): Promise<void> {
+    const nextTask = this.#queue[0];
+    const processor = this.#postProcessor;
+    if (nextTask === undefined || processor === null) {
+      return;
+    }
+    if (typeof processor.beforeNextTask !== 'function') {
+      return;
+    }
+    this.#isTransitioning = true;
+    try {
+      await processor.beforeNextTask(nextTask);
+    } finally {
+      this.#isTransitioning = false;
     }
   }
 

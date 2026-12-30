@@ -216,7 +216,7 @@ describe('ComfyUiBaseTask', () => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
-      expect(mockLlmClient.free).toHaveBeenCalledTimes(1);
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockTaskQueue.isChannelActive).toHaveBeenCalledWith(
         '127.0.0.1:11434'
       );
@@ -246,10 +246,10 @@ describe('ComfyUiBaseTask', () => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
-      expect(mockLlmClient.free).toHaveBeenCalledTimes(1);
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
     });
 
-    it('should still unload the LLM model without waiting when the LLM channel is the same as this task channel (forceSerialAcrossHosts)', async (): Promise<void> => {
+    it('should not wait or free when the LLM channel is the same as this task channel (forceSerialAcrossHosts)', async (): Promise<void> => {
       mockTaskQueue = createMockTaskQueue((): boolean => true);
       task = new TestableComfyUiTask(
         createMockServices(
@@ -267,16 +267,16 @@ describe('ComfyUiBaseTask', () => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
-      expect(mockLlmClient.free).toHaveBeenCalledTimes(1);
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockTaskQueue.isChannelActive).not.toHaveBeenCalled();
     });
 
-    it('should reject when the LLM model cannot be unloaded', async (): Promise<void> => {
+    it('should not free the LLM model during preProcess', async (): Promise<void> => {
       mockLlmClient.free.mockResolvedValue(false);
 
-      await expect(task.preProcess()).rejects.toThrow(
-        'LLM VRAM could not be freed'
-      );
+      await task.preProcess();
+
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
     });
 
     it('should not check the LLM channel when not in serial mode', async (): Promise<void> => {

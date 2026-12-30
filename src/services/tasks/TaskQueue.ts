@@ -335,6 +335,14 @@ export class TaskQueue implements ITaskQueue {
     );
   }
 
+  async #prepareTransitions(): Promise<void> {
+    await Promise.allSettled(
+      this.#channels
+        .filter((channel) => channel.hasTasks && !channel.isActive)
+        .map((channel) => channel.beforeNextTask())
+    );
+  }
+
   async #processQueue(): Promise<void> {
     let tasks = this.#getNextTasks();
 
@@ -471,16 +479,20 @@ export class TaskQueue implements ITaskQueue {
           .error('An exception occurred while processing a task:', error);
       }
 
-      tasks = this.#getNextTasks();
+      this.#cleanChannels();
+      await this.#prepareTransitions();
+      tasks = this.#getNextTasks(false);
     }
   }
 
-  #getNextTasks(): BaseTask<unknown>[] {
+  #getNextTasks(clean: boolean = true): BaseTask<unknown>[] {
     this.#globalServices
       .getLogger('TaskQueue')
       .info('Retrieving the next tasks...');
 
-    this.#cleanChannels();
+    if (clean) {
+      this.#cleanChannels();
+    }
 
     const tasks = this.#channels
       .filter((channel) => channel.queue.length > 0 && !channel.isActive)

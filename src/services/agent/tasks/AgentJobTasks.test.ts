@@ -131,7 +131,7 @@ describe('AgentJobTasks', () => {
   }
 
   describe('AgentLlmJobTask', () => {
-    it('frees ComfyUI in serial mode before starting the LLM subagent', async (): Promise<void> => {
+    it('does not free ComfyUI during preProcess', async (): Promise<void> => {
       const comfyFree = jest
         .fn<ComfyUiClient['free']>()
         .mockResolvedValue(true);
@@ -150,10 +150,7 @@ describe('AgentJobTasks', () => {
 
       await task.preProcess();
 
-      expect(taskQueue.isChannelActive).toHaveBeenCalledWith(
-        'Media:comfy.test'
-      );
-      expect(comfyFree).toHaveBeenCalledTimes(1);
+      expect(comfyFree).not.toHaveBeenCalled();
     });
 
     it('skips freeing ComfyUI when a media task is already active', async (): Promise<void> => {
@@ -175,7 +172,7 @@ describe('AgentJobTasks', () => {
       expect(comfyFree).not.toHaveBeenCalled();
     });
 
-    it('rejects in serial mode when ComfyUI cannot be freed', async (): Promise<void> => {
+    it('resolves even when ComfyUI free would fail; cleanup moved to queue transitions', async (): Promise<void> => {
       const comfyFree = jest
         .fn<ComfyUiClient['free']>()
         .mockResolvedValue(false);
@@ -186,9 +183,8 @@ describe('AgentJobTasks', () => {
         owner
       );
 
-      await expect(task.preProcess()).rejects.toThrow(
-        'ComfyUI VRAM could not be freed'
-      );
+      await expect(task.preProcess()).resolves.toBeUndefined();
+      expect(comfyFree).not.toHaveBeenCalled();
     });
 
     it('does not free ComfyUI in parallel mode', async (): Promise<void> => {
@@ -361,7 +357,7 @@ describe('AgentJobTasks', () => {
   });
 
   describe('AgentComfyUiJobTask', () => {
-    it('frees the LLM in serial mode before starting the queued render', async (): Promise<void> => {
+    it('waits for active LLM work but does not free the LLM during preProcess', async (): Promise<void> => {
       const llmFree = jest.fn<ILlmClient['free']>().mockResolvedValue(true);
       const taskQueue = {
         isChannelActive: jest.fn((_channelName: string): boolean => false),
@@ -381,10 +377,10 @@ describe('AgentJobTasks', () => {
       expect(taskQueue.isChannelActive).toHaveBeenCalledWith(
         'LargeLanguageModel:llm.test'
       );
-      expect(llmFree).toHaveBeenCalledTimes(1);
+      expect(llmFree).not.toHaveBeenCalled();
     });
 
-    it('rejects in serial mode when the LLM cannot be freed', async (): Promise<void> => {
+    it('resolves even when LLM free would fail; cleanup moved to queue transitions', async (): Promise<void> => {
       const llmFree = jest.fn<ILlmClient['free']>().mockResolvedValue(false);
       const services = createServices({ llmClient: { free: llmFree } });
       const task = new AgentComfyUiJobTask(
@@ -393,9 +389,8 @@ describe('AgentJobTasks', () => {
         owner
       );
 
-      await expect(task.preProcess()).rejects.toThrow(
-        'LLM VRAM could not be freed'
-      );
+      await expect(task.preProcess()).resolves.toBeUndefined();
+      expect(llmFree).not.toHaveBeenCalled();
     });
 
     it('does not free the LLM when Txt2Txt is unavailable', async (): Promise<void> => {

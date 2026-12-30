@@ -13,16 +13,6 @@ import { TerminalTaskError } from '../../tasks/TerminalTaskError.js';
 import { IMediaRecord } from '../tools/IAgentTool.js';
 import { resolveContentType } from '../tools/MediaContentType.js';
 
-const MEDIA_FEATURES: SupportedFeature[] = [
-  SupportedFeature.ContextualImg2Img,
-  SupportedFeature.Img2Img,
-  SupportedFeature.Img2Vid,
-  SupportedFeature.Txt2Audio,
-  SupportedFeature.Txt2Img,
-  SupportedFeature.Txt2Music,
-  SupportedFeature.Txt2Vid,
-];
-
 export interface IComfyJobPayload {
   prompt: unknown;
   workflowName: string;
@@ -69,35 +59,6 @@ export class AgentLlmJobTask extends BaseTask<unknown> {
     this.jobKind = 'llm_subagent';
     this.jobLabel = `LLM subagent: ${payload.prompt.slice(0, 60)}`;
     this.jobOwner = owner;
-  }
-
-  override async preProcess(): Promise<void> {
-    await super.preProcess();
-
-    const { configurationService, featureService, comfyUiClient } =
-      this.services;
-    if (configurationService.taskQueueStrategy !== TaskQueueStrategy.Serial) {
-      return;
-    }
-    if (!MEDIA_FEATURES.some((feature) => featureService.hasFeature(feature))) {
-      return;
-    }
-    if (
-      !this.isChild &&
-      this.isCompanionChannelBusy(ResourceType.Media, comfyUiClient.host)
-    ) {
-      this.logger.info(
-        'Skipping the ComfyUI free(); a render is currently in progress.'
-      );
-      return;
-    }
-
-    const freed = await comfyUiClient.free();
-    if (!freed) {
-      throw new Error(
-        'ComfyUI VRAM could not be freed; aborting to prevent LLM VRAM contention.'
-      );
-    }
   }
 
   override async process(): Promise<void> {
@@ -210,13 +171,6 @@ export class AgentComfyUiJobTask extends BaseTask<unknown> {
       await this.waitForCompanionChannelDrain(
         ResourceType.LargeLanguageModel,
         llmClient.host
-      );
-    }
-
-    const freed = await llmClient.free();
-    if (!freed) {
-      throw new Error(
-        'LLM VRAM could not be freed; aborting to prevent ComfyUI VRAM contention.'
       );
     }
   }

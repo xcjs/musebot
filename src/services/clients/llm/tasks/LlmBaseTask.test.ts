@@ -187,18 +187,11 @@ describe('LlmBaseTask', () => {
   });
 
   describe('preProcess()', () => {
-    it('should call comfyUi.free() and not throw when it returns true', async (): Promise<void> => {
+    it('does not free ComfyUI during preProcess; the queue owns transitions', async (): Promise<void> => {
       await task.preProcess();
 
-      expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
-    });
-
-    it('should throw when comfyUi.free() returns false', async (): Promise<void> => {
-      mockComfyUiClient.free.mockResolvedValue(false);
-
-      await expect(task.preProcess()).rejects.toThrow(
-        'ComfyUI VRAM could not be freed'
-      );
+      expect(mockComfyUiClient.free).not.toHaveBeenCalled();
+      expect(mockTaskQueue.isChannelActive).not.toHaveBeenCalled();
     });
 
     it('should not call comfyUi.free() when not in serial mode', async (): Promise<void> => {
@@ -242,6 +235,7 @@ describe('LlmBaseTask', () => {
     });
 
     it('should not call comfyUi.free() while a render is in progress', async (): Promise<void> => {
+      // preProcess never frees regardless of companion activity.
       mockTaskQueue = createMockTaskQueue((): boolean => true);
       task = new TestableLlmTask(
         createMockServices(
@@ -259,7 +253,7 @@ describe('LlmBaseTask', () => {
       expect(mockComfyUiClient.free).not.toHaveBeenCalled();
     });
 
-    it('should call comfyUi.free() for a child task even when a media task is busy', async (): Promise<void> => {
+    it('should not call comfyUi.free() for a child task during preProcess', async (): Promise<void> => {
       // The busy channel is the child task's own parent (e.g. an expand prompt
       // media task waiting on this LLM result) — not an in-flight render — so
       // freeing ComfyUI memory must still happen before calling the LLM.
@@ -278,7 +272,7 @@ describe('LlmBaseTask', () => {
 
       await task.preProcess();
 
-      expect(mockComfyUiClient.free).toHaveBeenCalledTimes(1);
+      expect(mockComfyUiClient.free).not.toHaveBeenCalled();
     });
   });
 });

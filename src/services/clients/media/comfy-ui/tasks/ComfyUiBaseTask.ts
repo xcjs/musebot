@@ -81,13 +81,6 @@ export abstract class ComfyUiBaseTask extends BaseTask<void> {
         this.#llmClient.host
       );
     }
-
-    const freed = await this.#llmClient.free();
-    if (!freed) {
-      throw new Error(
-        'LLM VRAM could not be freed; aborting to prevent ComfyUI VRAM contention.'
-      );
-    }
   }
 
   override async process(): Promise<void> {
