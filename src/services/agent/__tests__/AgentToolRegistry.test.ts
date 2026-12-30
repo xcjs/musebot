@@ -84,6 +84,8 @@ describe('AgentToolRegistry', () => {
       'skill_create',
       'skill_update',
       'skill_delete',
+      'skill_user_preferences_read',
+      'skill_user_preferences_update',
       'file_mark_readonly',
     ]) {
       expect(names).toContain(expected);

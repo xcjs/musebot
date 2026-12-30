@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import {
   createServer,
   IncomingMessage,
@@ -19,6 +19,7 @@ import {
 } from '@jest/globals';
 import { Message as DiscordMessage } from 'discord.js';
 
+import { BufferEncoding } from '../../enums/BufferEncoding.js';
 import { createMockServiceContainer } from '../../test-utils/mockBotServiceContainer.js';
 import { LlmRole } from '../clients/llm/enums/LlmRole.js';
 import { LlmHttpError } from '../clients/llm/models/LlmHttpError.js';
@@ -341,10 +342,10 @@ describe('AgentLoopTask', () => {
                   {
                     id: 'call_pref',
                     function: {
-                      name: 'skill_create',
+                      name: 'skill_user_preferences_update',
                       arguments: JSON.stringify({
-                        name: 'user-preferences-user-1',
-                        body: 'Keep answers concise and use short bullet points.',
+                        preferences:
+                          'Keep answers concise and use short bullet points.',
                       }),
                     },
                   },
@@ -383,8 +384,9 @@ describe('AgentLoopTask', () => {
         .find((entry) => entry.type === 'skill_review_reminder');
       expect(reminder).toBeDefined();
       expect(reminder?.userId).toBe('user-1');
-      expect(reminder?.instruction).toContain('skill_create');
-      expect(reminder?.instruction).toContain('user-preferences-<userId>');
+      expect(reminder?.instruction).toContain('skill_user_preferences_update');
+      expect(reminder?.instruction).toContain('user-preferences');
+      expect(reminder?.instruction).toContain('<userId>.md');
 
       const thirdRequest = JSON.parse(requestBodies[2]) as {
         messages: LlmMessage[];
@@ -398,9 +400,37 @@ describe('AgentLoopTask', () => {
         ok?: boolean;
         result?: string;
       };
-      expect(parsedResult.tool).toBe('skill_create');
+      expect(parsedResult.tool).toBe('skill_user_preferences_update');
       expect(parsedResult.ok).toBe(true);
-      expect(parsedResult.result).toContain('user-preferences-user-1');
+      expect(parsedResult.result).toContain(
+        'Saved preferences for the active user'
+      );
+      const preferencesPath = join(
+        workspace,
+        'workflows',
+        'bot-1',
+        'txt2txt',
+        'skills',
+        'user-preferences',
+        'user-1.md'
+      );
+      expect(existsSync(preferencesPath)).toBe(true);
+      expect(readFileSync(preferencesPath, BufferEncoding.UTF8)).toBe(
+        'Keep answers concise and use short bullet points.'
+      );
+      expect(
+        existsSync(
+          join(
+            workspace,
+            'workflows',
+            'bot-1',
+            'txt2txt',
+            'skills',
+            'user-preferences',
+            'SKILL.md'
+          )
+        )
+      ).toBe(true);
       expect(sentReplies).toEqual(['Saved that preference.']);
     } finally {
       process.chdir(originalCwd);
@@ -408,7 +438,7 @@ describe('AgentLoopTask', () => {
     }
   }, 30000);
 
-  it('skips the skill review reminder when the turn already created a skill', async () => {
+  it('skips the skill review reminder when the turn already updated a skill or preference', async () => {
     const originalCwd = process.cwd();
     const workspace = mkdtempSync(join(tmpdir(), 'musebot-skill-review-skip-'));
     process.chdir(workspace);
@@ -424,10 +454,9 @@ describe('AgentLoopTask', () => {
                   {
                     id: 'call_pref',
                     function: {
-                      name: 'skill_create',
+                      name: 'skill_user_preferences_update',
                       arguments: JSON.stringify({
-                        name: 'user-preferences-user-1',
-                        body: 'Use concise bullet points.',
+                        preferences: 'Use concise bullet points.',
                       }),
                     },
                   },

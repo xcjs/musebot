@@ -79,11 +79,17 @@ enters the prompt unless the agent reads it by tool (progressive disclosure).
 
 When a user message suggests a lasting response preference or reusable
 procedure, the loop adds one end-of-turn `skill_review_reminder` envelope before
-the final answer (unless the agent already created, updated, or deleted a skill
-during the turn). The agent can then save the preference with `skill_create` or
-`skill_update`; per-user response preferences use the skill name
-`user-preferences-<userId>`. Ordinary turns skip the reminder to avoid an extra
-model round-trip.
+the final answer (unless the agent already updated a skill or preference during
+the turn). Per-user response preferences use the single `user-preferences`
+skill store at `workflows/<botId>/txt2txt/skills/user-preferences/`. The store
+and its `SKILL.md` are created automatically on the first preference update;
+each active user's preferences are stored in `<userId>.md` inside that store.
+`skill_user_preferences_read` and `skill_user_preferences_update` are scoped
+to the active user only and never accept another user's id. The
+`user-preferences` skill name is reserved: generic `skill_create`,
+`skill_update`, and `skill_delete` reject it. Reusable procedures continue to
+use general skill packs via `skill_create` / `skill_update`. Ordinary turns skip
+the reminder to avoid an extra model round-trip.
 
 Workflows present at startup and bundled examples are readonly; the agent can
 update or delete only workflows it created during the active run (the permit

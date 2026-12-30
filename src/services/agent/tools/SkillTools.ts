@@ -16,9 +16,19 @@ import {
 } from './IAgentTool.js';
 
 const SKILL_FILE = 'SKILL.md';
+export const USER_PREFERENCES_SKILL_NAME = 'user-preferences';
 
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+function isReservedSkillName(name: string): boolean {
+  const normalized = name
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/(^\/|\/$)/gu, '')
+    .toLowerCase();
+  return normalized === USER_PREFERENCES_SKILL_NAME;
 }
 const MAX_SKILL_BYTES = 512 * 1024;
 
@@ -302,6 +312,12 @@ export class SkillCreateTool implements IAgentTool {
     if (name.length === 0) {
       return { ok: false, content: 'A pack name is required.' };
     }
+    if (isReservedSkillName(name)) {
+      return {
+        ok: false,
+        content: `The '${USER_PREFERENCES_SKILL_NAME}' skill name is reserved. Use skill_user_preferences_update to manage user preferences.`,
+      };
+    }
     if (body.length === 0 || body.length > MAX_SKILL_BYTES) {
       return { ok: false, content: `Body must be 1-${MAX_SKILL_BYTES} bytes.` };
     }
@@ -364,6 +380,13 @@ export class SkillUpdateTool implements IAgentTool {
     input: Record<string, unknown>,
     _context: IToolContext
   ): Promise<IToolResult> {
+    if (isReservedSkillName(asString(input['name']))) {
+      return {
+        ok: false,
+        content: `The '${USER_PREFERENCES_SKILL_NAME}' skill name is reserved. Use skill_user_preferences_update to manage user preferences.`,
+      };
+    }
+
     const botId = this.#services.configurationService.botId || null;
     const entries = await indexSkills(botId);
     const entry = findSkill(entries, asString(input['name']));
@@ -418,6 +441,13 @@ export class SkillDeleteTool implements IAgentTool {
     input: Record<string, unknown>,
     _context: IToolContext
   ): Promise<IToolResult> {
+    if (isReservedSkillName(asString(input['name']))) {
+      return {
+        ok: false,
+        content: `The '${USER_PREFERENCES_SKILL_NAME}' skill name is reserved. Use skill_user_preferences_update to manage user preferences.`,
+      };
+    }
+
     const botId = this.#services.configurationService.botId || null;
     const entries = await indexSkills(botId);
     const entry = findSkill(entries, asString(input['name']));

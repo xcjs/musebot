@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { createMockServiceContainer } from '../../../test-utils/mockBotServiceContainer.js';
 import {
   SkillCreateTool,
+  SkillDeleteTool,
   SkillListTool,
   SkillReadTool,
   SkillSearchTool,
@@ -131,6 +132,39 @@ describe('SkillTools (empty tree + full lifecycle)', () => {
       makeContext()
     );
     expect(oversized.ok).toBe(false);
+  });
+
+  it('reserves the user-preferences skill name for the preference tools', async () => {
+    const container = services();
+
+    const created = await new SkillCreateTool(container).execute(
+      { name: 'user-preferences', body: 'x' },
+      makeContext()
+    );
+    expect(created.ok).toBe(false);
+    expect(created.content).toContain('reserved');
+    expect(created.content).toContain('skill_user_preferences_update');
+
+    const createdMixedCase = await new SkillCreateTool(container).execute(
+      { name: 'User-Preferences', body: 'x' },
+      makeContext()
+    );
+    expect(createdMixedCase.ok).toBe(false);
+    expect(createdMixedCase.content).toContain('reserved');
+
+    const updated = await new SkillUpdateTool(container).execute(
+      { name: 'user-preferences', body: 'y' },
+      makeContext()
+    );
+    expect(updated.ok).toBe(false);
+    expect(updated.content).toContain('reserved');
+
+    const deleted = await new SkillDeleteTool(container).execute(
+      { name: 'user-preferences' },
+      makeContext()
+    );
+    expect(deleted.ok).toBe(false);
+    expect(deleted.content).toContain('reserved');
   });
 
   it('scopes the skills tree to the configured botId instance only', async () => {

@@ -95,6 +95,10 @@ import {
   TaskQueueRemoveTool,
 } from './tools/TaskQueueTools.js';
 import { TimeNowTool } from './tools/TimeTools.js';
+import {
+  UserPreferencesReadTool,
+  UserPreferencesUpdateTool,
+} from './tools/UserPreferencesTools.js';
 import { WebCrawlTool } from './tools/WebCrawlTool.js';
 import { WebFetchTool } from './tools/WebFetchTool.js';
 import {
@@ -222,6 +226,8 @@ export class AgentToolRegistry {
     tools.push(new SkillCreateTool(this.#services));
     tools.push(new SkillUpdateTool(this.#services));
     tools.push(new SkillDeleteTool(this.#services));
+    tools.push(new UserPreferencesReadTool(this.#services));
+    tools.push(new UserPreferencesUpdateTool(this.#services));
     tools.push(new FileMarkReadonlyTool(this.#services));
 
     // ComfyUI gate (Decision 27): host required AND any media feature probed.
