@@ -824,6 +824,51 @@ describe('AgentLoopTask', () => {
     }
   }, 30000);
 
+  it('notifies the user and stops typing when a turn times out with retries exhausted', async (): Promise<void> => {
+    const originalFetch = globalThis.fetch;
+    const hangingFetch = ((
+      _input: RequestInfo | URL,
+      init?: RequestInit
+    ): Promise<Response> => {
+      return new Promise<Response>((_resolve, reject): void => {
+        init?.signal?.addEventListener(
+          'abort',
+          (): void => {
+            const abortError = new Error('This operation was aborted');
+            abortError.name = 'AbortError';
+            reject(abortError);
+          },
+          { once: true }
+        );
+      });
+    }) as unknown as typeof fetch;
+    globalThis.fetch = hangingFetch;
+
+    try {
+      const stopTyping = jest.fn();
+      const services = makeServices(
+        { llmAgentTurnRetries: 0, llmAgentTurnTimeoutSeconds: 1 },
+        {
+          typingService: {
+            startTyping: jest.fn(() => Promise.resolve()),
+            stopTyping,
+          } as never,
+        }
+      );
+
+      const task = new AgentLoopTask(services, makeMessage());
+      await task.process();
+
+      expect(requestBodies).toHaveLength(0);
+      expect(sentReplies).toEqual([
+        '⚠️ This request took too long and was cancelled. Please try again.',
+      ]);
+      expect(stopTyping).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }, 30000);
+
   it('does not retry a 400 turn but notifies the agent internally and continues', async (): Promise<void> => {
     scriptedResponses = [
       { __httpStatus: 400 },
@@ -902,7 +947,10 @@ describe('AgentLoopTask', () => {
           toolNames.set(call.id, call.name);
         }
       }
-      if (message.role === LlmRole.Tool && typeof message.content === 'string') {
+      if (
+        message.role === LlmRole.Tool &&
+        typeof message.content === 'string'
+      ) {
         try {
           const payload = JSON.parse(message.content) as {
             tool?: string;

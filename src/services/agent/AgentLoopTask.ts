@@ -81,6 +81,8 @@ import {
 const RETRYABLE_STATUS_MIN = 500;
 const RATE_LIMIT_STATUS = 429;
 const TURN_RETRY_BASE_DELAY_MS = 3000;
+const TIMEOUT_CANCEL_REPLY =
+  '⚠️ This request took too long and was cancelled. Please try again.';
 
 // Discord thread names are capped at 100 characters. The thread is anchored on
 // the triggering message and named from its text; an empty message falls back
@@ -437,6 +439,15 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       try {
         turn = await this.#sendTurn(wireTools, context);
       } catch (error) {
+        if (this.#isTurnTimeoutError(error)) {
+          this.logger.warn(
+            'Agent turn timed out after retries; cancelling the request and notifying the user.'
+          );
+          this.#services.typingService?.stopTyping?.(this.#message);
+          finalText = TIMEOUT_CANCEL_REPLY;
+          finalDeliveredInline = false;
+          break;
+        }
         // A turn failure leaves the taskFailed path only for unrecoverable
         // conditions; the LLM host errors retried by #sendTurn are surfaced
         // to the model instead of the channel (Decision 121): the failed
@@ -852,8 +863,14 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       // and batches — and nothing rendered yet (see visible).
       const assembler = createStreamedToolCallAssembler();
       const controller = new AbortController();
+      let didTimeout = false;
       const abortTimer =
-        timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        timeoutMs > 0
+          ? setTimeout(() => {
+              didTimeout = true;
+              controller.abort();
+            }, timeoutMs)
+          : null;
 
       let averageResponseInMs = 0;
       let endTime = performance.now();
@@ -955,27 +972,36 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
         return { content: fullResponse, toolCalls: assembler.materialize() };
       } catch (error) {
+        const caught: unknown = error;
+        const failure: unknown = didTimeout
+          ? new TurnTimeoutError(timeoutSeconds, { cause: caught })
+          : caught;
+
         // A failure after content became visible is terminal: retrying
         // would resend text that is already on screen.
         if (visible) {
-          throw error;
+          throw failure;
         }
 
         // Nothing rendered yet: an invisible failure follows the same retry
         // classification as the non-streamed transport (timeout / 429 / 5xx
         // retryable; other 4xx terminal) within the turn retry budget.
-        if (attempt < maxRetries && this.#isRetryableTurnError(error)) {
+        if (attempt < maxRetries && this.#isRetryableTurnError(failure)) {
           this.logger.warn(
             `Agent streamed LLM turn failed (attempt ${attempt + 1}, retrying):`,
-            error
+            failure
           );
           await delay(TURN_RETRY_BASE_DELAY_MS);
           continue;
         }
 
+        if (failure instanceof TurnTimeoutError) {
+          throw failure;
+        }
+
         throw new AgentStreamSetupError(
           'The streamed agent turn failed before anything was rendered.',
-          { cause: error }
+          { cause: failure }
         );
       } finally {
         if (abortTimer !== null) {
@@ -1040,7 +1066,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.#postOnce(body, timeoutMs);
+        return await this.#postOnce(body, timeoutMs, timeoutSeconds);
       } catch (error) {
         const retryable = this.#isRetryableTurnError(error);
 
@@ -1060,7 +1086,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
 
   async #postOnce(
     body: Record<string, unknown>,
-    timeoutMs: number
+    timeoutMs: number,
+    timeoutSeconds: number
   ): Promise<unknown> {
     const host = this.llmClient.host;
     const base = host.href.endsWith('/') ? host.href.slice(0, -1) : host.href;
@@ -1077,8 +1104,14 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     // cold model window (llama.cpp --sleep-idle-seconds, Ollama keep_alive)
     // cannot hang a queued task indefinitely.
     const controller = new AbortController();
+    let didTimeout = false;
     const abortTimer =
-      timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      timeoutMs > 0
+        ? setTimeout(() => {
+            didTimeout = true;
+            controller.abort();
+          }, timeoutMs)
+        : null;
 
     try {
       const response = await fetch(`${base}/chat/completions`, {
@@ -1097,6 +1130,11 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       }
 
       return await response.json();
+    } catch (error) {
+      if (didTimeout) {
+        throw new TurnTimeoutError(timeoutSeconds, { cause: error });
+      }
+      throw error;
     } finally {
       if (abortTimer !== null) {
         clearTimeout(abortTimer);
@@ -1104,7 +1142,38 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     }
   }
 
+  #isTurnTimeoutError(error: unknown): boolean {
+    let current: unknown = error;
+    for (
+      let depth = 0;
+      depth < 4 && current !== null && typeof current === 'object';
+      depth++
+    ) {
+      if (current instanceof TurnTimeoutError) {
+        return true;
+      }
+      const candidate = current as {
+        name?: unknown;
+        code?: unknown;
+        cause?: unknown;
+      };
+      if (
+        candidate.name === 'AbortError' ||
+        candidate.name === 'TimeoutError' ||
+        candidate.code === 'ABORT_ERR' ||
+        candidate.code === 'ERR_ABORTED'
+      ) {
+        return true;
+      }
+      current = candidate.cause;
+    }
+    return false;
+  }
+
   #isRetryableTurnError(error: unknown): boolean {
+    if (error instanceof TurnTimeoutError) {
+      return true;
+    }
     if (error instanceof TurnHttpError || error instanceof LlmHttpError) {
       return (
         error.status >= RETRYABLE_STATUS_MIN ||
@@ -1181,6 +1250,18 @@ class AgentStreamSetupError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = 'AgentStreamSetupError';
+  }
+}
+
+// Per-attempt timeout: distinct from generic network aborts so the loop can
+// cancel the turn and notify the user instead of retrying within the loop.
+class TurnTimeoutError extends Error {
+  constructor(timeoutSeconds: number, options?: { cause?: unknown }) {
+    super(
+      `The LLM request timed out after ${timeoutSeconds} seconds.`,
+      options
+    );
+    this.name = 'TurnTimeoutError';
   }
 }
 

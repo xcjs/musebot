@@ -91,6 +91,38 @@ export class DiscordTypingService implements ITypingService {
     }
   }
 
+  stopTyping(interaction?: Message | ButtonInteraction): void {
+    const channelId = interaction?.channelId ?? this.#interaction?.channelId;
+    if (channelId === undefined) {
+      this.#logger.warn(
+        'Cannot stop a typing indicator with no matching interaction.'
+      );
+      return;
+    }
+
+    const channelTypingIndicator = this.#typingIndicators.find(
+      (x) => x.channelId === channelId
+    );
+
+    if (channelTypingIndicator === undefined) {
+      this.#logger.warn(
+        'Cannot stop a typing indicator with no matching interval.'
+      );
+      return;
+    }
+
+    if (channelTypingIndicator.typingInterval === null) {
+      return;
+    }
+
+    this.#logger.info(
+      'Stopped typing and clearing interval:',
+      channelTypingIndicator
+    );
+    clearInterval(channelTypingIndicator.typingInterval);
+    channelTypingIndicator.typingInterval = null;
+  }
+
   #stopTyping(): void {
     if (this.#interaction === null) {
       this.#logger.warn(
@@ -117,12 +149,7 @@ export class DiscordTypingService implements ITypingService {
       return;
     }
 
-    this.#logger.info(
-      'Stopped typing and clearing interval:',
-      channelTypingIndicator
-    );
-    clearInterval(channelTypingIndicator.typingInterval);
-    channelTypingIndicator.typingInterval = null;
+    this.stopTyping(this.#interaction);
   }
 
   async #onTypingInterval(message: Message | ButtonInteraction): Promise<void> {

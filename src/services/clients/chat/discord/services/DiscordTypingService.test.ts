@@ -408,6 +408,22 @@ describe('TypingService', () => {
       expect(clearIntervalSpy).toHaveBeenCalled();
     });
 
+    it('should stop typing explicitly even while the task queue is active', async () => {
+      mockTaskQueue.isActive = true;
+
+      await typingService.startTyping(mockMessage);
+
+      const clearIntervalSpy = jest.spyOn(globalThis, 'clearInterval');
+
+      typingService.stopTyping(mockMessage);
+
+      expect(clearIntervalSpy).toHaveBeenCalled();
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        'Stopped typing and clearing interval:',
+        expect.objectContaining({ channelId: 'test-channel-id' })
+      );
+    });
+
     it('should set typingInterval to null when stopped', async () => {
       mockTaskQueue.isActive = true;
 

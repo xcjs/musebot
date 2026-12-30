@@ -62,9 +62,7 @@ export function buildToolWireDefinitions(
   });
 }
 
-export function toLlmToolCalls(
-  toolCalls: IToolCallRecord[]
-): LlmToolCall[] {
+export function toLlmToolCalls(toolCalls: IToolCallRecord[]): LlmToolCall[] {
   return toolCalls.map((call) => ({
     id: call.id,
     name: call.name,
