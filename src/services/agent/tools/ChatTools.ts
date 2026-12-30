@@ -846,7 +846,7 @@ export class ChatLookupUserTool implements IAgentTool {
   readonly name = 'chat_lookup_user';
   readonly parallelSafe = true;
   readonly description =
-    'Look up a Discord user or server member by user_id (display name, username, roles, account creation, join date), or search server members by query. Provide one of user_id or query.';
+    'Look up a Discord user or server member by user_id (display name, username, roles, account creation, join date, avatar/banner/decoration URLs), or search server members by query. Provide one of user_id or query.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
@@ -898,6 +898,16 @@ export class ChatLookupUserTool implements IAgentTool {
                 roles: Array.from(member.roles.cache.values()).map(
                   (role) => role.name
                 ),
+                avatarUrl: member.user.avatarURL(),
+                displayAvatarUrl: member.displayAvatarURL(),
+                guildAvatarUrl: member.avatarURL(),
+                defaultAvatarUrl: member.user.defaultAvatarURL,
+                bannerUrl: member.user.bannerURL() ?? null,
+                guildBannerUrl: member.bannerURL(),
+                displayBannerUrl: member.displayBannerURL(),
+                avatarDecorationUrl: member.user.avatarDecorationURL() ?? null,
+                guildAvatarDecorationUrl: member.avatarDecorationURL(),
+                displayAvatarDecorationUrl: member.displayAvatarDecorationURL(),
               },
               null,
               2
@@ -921,6 +931,16 @@ export class ChatLookupUserTool implements IAgentTool {
               accountCreated: new Date(user.createdTimestamp).toISOString(),
               joined: null,
               roles: [],
+              avatarUrl: user.avatarURL(),
+              displayAvatarUrl: user.displayAvatarURL(),
+              guildAvatarUrl: null,
+              defaultAvatarUrl: user.defaultAvatarURL,
+              bannerUrl: user.bannerURL() ?? null,
+              guildBannerUrl: null,
+              displayBannerUrl: user.bannerURL() ?? null,
+              avatarDecorationUrl: user.avatarDecorationURL() ?? null,
+              guildAvatarDecorationUrl: null,
+              displayAvatarDecorationUrl: user.avatarDecorationURL() ?? null,
             },
             null,
             2
@@ -962,10 +982,14 @@ export class ChatLookupUserTool implements IAgentTool {
       return { ok: true, content: `No members matched '${query}'.` };
     }
 
-    const lines = members.map(
-      (member) =>
-        `${member.user.id} ${member.user.username} (${member.displayName})${member.user.bot ? ' [bot]' : ''}`
-    );
+    const lines = members.map((member) => {
+      const guildAvatarUrl = member.avatarURL();
+      return (
+        `${member.user.id} ${member.user.username} (${member.displayName})${member.user.bot ? ' [bot]' : ''}` +
+        ` avatar=${member.user.avatarURL() ?? member.user.defaultAvatarURL}` +
+        (guildAvatarUrl !== null ? ` guildAvatar=${guildAvatarUrl}` : '')
+      );
+    });
     return { ok: true, content: lines.join('\n') };
   }
 }

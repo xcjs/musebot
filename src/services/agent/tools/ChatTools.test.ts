@@ -194,9 +194,24 @@ describe('ChatTools media delivery', () => {
         username: 'alice',
         bot: false,
         createdTimestamp: 1700000000000,
+        avatarURL: (): string => 'https://cdn.example/alice.png',
+        displayAvatarURL: (): string => 'https://cdn.example/alice.png',
+        defaultAvatarURL: 'https://cdn.example/default.png',
+        bannerURL: (): string => 'https://cdn.example/alice-banner.png',
+        avatarDecorationURL: (): string =>
+          'https://cdn.example/alice-decoration.png',
       },
       displayName: 'Alice A',
       joinedTimestamp: 1700000100000,
+      avatarURL: (): string => 'https://cdn.example/alice-guild.png',
+      displayAvatarURL: (): string => 'https://cdn.example/alice-guild.png',
+      bannerURL: (): string => 'https://cdn.example/alice-guild-banner.png',
+      displayBannerURL: (): string =>
+        'https://cdn.example/alice-guild-banner.png',
+      avatarDecorationURL: (): string =>
+        'https://cdn.example/alice-guild-decoration.png',
+      displayAvatarDecorationURL: (): string =>
+        'https://cdn.example/alice-guild-decoration.png',
       roles: { cache: new Map([['r-1', { name: 'Moderator' }]]) },
     };
     override(services, 'discordClient', {
@@ -219,6 +234,11 @@ describe('ChatTools media delivery', () => {
             displayName: 'Bobby',
             bot: false,
             createdTimestamp: 1700000000000,
+            avatarURL: (): null => null,
+            displayAvatarURL: (): string => 'https://cdn.example/default.png',
+            defaultAvatarURL: 'https://cdn.example/default.png',
+            bannerURL: (): null => null,
+            avatarDecorationURL: (): null => null,
           }),
       },
     });
@@ -233,6 +253,18 @@ describe('ChatTools media delivery', () => {
       username: 'alice',
       displayName: 'Alice A',
       roles: ['Moderator'],
+      avatarUrl: 'https://cdn.example/alice.png',
+      displayAvatarUrl: 'https://cdn.example/alice-guild.png',
+      guildAvatarUrl: 'https://cdn.example/alice-guild.png',
+      defaultAvatarUrl: 'https://cdn.example/default.png',
+      bannerUrl: 'https://cdn.example/alice-banner.png',
+      guildBannerUrl: 'https://cdn.example/alice-guild-banner.png',
+      displayBannerUrl: 'https://cdn.example/alice-guild-banner.png',
+      avatarDecorationUrl: 'https://cdn.example/alice-decoration.png',
+      guildAvatarDecorationUrl:
+        'https://cdn.example/alice-guild-decoration.png',
+      displayAvatarDecorationUrl:
+        'https://cdn.example/alice-guild-decoration.png',
     });
 
     const fallback = await new ChatLookupUserTool().execute(
@@ -245,6 +277,16 @@ describe('ChatTools media delivery', () => {
       username: 'bob',
       joined: null,
       roles: [],
+      avatarUrl: null,
+      displayAvatarUrl: 'https://cdn.example/default.png',
+      guildAvatarUrl: null,
+      defaultAvatarUrl: 'https://cdn.example/default.png',
+      bannerUrl: null,
+      guildBannerUrl: null,
+      displayBannerUrl: null,
+      avatarDecorationUrl: null,
+      guildAvatarDecorationUrl: null,
+      displayAvatarDecorationUrl: null,
     });
   });
 
@@ -262,8 +304,16 @@ describe('ChatTools media delivery', () => {
                     [
                       'user-9',
                       {
-                        user: { id: 'user-9', username: 'alice', bot: false },
+                        user: {
+                          id: 'user-9',
+                          username: 'alice',
+                          bot: false,
+                          avatarURL: (): string =>
+                            'https://cdn.example/alice.png',
+                          defaultAvatarURL: 'https://cdn.example/default.png',
+                        },
                         displayName: 'Alice A',
+                        avatarURL: (): null => null,
                       },
                     ],
                   ])
@@ -281,7 +331,9 @@ describe('ChatTools media delivery', () => {
       context
     );
     expect(search.ok).toBe(true);
-    expect(search.content).toContain('user-9 alice (Alice A)');
+    expect(search.content).toContain(
+      'user-9 alice (Alice A) avatar=https://cdn.example/alice.png'
+    );
 
     context.guildId = null;
     expect(
