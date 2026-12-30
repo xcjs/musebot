@@ -2116,7 +2116,7 @@ describe('AgentLoopTask', () => {
     // The trailing-whitespace hold pushed 'Hello ' into the next batch,
     // which then flushed live; the done flush runs with the reset batch.
     expect(streamBatches).toEqual(['Hello streamed world.|live', '|done']);
-    expect(statusViews).toEqual(['🛠️ *Thinking…*']);
+    expect(statusViews).toEqual(['🧠 *Thinking…*']);
     expect(streamedCleared).toBe(false);
     // The streamed final is delivered inline: #replyFinal does not run.
     expect(sentReplies).toEqual([]);
@@ -2165,9 +2165,9 @@ describe('AgentLoopTask', () => {
       // Display-only status substituted in place of the live tail after the
       // streamed tool-call turn, before the tools execute.
       expect(statusViews).toEqual([
-        '🛠️ *Thinking…*',
+        '🧠 *Thinking…*',
         '🛠️ *Running skill_list…*',
-        '🛠️ *Thinking…*',
+        '🧠 *Thinking…*',
       ]);
 
       // The fragments folded by index into the dispatched call (parsed args
@@ -2255,9 +2255,9 @@ describe('AgentLoopTask', () => {
         '|done',
       ]);
       expect(statusViews).toEqual([
-        '🛠️ *Thinking…*',
+        '🧠 *Thinking…*',
         '🛠️ *Running skill_list…*',
-        '🛠️ *Thinking…*',
+        '🧠 *Thinking…*',
       ]);
       expect(streamedCleared).toBe(false);
 
@@ -2315,7 +2315,7 @@ describe('AgentLoopTask', () => {
     await task.process();
 
     // Reasoning deltas are held: no status line, no reply, no pacing spend.
-    expect(statusViews).toEqual(['🛠️ *Thinking…*']);
+    expect(statusViews).toEqual(['🧠 *Thinking…*']);
 
     // The answer flushes live at its wide gap, then the done flush runs.
     expect(streamBatches).toEqual(['Final answer text.|live', '|done']);
@@ -2545,9 +2545,9 @@ describe('AgentLoopTask', () => {
 
     expect(streamChatTurn).toHaveBeenCalledTimes(2);
     expect(statusViews).toEqual([
-      '🛠️ *Thinking…*',
+      '🧠 *Thinking…*',
       '🛠️ *Running echo_tool…*',
-      '🛠️ *Thinking…*',
+      '🧠 *Thinking…*',
       '🛠️ *Running echo_tool…*',
     ]);
     expect(sentReplies.join('\n')).toContain('Iteration cap');

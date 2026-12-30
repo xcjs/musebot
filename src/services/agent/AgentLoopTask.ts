@@ -92,7 +92,7 @@ const RATE_LIMIT_STATUS = 429;
 const TURN_RETRY_BASE_DELAY_MS = 3000;
 const TIMEOUT_CANCEL_REPLY =
   '⚠️ This request took too long and was cancelled. Please try again.';
-const THINKING_STATUS_VIEW = '🛠️ *Thinking…*';
+const THINKING_STATUS_VIEW = '🧠 *Thinking…*';
 const SKILL_REVIEW_REMINDER_INSTRUCTION =
   "Before sending the final answer, review whether this turn revealed a reusable skill or a lasting user response preference (tone, format, length, form of address, recurring behavior). For a lasting preference, use skill_user_preferences_read and skill_user_preferences_update to save it to the active user's <userId>.md file in the single user-preferences skill store (created automatically if missing). For reusable procedures, use skill_list/skill_search to check existing skills and skill_create/skill_update to save or refine one. If nothing durable came up or the preference/skill was already updated, answer the user normally. Never save secrets, credentials, or transient details.";
 const PREFERENCE_OR_SKILL_CUE_PATTERN =
