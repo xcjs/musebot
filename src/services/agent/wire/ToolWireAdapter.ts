@@ -2,18 +2,15 @@
 // has no tool_choice — the system prompt drives dispatch, native `tools` and
 // streamed/non-streamed `tool_calls` drive the calls).
 //
-// Because Musebot's OpenAI-compatible replay convention keeps a flat
-// message list (no host-native tool-role history), the adapter shapes:
+// The adapter shapes:
 //  - buildToolWireDefinitions: the OpenAI `tools` array (function shape).
-//  - buildToolReplayMessages: an in-band assistant/user pair carrying the
-//    calls and their results (type-tagged JSON).
+//  - toLlmToolCalls: structured assistant tool-call records for replay.
 //  - createStreamedToolCallAssembler: folds streamed tool_calls fragments
 //    (Decision 83) into the same IToolCallRecord shape the non-streamed
 //    turn mapping produces.
 
-import { LlmRole } from '../../clients/llm/enums/LlmRole.js';
 import { ILlmToolDefinition } from '../../clients/llm/models/ILlmToolDefinition.js';
-import { LlmMessage } from '../../clients/llm/models/LlmMessage.js';
+import { LlmToolCall } from '../../clients/llm/models/LlmMessage.js';
 import { LlmStreamToolCall } from '../../clients/llm/models/LlmStreamToolCall.js';
 import { IAgentTool, IToolParameterProperty } from '../tools/IAgentTool.js';
 
@@ -65,22 +62,14 @@ export function buildToolWireDefinitions(
   });
 }
 
-export function buildToolReplayMessages(
+export function toLlmToolCalls(
   toolCalls: IToolCallRecord[]
-): LlmMessage[] {
-  return [
-    {
-      role: LlmRole.User,
-      content: JSON.stringify({
-        type: 'tool_calls_dispatched',
-        calls: toolCalls.map((call) => ({
-          id: call.id,
-          tool: call.name,
-          arguments: call.arguments,
-        })),
-      }),
-    },
-  ];
+): LlmToolCall[] {
+  return toolCalls.map((call) => ({
+    id: call.id,
+    name: call.name,
+    arguments: call.arguments,
+  }));
 }
 
 // Parses a tool call's raw arguments string. The caller gets both the parsed

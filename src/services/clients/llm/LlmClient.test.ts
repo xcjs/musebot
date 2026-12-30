@@ -929,6 +929,71 @@ describe('LlmClient', (): void => {
       });
     });
 
+    it('serializes tool calls and tool results as structured wire messages', async (): Promise<void> => {
+      fetchMock.mockResolvedValue(
+        mockJsonResponse({
+          choices: [{ message: { role: 'assistant', content: 'Done.' } }],
+        })
+      );
+
+      const toolResult = JSON.stringify({
+        tool: 'skill_list',
+        ok: true,
+        result: 'No skill packs installed.',
+      });
+      const context: LlmMessage[] = [
+        { role: LlmRole.System, content: 'You are a helpful assistant.' },
+        {
+          role: LlmRole.Assistant,
+          content: '',
+          toolCalls: [
+            { id: 'call_0', name: 'skill_list', arguments: { detail: 'all' } },
+          ],
+        },
+        {
+          role: LlmRole.Tool,
+          toolCallId: 'call_0',
+          content: toolResult,
+        },
+      ];
+
+      await client.sendMessage('Continue', context);
+
+      const [, init] = fetchMock.mock.calls[0];
+      const body = JSON.parse(
+        init.body as string
+      ) as LlmWireChatCompletionRequest;
+      expect(body.messages).toEqual([
+        {
+          role: 'system',
+          content: 'You are a helpful assistant.',
+        },
+        {
+          role: 'assistant',
+          content: '',
+          tool_calls: [
+            {
+              id: 'call_0',
+              type: 'function',
+              function: {
+                name: 'skill_list',
+                arguments: '{"detail":"all"}',
+              },
+            },
+          ],
+        },
+        {
+          role: 'tool',
+          content: toolResult,
+          tool_call_id: 'call_0',
+        },
+        {
+          role: 'user',
+          content: 'Continue',
+        },
+      ]);
+    });
+
     it('wraps fetch failures preserving .cause', async (): Promise<void> => {
       const cause = new Error('boom');
       fetchMock.mockRejectedValue(cause);

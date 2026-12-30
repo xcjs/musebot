@@ -11,8 +11,9 @@ import {
 
 function toolResult(tool: string, result: string): LlmMessage {
   return {
-    role: LlmRole.User,
-    content: JSON.stringify({ type: 'tool_result', tool, ok: true, result }),
+    role: LlmRole.Tool,
+    toolCallId: 'call_0',
+    content: JSON.stringify({ tool, ok: true, result }),
   };
 }
 

@@ -40,7 +40,7 @@ function compactToolResultMessage(message: LlmMessage): {
   compacted: boolean;
   savedChars: number;
 } {
-  if (message.role !== LlmRole.User) {
+  if (message.role !== LlmRole.Tool) {
     return { compacted: false, savedChars: 0 };
   }
   let parsed: Record<string, unknown>;
@@ -54,10 +54,7 @@ function compactToolResultMessage(message: LlmMessage): {
     return { compacted: false, savedChars: 0 };
   }
 
-  if (
-    parsed['type'] !== 'tool_result' ||
-    typeof parsed['result'] !== 'string'
-  ) {
+  if (typeof parsed['result'] !== 'string') {
     return { compacted: false, savedChars: 0 };
   }
   const result = parsed['result'];

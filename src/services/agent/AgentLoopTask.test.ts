@@ -284,27 +284,30 @@ describe('AgentLoopTask', () => {
       expect(requestBodies.length).toBe(2);
 
       const secondRequestBody = JSON.parse(requestBodies[1]) as {
-        messages: Array<{ role: string; content: string }>;
+        messages: LlmMessage[];
       };
 
-      const replayContents = secondRequestBody.messages
-        .filter((message) => message.role === 'user')
-        .map((message) => message.content);
+      const assistantToolMessage = secondRequestBody.messages.find(
+        (message) =>
+          message.role === LlmRole.Assistant &&
+          (message.toolCalls?.length ?? 0) > 0
+      );
+      expect(assistantToolMessage?.toolCalls).toEqual([
+        { id: 'call_0', name: 'skill_list', arguments: {} },
+      ]);
 
-      expect(
-        replayContents.some(
-          (content) =>
-            content.includes('tool_calls_dispatched') &&
-            content.includes('skill_list')
-        )
-      ).toBe(true);
-      expect(
-        replayContents.some(
-          (content) =>
-            content.includes('tool_result') &&
-            content.includes('No skill packs')
-        )
-      ).toBe(true);
+      const toolResultMessage = secondRequestBody.messages.find(
+        (message) =>
+          message.role === LlmRole.Tool && message.toolCallId === 'call_0'
+      );
+      const toolResult = JSON.parse(toolResultMessage?.content ?? '{}') as {
+        tool?: string;
+        ok?: boolean;
+        result?: string;
+      };
+      expect(toolResult.tool).toBe('skill_list');
+      expect(toolResult.ok).toBe(true);
+      expect(toolResult.result).toContain('No skill packs');
 
       expect(sentReplies).toEqual(['No skill packs installed.']);
     } finally {
@@ -646,14 +649,10 @@ describe('AgentLoopTask', () => {
 
     const tailBody = JSON.parse(
       requestBodies[requestBodies.length - 1] ?? '{}'
-    ) as { messages: Array<{ role: string; content: string }> };
+    ) as { messages: LlmMessage[] };
     const resultMessage = tailBody.messages
-      .filter((message) => message.role === 'user')
-      .find(
-        (message) =>
-          message.content.includes('"tool_result"') &&
-          message.content.includes('"scratchpad_read"')
-      );
+      .filter((message) => message.role === LlmRole.Tool)
+      .find((message) => message.content.includes('"scratchpad_read"'));
     const parsed = JSON.parse(resultMessage?.content ?? '{}') as {
       ok: boolean;
       result: string;
@@ -892,9 +891,37 @@ describe('AgentLoopTask', () => {
   }
 
   function toolResults(bodyIndex: number): AgentContextEnvelope[] {
-    return requestEnvelopes(bodyIndex).filter(
-      (envelope) => envelope.type === 'tool_result'
-    );
+    const parsed = JSON.parse(requestBodies[bodyIndex]) as {
+      messages?: LlmMessage[];
+    };
+    const toolNames = new Map<string, string>();
+    const results: AgentContextEnvelope[] = [];
+    for (const message of parsed.messages ?? []) {
+      if (message.role === LlmRole.Assistant) {
+        for (const call of message.toolCalls ?? []) {
+          toolNames.set(call.id, call.name);
+        }
+      }
+      if (message.role === LlmRole.Tool && typeof message.content === 'string') {
+        try {
+          const payload = JSON.parse(message.content) as {
+            tool?: string;
+            ok?: boolean;
+            result?: string;
+          };
+          results.push({
+            type: 'tool_result',
+            id: message.toolCallId,
+            tool: payload.tool ?? toolNames.get(message.toolCallId ?? ''),
+            ok: payload.ok,
+            result: payload.result,
+          });
+        } catch {
+          continue;
+        }
+      }
+    }
+    return results;
   }
 
   it('resolves mediaStore and scratchpad template references in tool arguments before dispatch', async (): Promise<void> => {
@@ -1413,11 +1440,10 @@ describe('AgentLoopTask', () => {
       messages: LlmMessage[];
     };
     const results = payload.messages
-      .filter((entry) => entry.role === LlmRole.User)
+      .filter((entry) => entry.role === LlmRole.Tool)
       .map((entry) => {
         try {
           return JSON.parse(entry.content) as {
-            type?: string;
             ok?: boolean;
             result?: string;
           };
@@ -1426,8 +1452,7 @@ describe('AgentLoopTask', () => {
         }
       })
       .filter(
-        (entry): entry is { type?: string; ok?: boolean; result?: string } =>
-          entry !== null && entry.type === 'tool_result'
+        (entry): entry is { ok?: boolean; result?: string } => entry !== null
       );
     expect(results[0]?.ok).toBe(false);
     expect(results[0]?.result).toContain(
@@ -1486,11 +1511,10 @@ describe('AgentLoopTask', () => {
       messages: LlmMessage[];
     };
     const results = payload.messages
-      .filter((entry) => entry.role === LlmRole.User)
+      .filter((entry) => entry.role === LlmRole.Tool)
       .map((entry) => {
         try {
           return JSON.parse(entry.content) as {
-            type?: string;
             ok?: boolean;
             result?: string;
           };
@@ -1499,8 +1523,7 @@ describe('AgentLoopTask', () => {
         }
       })
       .filter(
-        (entry): entry is { type?: string; ok?: boolean; result?: string } =>
-          entry !== null && entry.type === 'tool_result'
+        (entry): entry is { ok?: boolean; result?: string } => entry !== null
       );
     expect(results[0]?.ok).toBe(true);
     expect(results[0]?.result).toContain('Cleared scratchpad');
@@ -1556,11 +1579,10 @@ describe('AgentLoopTask', () => {
       messages: LlmMessage[];
     };
     const result = payload.messages
-      .filter((entry) => entry.role === LlmRole.User)
+      .filter((entry) => entry.role === LlmRole.Tool)
       .map((entry) => {
         try {
           return JSON.parse(entry.content) as {
-            type?: string;
             ok?: boolean;
             result?: string;
           };
@@ -1568,7 +1590,7 @@ describe('AgentLoopTask', () => {
           return null;
         }
       })
-      .find((entry) => entry?.type === 'tool_result');
+      .find((entry) => entry !== null);
     expect(result?.ok).toBe(false);
     expect(result?.result).toContain(
       'requires one of the configured writer roles'
@@ -1700,11 +1722,10 @@ describe('AgentLoopTask', () => {
       messages: LlmMessage[];
     };
     const results = payload.messages
-      .filter((entry) => entry.role === LlmRole.User)
+      .filter((entry) => entry.role === LlmRole.Tool)
       .map((entry) => {
         try {
           return JSON.parse(entry.content) as {
-            type?: string;
             tool?: string;
             ok?: boolean;
             result?: string;
@@ -1717,11 +1738,10 @@ describe('AgentLoopTask', () => {
         (
           entry
         ): entry is {
-          type?: string;
           tool?: string;
           ok?: boolean;
           result?: string;
-        } => entry !== null && entry.type === 'tool_result'
+        } => entry !== null
       );
     expect(results).toHaveLength(2);
     expect(results[0]?.tool).toBe('math_calculate');
@@ -1926,19 +1946,15 @@ describe('AgentLoopTask', () => {
       // replay to the model on the next streamed turn).
       const secondTurnMessages = streamChatTurn.mock
         .calls[1][0] as LlmMessage[];
-      const replay = secondTurnMessages
-        .map((message) => message.content)
-        .filter((content: string): boolean =>
-          content.includes('tool_calls_dispatched')
-        );
+      const replay = secondTurnMessages.filter(
+        (message) =>
+          message.toolCalls !== undefined && message.toolCalls.length > 0
+      );
 
       expect(replay).toHaveLength(1);
-      expect(JSON.parse(replay[0])).toEqual({
-        type: 'tool_calls_dispatched',
-        calls: [
-          { id: 'call_sk', tool: 'skill_list', arguments: { detail: 'all' } },
-        ],
-      });
+      expect(replay[0]?.toolCalls).toEqual([
+        { id: 'call_sk', name: 'skill_list', arguments: { detail: 'all' } },
+      ]);
 
       // Turn 2 is the streamed final, delivered inline (single done flush
       // after the pacing hold); #replyFinal does not run. beginTurn separates

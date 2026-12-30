@@ -3,11 +3,11 @@ import { describe, expect, it } from '@jest/globals';
 import { LlmStreamToolCall } from '../../clients/llm/models/LlmStreamToolCall.js';
 import { IAgentTool, IToolParameters } from '../tools/IAgentTool.js';
 import {
-  buildToolReplayMessages,
   buildToolWireDefinitions,
   createStreamedToolCallAssembler,
   parseToolArguments,
   safeParseArguments,
+  toLlmToolCalls,
 } from './ToolWireAdapter.js';
 
 function makeTool(name: string): IAgentTool {
@@ -74,8 +74,8 @@ describe('ToolWireAdapter', () => {
     });
   });
 
-  it('replays dispatched calls as an in-band user message', () => {
-    const messages = buildToolReplayMessages([
+  it('converts tool call records to structured assistant tool calls', () => {
+    const calls = toLlmToolCalls([
       {
         name: 'web_fetch',
         arguments: { url: 'https://example.com' },
@@ -83,13 +83,13 @@ describe('ToolWireAdapter', () => {
       },
     ]);
 
-    expect(messages).toHaveLength(1);
-    const parsed = JSON.parse(messages[0].content) as {
-      type: string;
-      calls: Array<{ tool: string }>;
-    };
-    expect(parsed.type).toBe('tool_calls_dispatched');
-    expect(parsed.calls[0].tool).toBe('web_fetch');
+    expect(calls).toEqual([
+      {
+        id: 'call_0',
+        name: 'web_fetch',
+        arguments: { url: 'https://example.com' },
+      },
+    ]);
   });
 
   it('collapses malformed tool arguments to an empty object', () => {

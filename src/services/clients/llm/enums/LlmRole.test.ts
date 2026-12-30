@@ -7,5 +7,6 @@ describe('LlmRole', () => {
     expect(LlmRole.User).toBe('user');
     expect(LlmRole.System).toBe('system');
     expect(LlmRole.Assistant).toBe('assistant');
+    expect(LlmRole.Tool).toBe('tool');
   });
 });

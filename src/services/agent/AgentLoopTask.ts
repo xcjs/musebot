@@ -68,11 +68,11 @@ import {
   IToolResult,
 } from './tools/IAgentTool.js';
 import {
-  buildToolReplayMessages,
   buildToolWireDefinitions,
   createStreamedToolCallAssembler,
   IToolCallRecord,
   parseToolArguments,
+  toLlmToolCalls,
 } from './wire/ToolWireAdapter.js';
 
 // Turn-POST retry classification: timeouts, host saturation (429), and host
@@ -500,15 +500,13 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         await this.#showToolStatus(turn.toolCalls);
       }
 
-      // The assistant tool-call turn re-enters the context, then each tool
-      // result follows as structured user-role content (in-band replay).
+      // The assistant tool-call turn re-enters the context with its structured
+      // tool calls, then each result follows as a tool-role message.
       context.push({
         role: LlmRole.Assistant,
-        content:
-          turn.content ||
-          `(tool calls: ${turn.toolCalls.map((call) => call.name).join(', ')})`,
+        content: turn.content,
+        toolCalls: toLlmToolCalls(turn.toolCalls),
       });
-      context.push(...buildToolReplayMessages(turn.toolCalls));
 
       const entries = turn.toolCalls.map((toolCall) => ({
         toolCall,
@@ -537,10 +535,9 @@ export class AgentLoopTask extends LlmBaseTask<void> {
             continue;
           }
           context.push({
-            role: LlmRole.User,
+            role: LlmRole.Tool,
+            toolCallId: entry.toolCall.id,
             content: JSON.stringify({
-              type: 'tool_result',
-              id: entry.toolCall.id,
               tool: entry.toolCall.name,
               ok: result.ok,
               result: result.content,

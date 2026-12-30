@@ -745,18 +745,35 @@ export class LlmClient implements ILlmClient {
 
   #toWireMessages(messages: LlmMessage[]): LlmWireMessage[] {
     return messages.map((message): LlmWireMessage => {
+      const wire: LlmWireMessage = {
+        role: message.role,
+        content: message.content,
+      };
+
       if (
         (message.images !== undefined && message.images.length > 0) ||
         (message.audios !== undefined && message.audios.length > 0) ||
         (message.videos !== undefined && message.videos.length > 0)
       ) {
-        return {
-          role: message.role,
-          content: this.#buildContentParts(message),
-        };
+        wire.content = this.#buildContentParts(message);
       }
 
-      return { role: message.role, content: message.content };
+      if (message.toolCalls !== undefined && message.toolCalls.length > 0) {
+        wire.tool_calls = message.toolCalls.map((call) => ({
+          id: call.id,
+          type: 'function',
+          function: {
+            name: call.name,
+            arguments: JSON.stringify(call.arguments),
+          },
+        }));
+      }
+
+      if (message.toolCallId !== undefined) {
+        wire.tool_call_id = message.toolCallId;
+      }
+
+      return wire;
     });
   }
 
