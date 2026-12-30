@@ -34,10 +34,12 @@
 ### Task 1: `IMediaRecord` delivery-provenance fields
 
 **Files:**
+
 - Modify: `src/services/agent/tools/IAgentTool.ts:49-58` (add two optional fields to `IMediaRecord`)
 - Test: `src/services/agent/tools/MediaTools.test.ts` (extend)
 
 **Interfaces:**
+
 - Consumes: existing `tryRegisterMedia(context, record, maxBytes?)` and `context.mediaRegistry` (`Map<string, IMediaRecord>`) in `IAgentTool.ts`.
 - Produces: `IMediaRecord.delivered?: boolean | null` and `IMediaRecord.requestedBy?: { userId: string; username: string } | null`. Optional properties — every existing record literal keeps compiling. Later tasks stamp and read exactly these names.
 
@@ -46,10 +48,22 @@
 ```ts
 it('keeps delivered and requestedBy on the registered record', () => {
   const context = makeContext();
-  const record = { id: 'r-9', filename: 'a.png', contentType: 'image/png', bytes: Buffer.from('x'), sourceTool: 'comfyui_execute_workflow', sourceDetail: {}, delivered: null, requestedBy: { userId: 'user-1', username: 'tester' } };
+  const record = {
+    id: 'r-9',
+    filename: 'a.png',
+    contentType: 'image/png',
+    bytes: Buffer.from('x'),
+    sourceTool: 'comfyui_execute_workflow',
+    sourceDetail: {},
+    delivered: null,
+    requestedBy: { userId: 'user-1', username: 'tester' },
+  };
   expect(tryRegisterMedia(context, record)).toBeNull();
   expect(context.mediaRegistry.get('r-9')?.delivered).toBeNull();
-  expect(context.mediaRegistry.get('r-9')?.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+  expect(context.mediaRegistry.get('r-9')?.requestedBy).toEqual({
+    userId: 'user-1',
+    username: 'tester',
+  });
   record.delivered = true;
   expect(context.mediaRegistry.get('r-9')?.delivered).toBe(true);
 });
@@ -92,10 +106,12 @@ git commit -m "feat(agent): track media delivery and requester provenance"
 ### Task 2: `ChatTools` — stamp requester on holds; mark delivered on `chat_reply` success
 
 **Files:**
+
 - Modify: `src/services/agent/tools/ChatTools.ts:266-274` (`ChatReadMessageTool` record literal) and `src/services/agent/tools/ChatTools.ts:440-447` (`ChatReplyTool` success path)
 - Test: create `src/services/agent/tools/ChatTools.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 fields; `tryRegisterMedia` from `IAgentTool.js` (already imported by `ChatTools.ts`).
 - Produces: (a) `chat_read_message` attachment holds arrive in the registry stamped `requestedBy: { userId: context.userId, username: context.username }`; (b) after a successful `chat_reply` send, every attached record has `delivered === true` (registry shares references, so the agent loop sees the mutation); a rejected send leaves `delivered` untouched.
 
@@ -106,18 +122,31 @@ Fixture shape (new file imports: `describe/expect/it/jest` from `@jest/globals`;
 ```ts
 function makeContext(): IToolContext {
   const services = createMockServiceContainer();
-  return { services: services as never, channelId: 'channel-1', guildId: null,
-    userId: 'user-1', username: 'tester', originMessageId: null,
-    mediaRegistry: new Map() };
+  return {
+    services: services as never,
+    channelId: 'channel-1',
+    guildId: null,
+    userId: 'user-1',
+    username: 'tester',
+    originMessageId: null,
+    mediaRegistry: new Map(),
+  };
 }
 
 function makeRecord(id: string): IMediaRecord {
-  return { id, filename: `${id}.png`, contentType: 'image/png',
-    bytes: Buffer.from('x'), sourceTool: 'comfyui_execute_workflow', sourceDetail: {} };
+  return {
+    id,
+    filename: `${id}.png`,
+    contentType: 'image/png',
+    bytes: Buffer.from('x'),
+    sourceTool: 'comfyui_execute_workflow',
+    sourceDetail: {},
+  };
 }
 ```
 
 Tests:
+
 1. `'marks attached media delivered after a successful chat_reply'` — registry seeded with `makeRecord('m-1')` via `tryRegisterMedia`; `discordClient` overridden (`(services as unknown as Record<string, unknown>).discordClient = { channels: { fetch: (): Promise<unknown> => Promise.resolve({ isTextBased: (): boolean => true, isDMBased: (): boolean => false, send: jest.fn((): Promise<unknown> => Promise.resolve({ id: 'sent-1' })) }) } }`); run `new ChatReplyTool(services as never)` `.execute({ text: 'here', media_ids: ['m-1'] }, context)`; assert `result.ok === true`, result content contains `'attached: m-1'`, and `context.mediaRegistry.get('m-1')?.delivered === true`.
 2. `'leaves delivered untouched when Discord rejects the reply'` — same but `send: (): Promise<never> => Promise.reject(new Error('boom'))`; assert `result.ok === false`, content contains `'Discord rejected the reply: boom'`, and `context.mediaRegistry.get('m-1')?.delivered === null` (still null).
 3. `'stamps the requester on chat_read_message attachment holds'` — registry starts empty; `discordClient.channels.fetch` resolves a message stub `{ id: 'msg-1', attachments: new Map([['a-1', { name: 'a.png', size: 8, contentType: 'image/png', url: 'https://example.test/a.png' }]]) }`; spy `jest.spyOn(globalThis, 'fetch').mockImplementation((): Promise<Response> => Promise.resolve({ ok: true, arrayBuffer: (): Promise<ArrayBuffer> => Promise.resolve(new ArrayBuffer(8)) } as unknown as Response));` (restore in `afterEach`); run `new ChatReadMessageTool(services as never)` `.execute({ message_id: 'msg-1' }, context)`; assert the registry record's `requestedBy` equals `{ userId: 'user-1', username: 'tester' }` and result content contains `'media id msg-1-a0'`.
@@ -147,10 +176,12 @@ git commit -m "feat(agent): mark chat_reply media delivered and stamp hold prove
 ### Task 3: `ComfyUiTools` — requester stamps + hint lines on media-bearing results
 
 **Files:**
+
 - Modify: `src/services/agent/tools/ComfyUiTools.ts:1103` area (`ComfyUiExecuteWorkflowTool`'s async collection record), `ComfyUiTools.ts:695` area (`ComfyUiFetchResultsTool` record), the `ComfyUiFetchResultsTool` result lines (~:709), and `ComfyUiExecuteWorkflowTool.execute`'s result lines (~:888-914)
 - Test: `src/services/agent/tools/ComfyUiTools.test.ts` (extend)
 
 **Interfaces:**
+
 - Consumes: Task 1 fields.
 - Produces: both ComfyUI registration sites stamp `requestedBy` from their tool context; when a tool result carries at least one media id, the result content ends with the pinned hint line:
   `Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.`
@@ -158,6 +189,7 @@ git commit -m "feat(agent): mark chat_reply media delivered and stamp hold prove
 - [ ] **Step 1: Write the failing tests in `ComfyUiTools.test.ts`**
 
 Follow the file's existing execute-workflow fixtures (the per-render fan-out test at ~:336 shows the stub pattern). Add:
+
 1. `'stamps the requester on execute_workflow media records'` — run the existing successful-render fixture and assert one registered record's `requestedBy` equals the fixture context's `{ userId, username }`.
 2. `'appends the delivery hint to a result carrying media ids'` — same fixture; assert the tool result `content` ends with the pinned hint line.
 3. `'stamps the requester on fetch_results media records and appends the hint'` — extend the fetch-results fixture that registers media (grep the file for `comfyui_fetch_results`; if no success-path test exists, build a minimal one following the execute-workflow stub pattern — a resolved channel/prompt stub is enough because the registration reads only the fixture's media collection); same two assertions.
@@ -170,7 +202,8 @@ Expected: FAIL — `requestedBy` is `undefined` / hint line absent.
 - [ ] **Step 3: Implement (define the hint string once at module scope)**
 
 ```ts
-const MEDIA_DELIVERY_HINT = 'Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.';
+const MEDIA_DELIVERY_HINT =
+  'Rendered media is held in memory for this turn only: it reaches the user only when chat_reply includes its media id(s); unsent media expires when the turn ends.';
 ```
 
 - `#enqueueRender`'s async collection record (:1103): add `requestedBy: { userId: context.userId, username: context.username }` (`context` is already the parameter there).
@@ -193,10 +226,12 @@ git commit -m "feat(agent): coach media delivery in comfyui tool results"
 ### Task 4: `WebFetchTool` — requester stamp on binary downloads
 
 **Files:**
+
 - Modify: `src/services/agent/tools/WebFetchTool.ts:150` area (binary-download registration)
 - Test: `src/services/agent/tools/WebFetchTool.test.ts` (extend)
 
 **Interfaces:**
+
 - Consumes: Task 1 fields. No hint here — web-fetched binaries are typically inputs for `llm_analyze_media`, not deliverables.
 
 - [ ] **Step 1: Write the failing test in `WebFetchTool.test.ts`**
@@ -227,10 +262,12 @@ git commit -m "feat(agent): stamp requester on web-fetched media"
 ### Task 5: `AgentLoopTask` — one-shot pre-final delivery reminder
 
 **Files:**
+
 - Modify: `src/services/agent/AgentLoopTask.ts:131-146` (loop final-turn detection)
 - Test: `src/services/agent/AgentLoopTask.test.ts` (extend)
 
 **Interfaces:**
+
 - Consumes: the loop's `#mediaRegistry` (`AgentLoopTask.ts:81`, shared via `toolContext.mediaRegistry` at :110); the premature-final no-tool-call branch (`turn.toolCalls.length === 0`); the existing result-envelope pattern (`context.push({ role: LlmRole.User, content: JSON.stringify({...}) })`).
 - Produces: at the premature-final detection point, when !reminderFired and any registry record has `delivered !== true`: push the premature final back as an assistant context entry (same shape the tool branch uses for assistant turns), then push exactly one user-role envelope:
 
@@ -239,10 +276,13 @@ context.push({
   role: LlmRole.User,
   content: JSON.stringify({
     type: 'delivery_reminder',
-    undelivered: undeliveredRecords.map(record =>
-      ({ id: record.id, requestedBy: record.requestedBy ?? null })),
-    instruction: 'These media records were rendered but never sent: call chat_reply with their media_ids to deliver them now (optionally with text), or reply with your final answer again to finish without sending - the media expires when the turn ends.'
-  })
+    undelivered: undeliveredRecords.map((record) => ({
+      id: record.id,
+      requestedBy: record.requestedBy ?? null,
+    })),
+    instruction:
+      'These media records were rendered but never sent: call chat_reply with their media_ids to deliver them now (optionally with text), or reply with your final answer again to finish without sending - the media expires when the turn ends.',
+  }),
 });
 ```
 
@@ -285,11 +325,13 @@ git commit -m "feat(agent): remind the agent once about undelivered media"
 ### Task 6: System-prompt guidance + agent doc
 
 **Files:**
+
 - Modify: `src/services/agent/AgentSystemPromptBuilder.ts:36`
 - Modify: `docs/agent/01-agent-mode.md` (tool-guidance section)
 - Test: `src/services/agent/AgentLoopTask.test.ts` (extend)
 
 **Interfaces:**
+
 - Produces: the system prompt's reply-style line teaches the contract; nothing reads it programmatically.
 
 - [ ] **Step 1: Write the failing test in `AgentLoopTask.test.ts`**

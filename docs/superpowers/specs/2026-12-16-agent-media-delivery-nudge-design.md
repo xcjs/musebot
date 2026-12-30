@@ -52,7 +52,7 @@ undelivered.
    successfully attached as `delivered: true` (records in
    `context.mediaRegistry` are shared references, so the loop sees the
    mutation); a failed send leaves the record null.
-1a. **Requester provenance.** `IMediaRecord` also gains a nullable
+   1a. **Requester provenance.** `IMediaRecord` also gains a nullable
    `requestedBy: { userId: string; username: string } | null` - null when
    no requester identity applies. Media
    registration goes through `tryRegisterMedia` (IAgentTool.ts); it

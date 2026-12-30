@@ -3,6 +3,7 @@
     "editorconfig.editorconfig",
     "markis.code-coverage",
     "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
     "spywhere.guides",
     "orta.vscode-jest",
     "davidanson.vscode-markdownlint",

@@ -47,6 +47,7 @@ docs-only release) and keep one git command per invocation.
    Headings in use: `Breaking Changes`, `Added`, `Changed`, `Fixed`,
    `Documentation`. Do not list fixes for never-released features under
    `Fixed`; fold them into `Added` or `Changed` where they were introduced.
+
 4. `git add CHANGELOG.md`
    `git commit -m 'docs(changelog): add X.Y.Z release notes'`
 5. `npm version X.Y.Z --no-git-tag-version` — bumps `package.json` and
@@ -120,6 +121,7 @@ publish** — do this before deleting the release, tag, or refixing the commit:
    Confirm the pipeline status is `canceled` and its publish/release jobs are
    canceled, not merely pending. A pipeline stuck in `canceling` still needs
    its running job canceled: `glab api -X POST "projects/xcjs%2Fmusebot/jobs/<job-id>/cancel"`.
+
 2. Delete the release: `glab release delete X.Y.Z --yes`.
 3. Delete the remote tag (destructive, needs user approval):
    `git push origin :refs/tags/X.Y.Z`.

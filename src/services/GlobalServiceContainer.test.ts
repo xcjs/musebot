@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { TaskQueueStrategy } from '../enums/TaskQueueStrategy.js';
 import type { ILlmClient } from './clients/llm/ILlmClient.js';
@@ -26,7 +33,10 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockFeatureService(hasTxt2Txt: boolean, hasMedia: boolean): jest.Mocked<IFeatureService> {
+function createMockFeatureService(
+  hasTxt2Txt: boolean,
+  hasMedia: boolean
+): jest.Mocked<IFeatureService> {
   return {
     hasFeature: jest.fn((feature) => {
       if (feature === SupportedFeature.Txt2Txt) return hasTxt2Txt;
@@ -83,7 +93,9 @@ describe('GlobalServiceContainer', () => {
   let globalServiceContainer: GlobalServiceContainer;
 
   beforeEach((): void => {
-    globalServiceContainer = new GlobalServiceContainer(createMockGlobalConfiguration());
+    globalServiceContainer = new GlobalServiceContainer(
+      createMockGlobalConfiguration()
+    );
   });
 
   afterEach((): void => {
@@ -96,7 +108,12 @@ describe('GlobalServiceContainer', () => {
       const mockLlmClient = createMockLlmClient();
       const mockComfyUiClient = createMockComfyUiClient();
       const processor = globalServiceContainer.getTaskChannelPostProcessor(
-        createMockServices(mockLogger, createMockFeatureService(true, true), mockLlmClient, mockComfyUiClient),
+        createMockServices(
+          mockLogger,
+          createMockFeatureService(true, true),
+          mockLlmClient,
+          mockComfyUiClient
+        ),
         'GenerativeAI_127.0.0.1'
       );
 
@@ -112,7 +129,12 @@ describe('GlobalServiceContainer', () => {
       const mockLlmClient = createMockLlmClient();
       const mockComfyUiClient = createMockComfyUiClient();
       const processor = globalServiceContainer.getTaskChannelPostProcessor(
-        createMockServices(mockLogger, createMockFeatureService(true, true), mockLlmClient, mockComfyUiClient),
+        createMockServices(
+          mockLogger,
+          createMockFeatureService(true, true),
+          mockLlmClient,
+          mockComfyUiClient
+        ),
         'GenerativeAI_Child_127.0.0.1'
       );
 
@@ -128,7 +150,12 @@ describe('GlobalServiceContainer', () => {
       const mockLlmClient = createMockLlmClient();
       const mockComfyUiClient = createMockComfyUiClient();
       const processor = globalServiceContainer.getTaskChannelPostProcessor(
-        createMockServices(mockLogger, createMockFeatureService(true, true), mockLlmClient, mockComfyUiClient),
+        createMockServices(
+          mockLogger,
+          createMockFeatureService(true, true),
+          mockLlmClient,
+          mockComfyUiClient
+        ),
         'GenerativeAI'
       );
 
@@ -144,7 +171,12 @@ describe('GlobalServiceContainer', () => {
       const mockLlmClient = createMockLlmClient();
       const mockComfyUiClient = createMockComfyUiClient();
       const processor = globalServiceContainer.getTaskChannelPostProcessor(
-        createMockServices(mockLogger, createMockFeatureService(true, true), mockLlmClient, mockComfyUiClient),
+        createMockServices(
+          mockLogger,
+          createMockFeatureService(true, true),
+          mockLlmClient,
+          mockComfyUiClient
+        ),
         'GenerativeAI_Child'
       );
 
@@ -157,7 +189,12 @@ describe('GlobalServiceContainer', () => {
 
     it('should return the LLM post-processor for LargeLanguageModel channels', (): void => {
       const processor = globalServiceContainer.getTaskChannelPostProcessor(
-        createMockServices(createMockLogger(), createMockFeatureService(true, true), createMockLlmClient(), createMockComfyUiClient()),
+        createMockServices(
+          createMockLogger(),
+          createMockFeatureService(true, true),
+          createMockLlmClient(),
+          createMockComfyUiClient()
+        ),
         'LargeLanguageModel_127.0.0.1'
       );
 
@@ -166,7 +203,12 @@ describe('GlobalServiceContainer', () => {
 
     it('should return the ComfyUI post-processor for Media channels', (): void => {
       const processor = globalServiceContainer.getTaskChannelPostProcessor(
-        createMockServices(createMockLogger(), createMockFeatureService(true, true), createMockLlmClient(), createMockComfyUiClient()),
+        createMockServices(
+          createMockLogger(),
+          createMockFeatureService(true, true),
+          createMockLlmClient(),
+          createMockComfyUiClient()
+        ),
         'Media_gpu.internal'
       );
 
@@ -175,7 +217,12 @@ describe('GlobalServiceContainer', () => {
 
     it('should return the NoOp post-processor for unmapped channels', (): void => {
       const processor = globalServiceContainer.getTaskChannelPostProcessor(
-        createMockServices(createMockLogger(), createMockFeatureService(true, true), createMockLlmClient(), createMockComfyUiClient()),
+        createMockServices(
+          createMockLogger(),
+          createMockFeatureService(true, true),
+          createMockLlmClient(),
+          createMockComfyUiClient()
+        ),
         'Chat'
       );
 

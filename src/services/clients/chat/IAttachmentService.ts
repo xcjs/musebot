@@ -3,7 +3,10 @@ import { ContentType } from '../../../enums/ContentType.js';
 export interface IAttachmentService<AttachmentType> {
   getAttachments(interaction: unknown): AttachmentType[];
 
-  getAttachmentsByType(interaction: unknown, contentTypes: ContentType[] | undefined): AttachmentType[];
+  getAttachmentsByType(
+    interaction: unknown,
+    contentTypes: ContentType[] | undefined
+  ): AttachmentType[];
 
   getAudioAttachments(interaction: unknown): AttachmentType[];
 

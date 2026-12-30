@@ -1,4 +1,13 @@
-﻿import { ActionRowBuilder, Attachment, AttachmentBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+﻿import {
+  ActionRowBuilder,
+  Attachment,
+  AttachmentBuilder,
+  BaseMessageOptions,
+  ButtonBuilder,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 
 import { MAX_FILE_NAME_LENGTH } from '../../../../../constants/FileConstants.js';
 import { BotMode } from '../../../../../enums/BotMode.js';
@@ -12,7 +21,10 @@ import { IFeatureService } from '../../../../features/IFeatureService.js';
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ILogger } from '../../../../ILogger.js';
 import { ComfyUiClient } from '../../../media/comfy-ui/ComfyUiClient.js';
-import { MediaCollectionResponse, MediaContainer } from '../../../media/comfy-ui/extensions/MediaResponse.js';
+import {
+  MediaCollectionResponse,
+  MediaContainer,
+} from '../../../media/comfy-ui/extensions/MediaResponse.js';
 import { SerializableRenderRequest } from '../../../media/comfy-ui/models/SerializableRenderRequest.js';
 import { IReplyService } from '../../IReplyService.js';
 import { Img2ImgActionRow } from '../components/buttonRows/Img2ImgActionRow.js';
@@ -29,7 +41,12 @@ export class ComfyUiReplyService {
   readonly #comfyUiClient: ComfyUiClient;
   readonly #contentTypeService: IContentTypeService;
   readonly #featureService: IFeatureService;
-  readonly #replyService: IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+  readonly #replyService: IReplyService<
+    Message,
+    MessageReaction,
+    Attachment,
+    Message | ButtonInteraction
+  >;
 
   readonly #logger: ILogger;
 
@@ -49,11 +66,15 @@ export class ComfyUiReplyService {
     this.#logger = services.getLogger('ComfyUiReplyService');
   }
 
-  async reply(interaction: Message | ButtonInteraction,
+  async reply(
+    interaction: Message | ButtonInteraction,
     reply: BaseMessageOptions,
     isEdit: boolean,
-    renderExchange: IHttpExchange<SerializableRenderRequest[], MediaCollectionResponse>): Promise<void> {
-
+    renderExchange: IHttpExchange<
+      SerializableRenderRequest[],
+      MediaCollectionResponse
+    >
+  ): Promise<void> {
     reply.content ??= '';
     reply.files ??= [];
 
@@ -65,7 +86,9 @@ export class ComfyUiReplyService {
     const fileAttachments: AttachmentBuilder[] = [];
     let components: ActionRowBuilder<ButtonBuilder>[] = [];
 
-    for (const mediaContainerCollection of Object.values(renderExchange.response)) {
+    for (const mediaContainerCollection of Object.values(
+      renderExchange.response
+    )) {
       this.#logger.info(`Attaching render(s):`, mediaContainerCollection);
       let i = 0;
 
@@ -77,7 +100,8 @@ export class ComfyUiReplyService {
         if (mediaContainer.media.filename !== undefined) {
           extension = mediaContainer.media.filename.substring(
             mediaContainer.media.filename.lastIndexOf('.'),
-            mediaContainer.media.filename.length);
+            mediaContainer.media.filename.length
+          );
         } else if (mediaContainer.blob.type === undefined) {
           extension = '.octet';
         } else {
@@ -86,41 +110,53 @@ export class ComfyUiReplyService {
         }
 
         // Allow the action bar to be set from the first piece of media content.
-        if(components.length === 0 && renderExchange.request !== null) {
-          components = await this.#buildActionRows(mediaContainer, renderExchange.request);
+        if (components.length === 0 && renderExchange.request !== null) {
+          components = await this.#buildActionRows(
+            mediaContainer,
+            renderExchange.request
+          );
         }
 
-        const filename = this.getFileNameFromPrompt(renderExchange.request[i]
-          || renderExchange.request[0]);
+        const filename = this.getFileNameFromPrompt(
+          renderExchange.request[i] || renderExchange.request[0]
+        );
 
-        fileAttachments.push(new AttachmentBuilder(
-          file, {
-          name: `${filename}${extension}`
-          }
-        ));
+        fileAttachments.push(
+          new AttachmentBuilder(file, {
+            name: `${filename}${extension}`,
+          })
+        );
 
         i++;
       }
     }
 
     // Enforce max media attachments, reserving one slot for the state JSON file.
-    const maxMediaAttachments = DiscordConstants.MaxMediaAttachmentsPerMessage - 1;
+    const maxMediaAttachments =
+      DiscordConstants.MaxMediaAttachmentsPerMessage - 1;
     if (fileAttachments.length > maxMediaAttachments) {
-      this.#logger.warn('The maximum media attachment count has been exceeded:',
+      this.#logger.warn(
+        'The maximum media attachment count has been exceeded:',
         fileAttachments.length,
-        maxMediaAttachments);
+        maxMediaAttachments
+      );
 
       fileAttachments.length = maxMediaAttachments;
     }
 
     // Attach the serializable render request state as a JSON file.
-    if (this.#configurationService.botFunction !== BotMode.Chat
-      && renderExchange.request !== null && renderExchange.request.length > 0) {
+    if (
+      this.#configurationService.botFunction !== BotMode.Chat &&
+      renderExchange.request !== null &&
+      renderExchange.request.length > 0
+    ) {
       const stateJson = JSON.stringify(renderExchange.request);
       const stateBuffer = Buffer.from(stateJson, 'utf-8');
-      fileAttachments.push(new AttachmentBuilder(stateBuffer, {
-        name: DiscordConstants.StateFileName
-      }));
+      fileAttachments.push(
+        new AttachmentBuilder(stateBuffer, {
+          name: DiscordConstants.StateFileName,
+        })
+      );
     }
 
     reply.files = reply.files.concat(fileAttachments);
@@ -129,55 +165,80 @@ export class ComfyUiReplyService {
     await this.#replyService.reply(interaction, reply, isEdit);
   }
 
-  async replyWithImageActionRows(interaction: Message | ButtonInteraction,
-    imageAttachments: Attachment[]): Promise<void>
-  {
-    if(imageAttachments.length === 0) {
+  async replyWithImageActionRows(
+    interaction: Message | ButtonInteraction,
+    imageAttachments: Attachment[]
+  ): Promise<void> {
+    if (imageAttachments.length === 0) {
       return;
     }
 
-    let actionRows = new StatelessImageGenerationActionRow(this.#services).build();
+    let actionRows = new StatelessImageGenerationActionRow(
+      this.#services
+    ).build();
 
-    if(this.#featureService.hasFeature(SupportedFeature.Img2Img)) {
-      actionRows = actionRows.concat(await new Img2ImgActionRow(this.#services).buildAsync());
+    if (this.#featureService.hasFeature(SupportedFeature.Img2Img)) {
+      actionRows = actionRows.concat(
+        await new Img2ImgActionRow(this.#services).buildAsync()
+      );
     }
 
-    await this.#replyService.reply(interaction, {
-      files: imageAttachments,
-      components: actionRows
-    }, false);
+    await this.#replyService.reply(
+      interaction,
+      {
+        files: imageAttachments,
+        components: actionRows,
+      },
+      false
+    );
   }
 
-  getFileNameFromPrompt(renderRequest: SerializableRenderRequest | null): string {
-    if(renderRequest === null) {
+  getFileNameFromPrompt(
+    renderRequest: SerializableRenderRequest | null
+  ): string {
+    if (renderRequest === null) {
       return `${this.#configurationService.applicationName}_${Date.now()}_stateless`;
     }
 
-    return `${this.#configurationService.applicationName}_${renderRequest.seed}_${renderRequest.prompt}`.substring(0, MAX_FILE_NAME_LENGTH);
+    return `${this.#configurationService.applicationName}_${renderRequest.seed}_${renderRequest.prompt}`.substring(
+      0,
+      MAX_FILE_NAME_LENGTH
+    );
   }
 
-  async #buildActionRows(mediaContainer: MediaContainer, requests: SerializableRenderRequest[]): Promise<ActionRowBuilder<ButtonBuilder>[]> {
+  async #buildActionRows(
+    mediaContainer: MediaContainer,
+    requests: SerializableRenderRequest[]
+  ): Promise<ActionRowBuilder<ButtonBuilder>[]> {
     if (mediaContainer === null) {
       return [];
     }
 
     const contentType = mediaContainer.blob.type as ContentType;
-    const contentTypeCategory = this.#contentTypeService.getContentTypeCategoryFromContentType(contentType);
+    const contentTypeCategory =
+      this.#contentTypeService.getContentTypeCategoryFromContentType(
+        contentType
+      );
 
-    const isStatefulResponse = requests.every(request => request !== null);
+    const isStatefulResponse = requests.every((request) => request !== null);
 
-    switch(contentTypeCategory) {
+    switch (contentTypeCategory) {
       case ContentTypeCategory.Audio:
         return isStatefulResponse
-          ? new StatefulAudioGenerationActionRow(this.#services, requests[0]).build()
+          ? new StatefulAudioGenerationActionRow(
+              this.#services,
+              requests[0]
+            ).build()
           : new StatelessAudioGenerationActionRow(this.#services).build();
       case ContentTypeCategory.Image:
       case ContentTypeCategory.Video:
-        return isStatefulResponse ?
-          new StatefulImageGenerationActionRows(this.#services, requests[0]).build()
-            .concat(await new Img2ImgActionRow(this.#services).buildAsync()) :
-          new StatelessImageGenerationActionRow(this.#services).build()
-            .concat(await new Img2ImgActionRow(this.#services).buildAsync());
+        return isStatefulResponse
+          ? new StatefulImageGenerationActionRows(this.#services, requests[0])
+              .build()
+              .concat(await new Img2ImgActionRow(this.#services).buildAsync())
+          : new StatelessImageGenerationActionRow(this.#services)
+              .build()
+              .concat(await new Img2ImgActionRow(this.#services).buildAsync());
       default:
         return [];
     }

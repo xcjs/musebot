@@ -1,7 +1,7 @@
 ﻿import { ButtonBuilder, ButtonStyle } from 'discord.js';
 
 import { IConfigurationService } from '../../../../../environment-settings/IConfigurationService.js';
-import { IBotServiceContainer } from "../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../IBotServiceContainer.js';
 import { BaseComponent } from '../BaseComponent.js';
 
 export class DynamicButton extends BaseComponent<ButtonBuilder> {
@@ -27,21 +27,25 @@ export class DynamicButton extends BaseComponent<ButtonBuilder> {
 
   #configurationService: IConfigurationService;
 
-  constructor(services: IBotServiceContainer,
+  constructor(
+    services: IBotServiceContainer,
     label: string,
     title: string | undefined,
-    helpText: string | undefined) {
+    helpText: string | undefined
+  ) {
     super(services);
 
     this.#label = label;
 
-    this.#title = title
-      || `Your ${this.#configurationService.applicationName} `
-        + `administrator has not provided a title for this workflow. Ask them to add one!`;
+    this.#title =
+      title ||
+      `Your ${this.#configurationService.applicationName} ` +
+        `administrator has not provided a title for this workflow. Ask them to add one!`;
 
-    this.#helpText = helpText
-      || `Your ${this.#configurationService.applicationName} `
-        + `administrator has not provided help text explaining this workflow. Ask them to add some!`;
+    this.#helpText =
+      helpText ||
+      `Your ${this.#configurationService.applicationName} ` +
+        `administrator has not provided help text explaining this workflow. Ask them to add some!`;
   }
 
   override build(): ButtonBuilder {

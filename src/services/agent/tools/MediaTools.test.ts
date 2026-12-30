@@ -5,11 +5,18 @@ import { describe, expect, it } from '@jest/globals';
 
 import { tryRegisterMedia } from './IAgentTool.js';
 import { IMediaRecord, IToolContext } from './IAgentTool.js';
-import { MediaDescribeTool, MediaImportTool, MediaListTool, MediaReleaseTool } from './MediaTools.js';
+import {
+  MediaDescribeTool,
+  MediaImportTool,
+  MediaListTool,
+  MediaReleaseTool,
+} from './MediaTools.js';
 
 const MAX_MEDIA_TOTAL_BYTES = 96 * 1024 * 1024;
 
-function makeContext(registry: Map<string, IMediaRecord> = new Map<string, IMediaRecord>()): IToolContext {
+function makeContext(
+  registry: Map<string, IMediaRecord> = new Map<string, IMediaRecord>()
+): IToolContext {
   return {
     services: null as never,
     channelId: 'channel-1',
@@ -19,7 +26,7 @@ function makeContext(registry: Map<string, IMediaRecord> = new Map<string, IMedi
     originMessageId: null,
     mediaRegistry: registry,
     scratchpad: new Map(),
-    comfyUiJobs: []
+    comfyUiJobs: [],
   };
 }
 
@@ -30,29 +37,46 @@ function makeRecord(id: string, bytes: number): IMediaRecord {
     contentType: 'application/octet-stream',
     bytes: Buffer.alloc(bytes),
     sourceTool: 'test',
-    sourceDetail: {}
+    sourceDetail: {},
   };
 }
 
 describe('media registry tools', () => {
   it('keeps delivered and requestedBy on the registered record', () => {
     const context = makeContext();
-    const record = { id: 'r-9', filename: 'a.png', contentType: 'image/png', bytes: Buffer.from('x'), sourceTool: 'comfyui_execute_workflow', sourceDetail: {}, delivered: null, requestedBy: { userId: 'user-1', username: 'tester' } };
+    const record = {
+      id: 'r-9',
+      filename: 'a.png',
+      contentType: 'image/png',
+      bytes: Buffer.from('x'),
+      sourceTool: 'comfyui_execute_workflow',
+      sourceDetail: {},
+      delivered: null,
+      requestedBy: { userId: 'user-1', username: 'tester' },
+    };
     expect(tryRegisterMedia(context, record)).toBeNull();
     expect(context.mediaRegistry.get('r-9')?.delivered).toBeNull();
-    expect(context.mediaRegistry.get('r-9')?.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+    expect(context.mediaRegistry.get('r-9')?.requestedBy).toEqual({
+      userId: 'user-1',
+      username: 'tester',
+    });
     record.delivered = true;
     expect(context.mediaRegistry.get('r-9')?.delivered).toBe(true);
   });
 
   it('media_list reports held records, descriptions, and the budget', async () => {
     const registry = new Map<string, IMediaRecord>();
-    registry.set('a-1', { ...makeRecord('a-1', 10), description: 'A test image.' });
+    registry.set('a-1', {
+      ...makeRecord('a-1', 10),
+      description: 'A test image.',
+    });
     registry.set('a-2', makeRecord('a-2', 20));
 
     const result = await new MediaListTool().execute({}, makeContext(registry));
     expect(result.ok).toBe(true);
-    expect(result.content).toContain('a-1: a-1.bin (application/octet-stream, 10 bytes)');
+    expect(result.content).toContain(
+      'a-1: a-1.bin (application/octet-stream, 10 bytes)'
+    );
     expect(result.content).toContain('description: A test image.');
     expect(result.content).toContain('description: (none)');
     expect(result.content).toContain('total: 2 record(s), 30 bytes');
@@ -69,8 +93,10 @@ describe('media registry tools', () => {
     const registry = new Map<string, IMediaRecord>();
     registry.set('a-1', makeRecord('a-1', 10));
 
-    const update = await new MediaDescribeTool()
-      .execute({ id: 'a-1', name: 'cat.png', description: 'A picture of a cat.' }, makeContext(registry));
+    const update = await new MediaDescribeTool().execute(
+      { id: 'a-1', name: 'cat.png', description: 'A picture of a cat.' },
+      makeContext(registry)
+    );
     expect(update.ok).toBe(true);
 
     const record = registry.get('a-1');
@@ -81,7 +107,10 @@ describe('media registry tools', () => {
   it('media_describe rejects unknown ids and empty updates', async () => {
     const context = makeContext();
 
-    const missing = await new MediaDescribeTool().execute({ id: 'nope', description: 'x' }, context);
+    const missing = await new MediaDescribeTool().execute(
+      { id: 'nope', description: 'x' },
+      context
+    );
     expect(missing.ok).toBe(false);
 
     const empty = await new MediaDescribeTool().execute({ id: 'a-1' }, context);
@@ -93,9 +122,14 @@ describe('media registry tools', () => {
     registry.set('a-1', makeRecord('a-1', 10));
     registry.set('a-2', makeRecord('a-2', 20));
 
-    const result = await new MediaReleaseTool().execute({ ids: 'a-1, gone' }, makeContext(registry));
+    const result = await new MediaReleaseTool().execute(
+      { ids: 'a-1, gone' },
+      makeContext(registry)
+    );
     expect(result.ok).toBe(true);
-    expect(result.content).toContain('Released 1 media record(s); 10 bytes freed.');
+    expect(result.content).toContain(
+      'Released 1 media record(s); 10 bytes freed.'
+    );
     expect(result.content).toContain('Not held in memory: gone.');
     expect(registry.has('a-2')).toBe(true);
   });
@@ -105,9 +139,14 @@ describe('media registry tools', () => {
     registry.set('a-1', makeRecord('a-1', 10));
     registry.set('a-2', makeRecord('a-2', 20));
 
-    const result = await new MediaReleaseTool().execute({ ids: 'all' }, makeContext(registry));
+    const result = await new MediaReleaseTool().execute(
+      { ids: 'all' },
+      makeContext(registry)
+    );
     expect(result.ok).toBe(true);
-    expect(result.content).toContain('Released 2 media record(s); 30 bytes freed.');
+    expect(result.content).toContain(
+      'Released 2 media record(s); 30 bytes freed.'
+    );
     expect(registry.size).toBe(0);
   });
 
@@ -137,7 +176,10 @@ describe('media registry tools', () => {
     const record = Array.from(context.mediaRegistry.values())[0];
     expect(record.bytes.toString('utf8')).toBe('# Notes\nhello');
     expect(record.sourceTool).toBe('media_import');
-    expect(record.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+    expect(record.requestedBy).toEqual({
+      userId: 'user-1',
+      username: 'tester',
+    });
     expect(record.description).toBeUndefined();
   });
 
@@ -146,7 +188,11 @@ describe('media registry tools', () => {
     const tool = new MediaImportTool();
     const binary = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
     const imported = await tool.execute(
-      { encoding: 'base64', data: binary.toString('base64'), filename: 'image.png' },
+      {
+        encoding: 'base64',
+        data: binary.toString('base64'),
+        filename: 'image.png',
+      },
       context
     );
     expect(imported.ok).toBe(true);
@@ -161,7 +207,7 @@ describe('media registry tools', () => {
         data: ` ${urlSafe.slice(0, 4)}\n${urlSafe.slice(4)} `,
         filename: 'blob.bin',
         content_type: 'text/plain',
-        description: 'URL-safe copy'
+        description: 'URL-safe copy',
       },
       context
     );
@@ -185,24 +231,69 @@ describe('media registry tools', () => {
     const context = makeContext();
     const tool = new MediaImportTool();
 
-    expect((await tool.execute({ encoding: 'octal', data: '1', filename: 'a.txt' }, context)).content)
-      .toContain('encoding parameter must be');
-    expect((await tool.execute({ encoding: 'text', filename: 'a.txt' }, context)).content)
-      .toBe('The data parameter is required.');
-    expect((await tool.execute({ encoding: 'text', data: 'x' }, context)).content)
-      .toBe('The filename parameter is required.');
-    expect((await tool.execute({ encoding: 'text', data: 'x', filename: 'a'.repeat(201) }, context)).content)
-      .toContain('filename is too long');
-    expect((await tool.execute({ encoding: 'base64', data: 'not base64!', filename: 'a.bin' }, context)).content)
-      .toBe('The data is not valid base64.');
-    expect((await tool.execute({ encoding: 'base64', data: '   ', filename: 'a.bin' }, context)).content)
-      .toBe('The base64 data is empty.');
-    expect((await tool.execute({ encoding: 'hex', data: 'zz', filename: 'a.bin' }, context)).content)
-      .toBe('The data contains non-hex characters.');
-    expect((await tool.execute({ encoding: 'hex', data: 'abc', filename: 'a.bin' }, context)).content)
-      .toBe('The hex data must have an even number of digits.');
-    expect((await tool.execute({ encoding: 'hex', data: '0x ', filename: 'a.bin' }, context)).content)
-      .toBe('The hex data is empty.');
+    expect(
+      (
+        await tool.execute(
+          { encoding: 'octal', data: '1', filename: 'a.txt' },
+          context
+        )
+      ).content
+    ).toContain('encoding parameter must be');
+    expect(
+      (await tool.execute({ encoding: 'text', filename: 'a.txt' }, context))
+        .content
+    ).toBe('The data parameter is required.');
+    expect(
+      (await tool.execute({ encoding: 'text', data: 'x' }, context)).content
+    ).toBe('The filename parameter is required.');
+    expect(
+      (
+        await tool.execute(
+          { encoding: 'text', data: 'x', filename: 'a'.repeat(201) },
+          context
+        )
+      ).content
+    ).toContain('filename is too long');
+    expect(
+      (
+        await tool.execute(
+          { encoding: 'base64', data: 'not base64!', filename: 'a.bin' },
+          context
+        )
+      ).content
+    ).toBe('The data is not valid base64.');
+    expect(
+      (
+        await tool.execute(
+          { encoding: 'base64', data: '   ', filename: 'a.bin' },
+          context
+        )
+      ).content
+    ).toBe('The base64 data is empty.');
+    expect(
+      (
+        await tool.execute(
+          { encoding: 'hex', data: 'zz', filename: 'a.bin' },
+          context
+        )
+      ).content
+    ).toBe('The data contains non-hex characters.');
+    expect(
+      (
+        await tool.execute(
+          { encoding: 'hex', data: 'abc', filename: 'a.bin' },
+          context
+        )
+      ).content
+    ).toBe('The hex data must have an even number of digits.');
+    expect(
+      (
+        await tool.execute(
+          { encoding: 'hex', data: '0x ', filename: 'a.bin' },
+          context
+        )
+      ).content
+    ).toBe('The hex data is empty.');
     expect(context.mediaRegistry.size).toBe(0);
   });
 });

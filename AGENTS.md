@@ -199,21 +199,23 @@ Each mode wires its own `IHelpService` subclass (`ChatHelpService` /
 
 ### Key Commands
 
-| Command              | Description                                     |
-| -------------------- | ----------------------------------------------- |
-| `npm install`        | Install dependencies                            |
-| `npm start`          | Build (parcel) and run                          |
-| `npm run start:only` | Run without rebuilding                          |
-| `npm run build`      | TypeScript compilation only                     |
-| `npm run watch`      | TypeScript watch mode                           |
-| `npm run parcel`     | Build + bundle                                  |
-| `npm run build:bin`  | Build + bundle + package standalone binaries    |
-| `npm run docs:dev`   | VuePress dev server for the docs site           |
-| `npm run docs:build` | Build the end-user documentation site           |
-| `npm run images:seo` | Generate SEO images for the docs                |
-| `npm run lint`       | Run ESLint                                      |
-| `npm run lint:fix`   | Run ESLint with auto-fix                        |
-| `npm test`           | Run Jest tests (`--silent`, with coverage)      |
+| Command                | Description                                  |
+| ---------------------- | -------------------------------------------- |
+| `npm install`          | Install dependencies                         |
+| `npm start`            | Build (parcel) and run                       |
+| `npm run start:only`   | Run without rebuilding                       |
+| `npm run build`        | TypeScript compilation only                  |
+| `npm run watch`        | TypeScript watch mode                        |
+| `npm run parcel`       | Build + bundle                               |
+| `npm run build:bin`    | Build + bundle + package standalone binaries |
+| `npm run docs:dev`     | VuePress dev server for the docs site        |
+| `npm run docs:build`   | Build the end-user documentation site        |
+| `npm run images:seo`   | Generate SEO images for the docs             |
+| `npm run lint`         | Run ESLint                                   |
+| `npm run lint:fix`     | Run ESLint with auto-fix                     |
+| `npm run format`       | Format code and docs with Prettier           |
+| `npm run format:check` | Check formatting with Prettier               |
+| `npm test`             | Run Jest tests (`--silent`, with coverage)   |
 
 See `docs/` (VuePress 2) for end-user documentation.
 
@@ -232,50 +234,50 @@ See `docs/` (VuePress 2) for end-user documentation.
 All configuration is via `config.jsonc` (or `config.json`), JSON5-parsed by
 `ConfigLoader` at startup. Key settings:
 
-| Property                                   | Purpose                                         |
-| ------------------------------------------ | ----------------------------------------------- |
-| `bots[].botId`                             | Unique bot instance identifier; also selects the per-bot workflow folder (`./workflows/<botId>`) |
-| `bots[].mode`                              | `"chat"` or `"media"` — determines bot mode    |
-| `bots[].nodeEnvironment`                   | `"development"` or `"production"`               |
-| `bots[].chatApis.discord.token`            | Discord bot token                               |
-| `bots[].chatApis.discord.channels`        | Array of allowed channel IDs                    |
-| `bots[].chatApis.discord.channelsDisallowed` | Array of disallowed channel IDs               |
-| `bots[].chatApis.discord.privateMessageUsers` | User IDs who may DM the bot                  |
-| `bots[].requiresMention`                  | Whether the bot requires an @mention to respond |
-| `bots[].responseRate`                      | Response probability percentage                 |
-| `bots[].errorMessage`                      | Custom error reply text                         |
-| `bots[].llm.hosts`                         | Array of LLM host objects (`{ url, token?, isLocal? }`) — `url` must include the OpenAI base route (usually `/v1`) |
-| `bots[].llm.models`                        | Array of model names or `{ name, inputModalities?, outputModalities? }` objects (modalities: text/image/video/audio; default `text`) |
-| `bots[].llm.systemPrompt`                  | System prompt (string or array of strings)      |
-| `bots[].llm.streamsResponse`               | Whether the LLM streams responses               |
-| `bots[].llm.timeoutMinutes`                | Max minutes to wait for a non-streamed LLM response (0 = wait indefinitely) |
-| `bots[].llm.embeddingModel`                | Embedding model name (enables long-term memory in chat mode) |
-| `bots[].llm.embeddingInputLimitChars`      | Embedding input chunk size in characters — oversized inputs are chunked and pooled, not truncated (default 2000 characters) |
-| `bots[].llm.reasoningViewLines`            | Visible reasoning view line cap during streaming (default 25 lines) |
-| `bots[].agent.maxIterations`               | Agent-loop iteration cap per conversational turn (default 8 iterations) |
-| `bots[].agent.turnTimeoutSeconds`          | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120 seconds; 0 disables) |
-| `bots[].agent.turnRetries`                 | Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2 retries; other 4xx never retried) |
-| `bots[].agent.mediaStore.*`                | Per-channel media store limits (`maxObjectMegabytes` default 24 MB, `maxChannelMegabytes` default 96 MB, `maxEntriesPerChannel` default 100 entries, `maxTotalMegabytes` default 384 MB, `idleTtlMinutes` default 1440 minutes) |
-| `bots[].agent.scratchpad.*`                | Per-channel scratchpad limits (`maxValueChars` default 4096 characters, `maxEntries` default 20 notes, `maxTotalChars` default 8192 characters) |
-| `bots[].agent.jobs.maxHistoryPerChannel`   | Settled agent job history retained per channel (default 100 jobs) |
-| `bots[].agent.jobEvents.maxDeliveryAttempts` | Max event-turn delivery attempts before dead-lettering (default 3 attempts; 0 = unlimited) |
-| `bots[].agent.jobEvents.retryDelaySeconds` | Delay between event-turn delivery retries (default 30 seconds) |
-| `bots[].agent.recentChannelMessages`        | Recent channel messages injected before each normal agent turn (default 10 messages; 0 disables) |
-| `bots[].agent.maxContextChars`              | Serialized context character budget before deterministic compaction (default 80000 characters) |
-| `bots[].agent.destructiveToolRoleIds`       | Guild role IDs allowed to call destructive tools (default `[]` = unrestricted) |
-| `bots[].agent.writeToolRoleIds`              | Guild role IDs allowed to call write tools (default `[]` = unrestricted) |
-| `bots[].agent.excludedTools`                 | Tool names omitted from the agent registry (default `[]`) |
-| `bots[].llm.topK`                          | Number of similar memories retrieved per prompt (default 5 memories) |
-| `bots[].llm.contextWindow`                 | Max context window in tokens (optional override; when unset, read from the host's catalog — Ollama `/api/show` or an OpenAI-compatible `/models` — falling back to 4096 tokens) |
-| `bots[].llm.contextCompressionThreshold`   | Fraction of the context window that triggers compression (0-1) |
-| `bots[].comfyUi.hosts`                     | Array of ComfyUI API URLs                       |
-| `bots[].comfyUi.timeoutMinutes`            | Per-task ComfyUI timeout in minutes             |
-| `bots[].comfyUi.guidanceScaleInterval`    | Guidance scale adjustment step in CFG units     |
-| `bots[].multiModal.randomPrompts`         | Random prompts for the randomize button         |
-| `global.taskQueue.numAttempts`             | Max retry attempts for tasks                    |
-| `global.taskQueue.retryDelayMs`            | Delay between task retries in milliseconds      |
-| `global.taskQueue.strategy`                | `"parallel"` or `"serial"`                      |
-| `global.taskQueue.forceSerialAcrossHosts` | With `"serial"`, tasks normally serialize per host; this flag forces strict serialization across all hosts |
+| Property                                      | Purpose                                                                                                                                                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bots[].botId`                                | Unique bot instance identifier; also selects the per-bot workflow folder (`./workflows/<botId>`)                                                                                                                                |
+| `bots[].mode`                                 | `"chat"` or `"media"` — determines bot mode                                                                                                                                                                                     |
+| `bots[].nodeEnvironment`                      | `"development"` or `"production"`                                                                                                                                                                                               |
+| `bots[].chatApis.discord.token`               | Discord bot token                                                                                                                                                                                                               |
+| `bots[].chatApis.discord.channels`            | Array of allowed channel IDs                                                                                                                                                                                                    |
+| `bots[].chatApis.discord.channelsDisallowed`  | Array of disallowed channel IDs                                                                                                                                                                                                 |
+| `bots[].chatApis.discord.privateMessageUsers` | User IDs who may DM the bot                                                                                                                                                                                                     |
+| `bots[].requiresMention`                      | Whether the bot requires an @mention to respond                                                                                                                                                                                 |
+| `bots[].responseRate`                         | Response probability percentage                                                                                                                                                                                                 |
+| `bots[].errorMessage`                         | Custom error reply text                                                                                                                                                                                                         |
+| `bots[].llm.hosts`                            | Array of LLM host objects (`{ url, token?, isLocal? }`) — `url` must include the OpenAI base route (usually `/v1`)                                                                                                              |
+| `bots[].llm.models`                           | Array of model names or `{ name, inputModalities?, outputModalities? }` objects (modalities: text/image/video/audio; default `text`)                                                                                            |
+| `bots[].llm.systemPrompt`                     | System prompt (string or array of strings)                                                                                                                                                                                      |
+| `bots[].llm.streamsResponse`                  | Whether the LLM streams responses                                                                                                                                                                                               |
+| `bots[].llm.timeoutMinutes`                   | Max minutes to wait for a non-streamed LLM response (0 = wait indefinitely)                                                                                                                                                     |
+| `bots[].llm.embeddingModel`                   | Embedding model name (enables long-term memory in chat mode)                                                                                                                                                                    |
+| `bots[].llm.embeddingInputLimitChars`         | Embedding input chunk size in characters — oversized inputs are chunked and pooled, not truncated (default 2000 characters)                                                                                                     |
+| `bots[].llm.reasoningViewLines`               | Visible reasoning view line cap during streaming (default 25 lines)                                                                                                                                                             |
+| `bots[].agent.maxIterations`                  | Agent-loop iteration cap per conversational turn (default 8 iterations)                                                                                                                                                         |
+| `bots[].agent.turnTimeoutSeconds`             | Per-LLM-POST timeout for an agent-loop turn in seconds (default 120 seconds; 0 disables)                                                                                                                                        |
+| `bots[].agent.turnRetries`                    | Failed agent-loop LLM turn retries on timeout, 5xx, or 429 (default 2 retries; other 4xx never retried)                                                                                                                         |
+| `bots[].agent.mediaStore.*`                   | Per-channel media store limits (`maxObjectMegabytes` default 24 MB, `maxChannelMegabytes` default 96 MB, `maxEntriesPerChannel` default 100 entries, `maxTotalMegabytes` default 384 MB, `idleTtlMinutes` default 1440 minutes) |
+| `bots[].agent.scratchpad.*`                   | Per-channel scratchpad limits (`maxValueChars` default 4096 characters, `maxEntries` default 20 notes, `maxTotalChars` default 8192 characters)                                                                                 |
+| `bots[].agent.jobs.maxHistoryPerChannel`      | Settled agent job history retained per channel (default 100 jobs)                                                                                                                                                               |
+| `bots[].agent.jobEvents.maxDeliveryAttempts`  | Max event-turn delivery attempts before dead-lettering (default 3 attempts; 0 = unlimited)                                                                                                                                      |
+| `bots[].agent.jobEvents.retryDelaySeconds`    | Delay between event-turn delivery retries (default 30 seconds)                                                                                                                                                                  |
+| `bots[].agent.recentChannelMessages`          | Recent channel messages injected before each normal agent turn (default 10 messages; 0 disables)                                                                                                                                |
+| `bots[].agent.maxContextChars`                | Serialized context character budget before deterministic compaction (default 80000 characters)                                                                                                                                  |
+| `bots[].agent.destructiveToolRoleIds`         | Guild role IDs allowed to call destructive tools (default `[]` = unrestricted)                                                                                                                                                  |
+| `bots[].agent.writeToolRoleIds`               | Guild role IDs allowed to call write tools (default `[]` = unrestricted)                                                                                                                                                        |
+| `bots[].agent.excludedTools`                  | Tool names omitted from the agent registry (default `[]`)                                                                                                                                                                       |
+| `bots[].llm.topK`                             | Number of similar memories retrieved per prompt (default 5 memories)                                                                                                                                                            |
+| `bots[].llm.contextWindow`                    | Max context window in tokens (optional override; when unset, read from the host's catalog — Ollama `/api/show` or an OpenAI-compatible `/models` — falling back to 4096 tokens)                                                 |
+| `bots[].llm.contextCompressionThreshold`      | Fraction of the context window that triggers compression (0-1)                                                                                                                                                                  |
+| `bots[].comfyUi.hosts`                        | Array of ComfyUI API URLs                                                                                                                                                                                                       |
+| `bots[].comfyUi.timeoutMinutes`               | Per-task ComfyUI timeout in minutes                                                                                                                                                                                             |
+| `bots[].comfyUi.guidanceScaleInterval`        | Guidance scale adjustment step in CFG units                                                                                                                                                                                     |
+| `bots[].multiModal.randomPrompts`             | Random prompts for the randomize button                                                                                                                                                                                         |
+| `global.taskQueue.numAttempts`                | Max retry attempts for tasks                                                                                                                                                                                                    |
+| `global.taskQueue.retryDelayMs`               | Delay between task retries in milliseconds                                                                                                                                                                                      |
+| `global.taskQueue.strategy`                   | `"parallel"` or `"serial"`                                                                                                                                                                                                      |
+| `global.taskQueue.forceSerialAcrossHosts`     | With `"serial"`, tasks normally serialize per host; this flag forces strict serialization across all hosts                                                                                                                      |
 
 ## Testing
 
@@ -313,6 +315,10 @@ Tests are excluded from the TypeScript compilation via `tsconfig.build.json`
   - `simple-import-sort/exports: error`
   - `@typescript-eslint/unbound-method` off in `*.test.ts`
 - `scripts/` is ignored by ESLint.
+- **Formatting:** Prettier (`prettier`, `eslint-config-prettier`) with
+  `.prettierrc.json` and `.prettierignore`; run `npm run format` to format and
+  `npm run format:check` to verify. CI runs ESLint and Prettier as separate
+  `Lint` and `Format Check` jobs in the `Lint` stage.
 
 ## Coding Conventions
 
@@ -325,6 +331,7 @@ Tests are excluded from the TypeScript compilation via `tsconfig.build.json`
 - Enums for all string-based identifiers (bot modes, interactions,
   HTTP methods, LLM modalities, etc.)
 - Sorted imports enforced by ESLint
+- Formatting enforced by Prettier (`npm run format`)
 - Logger instances are created via `services.getLogger('ClassName')`
 
 ## Workflow Files

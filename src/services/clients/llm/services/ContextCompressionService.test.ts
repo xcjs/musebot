@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { IConfigurationService } from '../../../environment-settings/IConfigurationService.js';
 import { IBotServiceContainer } from '../../../IBotServiceContainer.js';
@@ -6,7 +13,10 @@ import { ILogger } from '../../../ILogger.js';
 import { ILlmClient } from '../ILlmClient.js';
 import { ContextMessage } from '../models/ContextMessage.js';
 import { ContextCompressionService } from './ContextCompressionService.js';
-import { IContextCompressionService, ITokenCountSample } from './IContextCompressionService.js';
+import {
+  IContextCompressionService,
+  ITokenCountSample,
+} from './IContextCompressionService.js';
 import { IContextMessageFactory } from './IContextMessageFactory.js';
 import { IContextService } from './IContextService.js';
 
@@ -20,7 +30,7 @@ function createMockLogger(): jest.Mocked<ILogger> {
     debug: jest.fn(),
     info: jest.fn(),
     warn: jest.fn(),
-    error: jest.fn()
+    error: jest.fn(),
   } as unknown as jest.Mocked<ILogger>;
 }
 
@@ -30,18 +40,28 @@ function createMockContextService(
 ): jest.Mocked<IContextService<unknown, unknown>> {
   return {
     addContext: jest.fn(),
-    getContextByServerId: jest.fn().mockReturnValue(getContextByChannelIdMessages),
-    getContextByChannelId: jest.fn().mockReturnValue(getContextByChannelIdMessages),
-    getContextByUserId: jest.fn().mockReturnValue(getContextByChannelIdMessages),
+    getContextByServerId: jest
+      .fn()
+      .mockReturnValue(getContextByChannelIdMessages),
+    getContextByChannelId: jest
+      .fn()
+      .mockReturnValue(getContextByChannelIdMessages),
+    getContextByUserId: jest
+      .fn()
+      .mockReturnValue(getContextByChannelIdMessages),
     clearContext: jest.fn(),
     getConversationMessages: jest.fn().mockReturnValue(conversationMessages),
-    replaceChannelContext: jest.fn()
+    replaceChannelContext: jest.fn(),
   } as unknown as jest.Mocked<IContextService<unknown, unknown>>;
 }
 
-function createMockConfigurationService(overrides: Partial<IConfigurationService> = {}): IConfigurationService {
+function createMockConfigurationService(
+  overrides: Partial<IConfigurationService> = {}
+): IConfigurationService {
   return {
-    llmHosts: [{ url: new URL('http://localhost:11434'), token: null, isLocal: null }],
+    llmHosts: [
+      { url: new URL('http://localhost:11434'), token: null, isLocal: null },
+    ],
     llmModels: ['test-model'],
     llmSystemPrompt: 'system',
     llmStreamsResponse: false,
@@ -49,46 +69,54 @@ function createMockConfigurationService(overrides: Partial<IConfigurationService
     llmTopK: 5,
     llmContextWindow: 4096,
     llmContextCompressionThreshold: 0.75,
-    ...overrides
+    ...overrides,
   } as IConfigurationService;
 }
 
-function createMockLlmClient(summaryContent: string = 'Summary text'): jest.Mocked<ILlmClient> {
+function createMockLlmClient(
+  summaryContent: string = 'Summary text'
+): jest.Mocked<ILlmClient> {
   return {
     sendMessage: jest.fn<() => Promise<unknown>>().mockResolvedValue({
       exchange: {
         request: {},
-        response: { message: { role: 'assistant', content: summaryContent } }
+        response: { message: { role: 'assistant', content: summaryContent } },
       },
-      data: []
+      data: [],
     }),
-    getContextWindow: jest.fn<() => Promise<number | null>>().mockResolvedValue(8192),
+    getContextWindow: jest
+      .fn<() => Promise<number | null>>()
+      .mockResolvedValue(8192),
     model: 'test-model',
-    host: new URL('http://localhost:11434')
+    host: new URL('http://localhost:11434'),
   } as unknown as jest.Mocked<ILlmClient>;
 }
 
-function createMockContextMessageFactory(): jest.Mocked<IContextMessageFactory<unknown, unknown>> {
+function createMockContextMessageFactory(): jest.Mocked<
+  IContextMessageFactory<unknown, unknown>
+> {
   return {
     fromSystemPrompt: jest.fn(),
     formatChatMessage: jest.fn(),
     fromChatMessage: jest.fn(),
     fromChatPrompt: jest.fn(),
     fromLlmMessage: jest.fn(),
-    fromSummary: jest.fn().mockImplementation((summary: string, channelId: string | null) => ({
-      messageId: null,
-      associatedMessageId: null,
-      userId: null,
-      associatedUserId: null,
-      channelId: channelId,
-      serverId: null,
-      timestamp: new Date(),
-      chatMessage: null,
-      llmMessage: { role: 'system', content: summary },
-      isReadOnly: false,
-      isPrivate: false,
-      isSummary: true
-    }))
+    fromSummary: jest
+      .fn()
+      .mockImplementation((summary: string, channelId: string | null) => ({
+        messageId: null,
+        associatedMessageId: null,
+        userId: null,
+        associatedUserId: null,
+        channelId: channelId,
+        serverId: null,
+        timestamp: new Date(),
+        chatMessage: null,
+        llmMessage: { role: 'system', content: summary },
+        isReadOnly: false,
+        isPrivate: false,
+        isSummary: true,
+      })),
   } as unknown as jest.Mocked<IContextMessageFactory<unknown, unknown>>;
 }
 
@@ -104,11 +132,15 @@ function createMockServices(
     getContextService: jest.fn().mockReturnValue(contextService),
     getContextMessageFactory: jest.fn().mockReturnValue(contextMessageFactory),
     llmClient,
-    getLogger: jest.fn().mockReturnValue(logger)
+    getLogger: jest.fn().mockReturnValue(logger),
   } as unknown as IBotServiceContainer;
 }
 
-function makeMessage(role: string, content: string, isSummary: boolean = false): ContextMessage<unknown, unknown> {
+function makeMessage(
+  role: string,
+  content: string,
+  isSummary: boolean = false
+): ContextMessage<unknown, unknown> {
   return {
     messageId: null,
     associatedMessageId: null,
@@ -121,15 +153,22 @@ function makeMessage(role: string, content: string, isSummary: boolean = false):
     llmMessage: { role, content },
     isReadOnly: false,
     isPrivate: false,
-    isSummary: isSummary
+    isSummary: isSummary,
   };
 }
 
 // Builds a message whose serialized form ("role: content\n") has the given
 // target token count under the default chars-per-token ratio.
-function makeMessageWithTokens(role: string, tokenCount: number, isSummary: boolean = false): ContextMessage<unknown, unknown> {
+function makeMessageWithTokens(
+  role: string,
+  tokenCount: number,
+  isSummary: boolean = false
+): ContextMessage<unknown, unknown> {
   const prefix: string = `${role}: `;
-  const targetChars: number = Math.max(1, Math.floor(tokenCount * DEFAULT_CHARS_PER_TOKEN) - prefix.length);
+  const targetChars: number = Math.max(
+    1,
+    Math.floor(tokenCount * DEFAULT_CHARS_PER_TOKEN) - prefix.length
+  );
   return makeMessage(role, 'x'.repeat(targetChars), isSummary);
 }
 
@@ -137,7 +176,9 @@ describe('ContextCompressionService', () => {
   let contextService: jest.Mocked<IContextService<unknown, unknown>>;
   let configurationService: IConfigurationService;
   let llmClient: jest.Mocked<ILlmClient>;
-  let contextMessageFactory: jest.Mocked<IContextMessageFactory<unknown, unknown>>;
+  let contextMessageFactory: jest.Mocked<
+    IContextMessageFactory<unknown, unknown>
+  >;
   let logger: jest.Mocked<ILogger>;
   let services: IBotServiceContainer;
   let compressionService: IContextCompressionService;
@@ -148,8 +189,17 @@ describe('ContextCompressionService', () => {
     configurationService = createMockConfigurationService();
     llmClient = createMockLlmClient();
     contextMessageFactory = createMockContextMessageFactory();
-    services = createMockServices(contextService, configurationService, llmClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, { role: string; content: string }>(services);
+    services = createMockServices(
+      contextService,
+      configurationService,
+      llmClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<
+      unknown,
+      { role: string; content: string }
+    >(services);
   });
 
   afterEach((): void => {
@@ -157,7 +207,10 @@ describe('ContextCompressionService', () => {
   });
 
   it('should not compress when token count is under the threshold', async (): Promise<void> => {
-    const messages = [makeMessageWithTokens('user', 2), makeMessageWithTokens('assistant', 2)];
+    const messages = [
+      makeMessageWithTokens('user', 2),
+      makeMessageWithTokens('assistant', 2),
+    ];
     contextService.getConversationMessages.mockReturnValue(messages);
 
     await compressionService.compressIfNeeded('channel1');
@@ -168,20 +221,30 @@ describe('ContextCompressionService', () => {
 
   it('should compress when token count exceeds the threshold', async (): Promise<void> => {
     // contextWindow 4096 * 0.75 = 3072 limit. Build messages totaling ~4000 tokens.
-    const messages = [makeMessageWithTokens('user', 2000), makeMessageWithTokens('assistant', 2000)];
+    const messages = [
+      makeMessageWithTokens('user', 2000),
+      makeMessageWithTokens('assistant', 2000),
+    ];
     contextService.getConversationMessages.mockReturnValue(messages);
 
     await compressionService.compressIfNeeded('channel1');
 
     expect(llmClient.sendMessage).toHaveBeenCalled();
-    expect(contextService.replaceChannelContext).toHaveBeenCalledWith('channel1', [expect.objectContaining({ isSummary: true })]);
+    expect(contextService.replaceChannelContext).toHaveBeenCalledWith(
+      'channel1',
+      [expect.objectContaining({ isSummary: true })]
+    );
   });
 
   it('should fold old summary into new summary', async (): Promise<void> => {
     const oldSummary = makeMessage('system', 'Old summary', true);
     const userMsg = makeMessageWithTokens('user', 2000);
     const assistantMsg = makeMessageWithTokens('assistant', 2000);
-    contextService.getConversationMessages.mockReturnValue([oldSummary, userMsg, assistantMsg]);
+    contextService.getConversationMessages.mockReturnValue([
+      oldSummary,
+      userMsg,
+      assistantMsg,
+    ]);
 
     await compressionService.compressIfNeeded('channel1');
 
@@ -189,13 +252,17 @@ describe('ContextCompressionService', () => {
     const reduceCall = allCalls[allCalls.length - 1];
     const context = reduceCall[1];
     const hasOldSummary = context.some(
-      (m: { role: string; content: string }) => m.role === 'system' && m.content.includes('Old summary')
+      (m: { role: string; content: string }) =>
+        m.role === 'system' && m.content.includes('Old summary')
     );
     expect(hasOldSummary).toBe(true);
   });
 
   it('should no-op when summarize fails', async (): Promise<void> => {
-    const messages = [makeMessageWithTokens('user', 2000), makeMessageWithTokens('assistant', 2000)];
+    const messages = [
+      makeMessageWithTokens('user', 2000),
+      makeMessageWithTokens('assistant', 2000),
+    ];
     contextService.getConversationMessages.mockReturnValue(messages);
     llmClient.sendMessage.mockRejectedValue(new Error('LLM error'));
 
@@ -206,9 +273,20 @@ describe('ContextCompressionService', () => {
   });
 
   it('should fall back to getContextWindow() when llmContextWindow config is null', async (): Promise<void> => {
-    configurationService = createMockConfigurationService({ llmContextWindow: null });
-    services = createMockServices(contextService, configurationService, llmClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, { role: string; content: string }>(services);
+    configurationService = createMockConfigurationService({
+      llmContextWindow: null,
+    });
+    services = createMockServices(
+      contextService,
+      configurationService,
+      llmClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<
+      unknown,
+      { role: string; content: string }
+    >(services);
 
     const messages = [makeMessage('user', 'hello')];
     contextService.getConversationMessages.mockReturnValue(messages);
@@ -220,10 +298,23 @@ describe('ContextCompressionService', () => {
   });
 
   it('should fall back to 4096 when getContextWindow() fails and config is null', async (): Promise<void> => {
-    configurationService = createMockConfigurationService({ llmContextWindow: null });
-    llmClient.getContextWindow.mockRejectedValue(new Error('context window probe failed'));
-    services = createMockServices(contextService, configurationService, llmClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, { role: string; content: string }>(services);
+    configurationService = createMockConfigurationService({
+      llmContextWindow: null,
+    });
+    llmClient.getContextWindow.mockRejectedValue(
+      new Error('context window probe failed')
+    );
+    services = createMockServices(
+      contextService,
+      configurationService,
+      llmClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<
+      unknown,
+      { role: string; content: string }
+    >(services);
 
     const messages = [makeMessage('user', 'hello')];
     contextService.getConversationMessages.mockReturnValue(messages);
@@ -234,9 +325,20 @@ describe('ContextCompressionService', () => {
   });
 
   it('should chunk and summarize when conversation exceeds context window', async (): Promise<void> => {
-    configurationService = createMockConfigurationService({ llmContextWindow: 100 });
-    services = createMockServices(contextService, configurationService, llmClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, { role: string; content: string }>(services);
+    configurationService = createMockConfigurationService({
+      llmContextWindow: 100,
+    });
+    services = createMockServices(
+      contextService,
+      configurationService,
+      llmClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<
+      unknown,
+      { role: string; content: string }
+    >(services);
 
     // 50 messages of 5 tokens each = ~250 tokens, well over window=100.
     const messages: ContextMessage<unknown, unknown>[] = [];
@@ -248,15 +350,33 @@ describe('ContextCompressionService', () => {
     await compressionService.compressIfNeeded('channel1');
 
     expect(llmClient.sendMessage).toHaveBeenCalled();
-    expect(contextService.replaceChannelContext).toHaveBeenCalledWith('channel1', [expect.objectContaining({ isSummary: true })]);
+    expect(contextService.replaceChannelContext).toHaveBeenCalledWith(
+      'channel1',
+      [expect.objectContaining({ isSummary: true })]
+    );
   });
 
   it('should preserve old summary when chunking conversation messages', async (): Promise<void> => {
-    configurationService = createMockConfigurationService({ llmContextWindow: 100 });
-    services = createMockServices(contextService, configurationService, llmClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, { role: string; content: string }>(services);
+    configurationService = createMockConfigurationService({
+      llmContextWindow: 100,
+    });
+    services = createMockServices(
+      contextService,
+      configurationService,
+      llmClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<
+      unknown,
+      { role: string; content: string }
+    >(services);
 
-    const oldSummary = makeMessage('system', 'Old summary of earlier conversation', true);
+    const oldSummary = makeMessage(
+      'system',
+      'Old summary of earlier conversation',
+      true
+    );
     const messages: ContextMessage<unknown, unknown>[] = [oldSummary];
     for (let i = 0; i < 50; i++) {
       messages.push(makeMessageWithTokens('user', 5));
@@ -284,11 +404,16 @@ describe('ContextCompressionService', () => {
       // Sample says those 400 chars = 100 prompt tokens → 4 chars/token.
       // With default already 4.0, no visible change, but this verifies
       // calibration runs without error and compression still works.
-      const sample: ITokenCountSample = { promptTokenCount: 100, responseTokenCount: 50 };
+      const sample: ITokenCountSample = {
+        promptTokenCount: 100,
+        responseTokenCount: 50,
+      };
 
       await compressionService.compressIfNeeded('channel1', sample);
 
-      expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining('calibrated'));
+      expect(logger.debug).toHaveBeenCalledWith(
+        expect.stringContaining('calibrated')
+      );
     });
 
     it('should adjust estimate after calibration with a different ratio', async (): Promise<void> => {
@@ -308,33 +433,49 @@ describe('ContextCompressionService', () => {
       const bigMessages = [makeMessage('user', bigContent)];
       contextService.getConversationMessages.mockReturnValue(bigMessages);
 
-      const sample: ITokenCountSample = { promptTokenCount: 10000, responseTokenCount: 100 };
+      const sample: ITokenCountSample = {
+        promptTokenCount: 10000,
+        responseTokenCount: 100,
+      };
 
       await compressionService.compressIfNeeded('channel1', sample);
 
       expect(llmClient.sendMessage).toHaveBeenCalled();
-      expect(contextService.replaceChannelContext).toHaveBeenCalledWith('channel1', [expect.objectContaining({ isSummary: true })]);
+      expect(contextService.replaceChannelContext).toHaveBeenCalledWith(
+        'channel1',
+        [expect.objectContaining({ isSummary: true })]
+      );
     });
 
     it('should skip calibration when no conversation messages exist', async (): Promise<void> => {
       contextService.getConversationMessages.mockReturnValue([]);
 
-      const sample: ITokenCountSample = { promptTokenCount: 100, responseTokenCount: 50 };
+      const sample: ITokenCountSample = {
+        promptTokenCount: 100,
+        responseTokenCount: 50,
+      };
 
       await compressionService.compressIfNeeded('channel1', sample);
 
-      expect(logger.debug).not.toHaveBeenCalledWith(expect.stringContaining('calibrated'));
+      expect(logger.debug).not.toHaveBeenCalledWith(
+        expect.stringContaining('calibrated')
+      );
     });
 
     it('should skip calibration when promptTokenCount is zero', async (): Promise<void> => {
       const messages = [makeMessage('user', 'hello')];
       contextService.getConversationMessages.mockReturnValue(messages);
 
-      const sample: ITokenCountSample = { promptTokenCount: 0, responseTokenCount: 0 };
+      const sample: ITokenCountSample = {
+        promptTokenCount: 0,
+        responseTokenCount: 0,
+      };
 
       await compressionService.compressIfNeeded('channel1', sample);
 
-      expect(logger.debug).not.toHaveBeenCalledWith(expect.stringContaining('calibrated'));
+      expect(logger.debug).not.toHaveBeenCalledWith(
+        expect.stringContaining('calibrated')
+      );
     });
   });
 });

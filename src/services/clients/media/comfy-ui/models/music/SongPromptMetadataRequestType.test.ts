@@ -6,9 +6,9 @@ describe('SongPromptMetadataRequestType', (): void => {
   const schema = songPromptMetadataRequestData.schema as {
     properties: {
       timeSignature: {
-        enum: number[]
-      }
-    }
+        enum: number[];
+      };
+    };
   };
 
   describe('timeSignature schema', (): void => {

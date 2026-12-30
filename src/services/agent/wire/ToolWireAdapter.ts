@@ -2,18 +2,15 @@
 // has no tool_choice — the system prompt drives dispatch, native `tools` and
 // streamed/non-streamed `tool_calls` drive the calls).
 //
-// Because Musebot's OpenAI-compatible replay convention keeps a flat
-// message list (no host-native tool-role history), the adapter shapes:
+// The adapter shapes:
 //  - buildToolWireDefinitions: the OpenAI `tools` array (function shape).
-//  - buildToolReplayMessages: an in-band assistant/user pair carrying the
-//    calls and their results (type-tagged JSON).
+//  - toLlmToolCalls: structured assistant tool-call records for replay.
 //  - createStreamedToolCallAssembler: folds streamed tool_calls fragments
 //    (Decision 83) into the same IToolCallRecord shape the non-streamed
 //    turn mapping produces.
 
-import { LlmRole } from '../../clients/llm/enums/LlmRole.js';
 import { ILlmToolDefinition } from '../../clients/llm/models/ILlmToolDefinition.js';
-import { LlmMessage } from '../../clients/llm/models/LlmMessage.js';
+import { LlmToolCall } from '../../clients/llm/models/LlmMessage.js';
 import { LlmStreamToolCall } from '../../clients/llm/models/LlmStreamToolCall.js';
 import { IAgentTool, IToolParameterProperty } from '../tools/IAgentTool.js';
 
@@ -21,6 +18,15 @@ export interface IToolCallRecord {
   name: string;
   arguments: Record<string, unknown>;
   id: string;
+  // Present when the raw arguments string could not be parsed as a JSON
+  // object. The dispatcher reports this to the model instead of running the
+  // tool with an empty argument object.
+  argumentError?: string;
+}
+
+export interface IParsedToolArguments {
+  value: Record<string, unknown>;
+  error: string | null;
 }
 
 // Reserved per-call escape flag (Decision 108 amendment): injected into every
@@ -28,57 +34,85 @@ export interface IToolCallRecord {
 // The engine strips the key before tool.execute sees the arguments.
 const PARSE_REFERENCES_PROPERTY: IToolParameterProperty = {
   type: 'boolean',
-  description: 'Set false to use the arguments verbatim: Mustache-style {{ mediaStore... }} / {{ scratchpad... }} tags are not resolved.'
+  description:
+    'Set false to use the arguments verbatim: Mustache-style {{ mediaStore... }} / {{ scratchpad... }} tags are not resolved.',
 };
 
-export function buildToolWireDefinitions(tools: IAgentTool[]): ILlmToolDefinition[] {
-  return tools.map(tool => {
+export function buildToolWireDefinitions(
+  tools: IAgentTool[]
+): ILlmToolDefinition[] {
+  return tools.map((tool) => {
     const parameters = tool.parameters;
-    const properties = parameters.properties['parse_references'] === undefined
-      ? { ...parameters.properties, parse_references: PARSE_REFERENCES_PROPERTY }
-      : parameters.properties;
+    const properties =
+      parameters.properties['parse_references'] === undefined
+        ? {
+            ...parameters.properties,
+            parse_references: PARSE_REFERENCES_PROPERTY,
+          }
+        : parameters.properties;
 
     return {
       type: 'function' as const,
       function: {
         name: tool.name,
         description: tool.description,
-        parameters: { ...parameters, properties }
-      }
+        parameters: { ...parameters, properties },
+      },
     };
   });
 }
 
-export function buildToolReplayMessages(toolCalls: IToolCallRecord[]): LlmMessage[] {
-  return [
-    {
-      role: LlmRole.User,
-      content: JSON.stringify({
-        type: 'tool_calls_dispatched',
-        calls: toolCalls.map(call => ({ id: call.id, tool: call.name, arguments: call.arguments }))
-      })
-    }
-  ];
+export function toLlmToolCalls(toolCalls: IToolCallRecord[]): LlmToolCall[] {
+  return toolCalls.map((call) => ({
+    id: call.id,
+    name: call.name,
+    arguments: call.arguments,
+  }));
 }
 
-// Parses a tool call's raw arguments string; malformed payloads collapse to
-// an empty object (tool implementations validate their own inputs).
-export function safeParseArguments(value: string | undefined): Record<string, unknown> {
-  if (value === undefined || value.length === 0) {
-    return {};
+// Parses a tool call's raw arguments string. The caller gets both the parsed
+// object fallback and an explicit error so the loop can report malformed
+// arguments to the model without executing the tool on an empty object.
+export function parseToolArguments(
+  value: string | undefined
+): IParsedToolArguments {
+  if (value === undefined || value.trim().length === 0) {
+    return { value: {}, error: null };
   }
 
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(value);
-
-    if (parsed !== null && typeof parsed === 'object') {
-      return parsed as Record<string, unknown>;
-    }
-
-    return {};
-  } catch {
-    return {};
+    parsed = JSON.parse(value);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'invalid JSON';
+    return {
+      value: {},
+      error: `Invalid JSON (${detail}). Re-issue the call with a valid JSON object matching the tool schema.`,
+    };
   }
+
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    const received =
+      parsed === null
+        ? 'null'
+        : Array.isArray(parsed)
+          ? 'an array'
+          : typeof parsed;
+    return {
+      value: {},
+      error: `Expected a JSON object, received ${received}. Re-issue the call with a valid JSON object matching the tool schema.`,
+    };
+  }
+
+  return { value: parsed as Record<string, unknown>, error: null };
+}
+
+// Backwards-compatible object-only view of parseToolArguments. Prefer
+// parseToolArguments when the caller needs to surface malformed input.
+export function safeParseArguments(
+  value: string | undefined
+): Record<string, unknown> {
+  return parseToolArguments(value).value;
 }
 
 // Folds streamed tool_call fragments (delta.tool_calls) into complete calls.
@@ -91,7 +125,10 @@ export function createStreamedToolCallAssembler(): {
   accept: (toolCalls: LlmStreamToolCall[] | undefined) => void;
   materialize: () => IToolCallRecord[];
 } {
-  const callsByIndex = new Map<number, { id: string | undefined; name: string | undefined; arguments: string }>();
+  const callsByIndex = new Map<
+    number,
+    { id: string | undefined; name: string | undefined; arguments: string }
+  >();
 
   return {
     accept: (toolCalls: LlmStreamToolCall[] | undefined): void => {
@@ -100,7 +137,11 @@ export function createStreamedToolCallAssembler(): {
       }
 
       for (const fragment of toolCalls) {
-        const entry = callsByIndex.get(fragment.index) ?? { id: undefined, name: undefined, arguments: '' };
+        const entry = callsByIndex.get(fragment.index) ?? {
+          id: undefined,
+          name: undefined,
+          arguments: '',
+        };
 
         if (entry.id === undefined && fragment.id !== undefined) {
           entry.id = fragment.id;
@@ -120,13 +161,17 @@ export function createStreamedToolCallAssembler(): {
     materialize: (): IToolCallRecord[] => {
       return [...callsByIndex.entries()]
         .sort((left, right) => left[0] - right[0])
-        .map(([index, entry]) => ({
-          id: entry.id ?? `call_${index}`,
-          name: entry.name ?? '',
-          arguments: safeParseArguments(entry.arguments)
-        }))
-        .filter(call => call.name.length > 0);
-    }
+        .map(([index, entry]) => {
+          const parsed = parseToolArguments(entry.arguments);
+          return {
+            id: entry.id ?? `call_${index}`,
+            name: entry.name ?? '',
+            arguments: parsed.value,
+            ...(parsed.error !== null ? { argumentError: parsed.error } : {}),
+          };
+        })
+        .filter((call) => call.name.length > 0);
+    },
   };
 }
 

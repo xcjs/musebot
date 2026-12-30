@@ -3,7 +3,7 @@
 import { BotInteraction } from '../../../../../../enums/BotInteraction.js';
 import { IHttpExchange } from '../../../../../../models/IHttpExchange.js';
 import { SupportedFeature } from '../../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../IBotServiceContainer.js';
 import { ITaskQueue } from '../../../../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../../../../tasks/models/BaseTask.js';
 import { LLM_TEMPERATURE_DEFAULT } from '../../../../llm/constants/LlmConstants.js';
@@ -22,7 +22,7 @@ export class ExpandPromptMutator implements IWorkflowMutator {
     return [
       SupportedFeature.Txt2Audio,
       SupportedFeature.Txt2Img,
-      SupportedFeature.Txt2Vid
+      SupportedFeature.Txt2Vid,
     ];
   }
 
@@ -46,33 +46,50 @@ export class ExpandPromptMutator implements IWorkflowMutator {
     this.#taskQueue = services.taskQueue;
   }
 
-  async mutate(renderRequest: SerializableRenderRequest,
+  async mutate(
+    renderRequest: SerializableRenderRequest,
     interaction: ButtonInteraction,
-    workflow: IWorkflow): Promise<SerializableRenderRequest> {
-    const mutatedRequest = SerializableRenderRequest.fromSerializableRenderRequest(renderRequest);
+    workflow: IWorkflow
+  ): Promise<SerializableRenderRequest> {
+    const mutatedRequest =
+      SerializableRenderRequest.fromSerializableRenderRequest(renderRequest);
     mutatedRequest.workflow = workflow.name;
 
-    if(mutatedRequest.prompt === null) {
-      throw new Error('The prompt could be expanded because no original prompt was found.');
+    if (mutatedRequest.prompt === null) {
+      throw new Error(
+        'The prompt could be expanded because no original prompt was found.'
+      );
     }
 
-    mutatedRequest.prompt = await this.#getExpandedPrompt(mutatedRequest.prompt, workflow.type);
+    mutatedRequest.prompt = await this.#getExpandedPrompt(
+      mutatedRequest.prompt,
+      workflow.type
+    );
 
     // eslint-disable-next-line @typescript-eslint/no-base-to-string
-    this.#contentMessage = `${interaction.member?.user.toString() || 'You'} expanded the detail in \`${renderRequest.prompt }\``
+    this.#contentMessage = `${interaction.member?.user.toString() || 'You'} expanded the detail in \`${renderRequest.prompt}\``;
 
     return await Promise.resolve(mutatedRequest);
   }
 
-  async #getExpandedPrompt(prompt: string, feature: SupportedFeature): Promise<string> {
+  async #getExpandedPrompt(
+    prompt: string,
+    feature: SupportedFeature
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
-      prompt = `The following is a prompt used to generate a piece of media from ${feature} ` +
+      prompt =
+        `The following is a prompt used to generate a piece of media from ${feature} ` +
         ` - expand it with meticulous detail to generate better results: ${prompt}`;
 
-      const task = this.#services.getLlmGenerateTask(prompt, LLM_TEMPERATURE_DEFAULT);
+      const task = this.#services.getLlmGenerateTask(
+        prompt,
+        LLM_TEMPERATURE_DEFAULT
+      );
       task.isChild = true;
 
-      const callback = (payload: IHttpExchange<ILlmRequest, LlmGenerateResult>): void => {
+      const callback = (
+        payload: IHttpExchange<ILlmRequest, LlmGenerateResult>
+      ): void => {
         resolve(payload.response.content);
       };
 

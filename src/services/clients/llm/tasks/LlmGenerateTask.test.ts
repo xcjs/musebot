@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { TaskQueueStrategy } from '../../../../enums/TaskQueueStrategy.js';
 import { IHttpExchange } from '../../../../models/IHttpExchange.js';
@@ -26,13 +33,17 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockFeatureService(hasMediaFeatures: boolean): jest.Mocked<IFeatureService> {
+function createMockFeatureService(
+  hasMediaFeatures: boolean
+): jest.Mocked<IFeatureService> {
   return {
     hasFeature: jest.fn(() => hasMediaFeatures),
   } as unknown as jest.Mocked<IFeatureService>;
 }
 
-function createMockComfyUiClient(freeResult: boolean): jest.Mocked<ComfyUiClient> {
+function createMockComfyUiClient(
+  freeResult: boolean
+): jest.Mocked<ComfyUiClient> {
   return {
     host: new URL('http://localhost:8188'),
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(freeResult),
@@ -42,12 +53,20 @@ function createMockComfyUiClient(freeResult: boolean): jest.Mocked<ComfyUiClient
   } as unknown as jest.Mocked<ComfyUiClient>;
 }
 
-function createMockLlmClient(generateResponse?: IHttpExchange<ILlmRequest, LlmGenerateResult>): jest.Mocked<ILlmClient> {
+function createMockLlmClient(
+  generateResponse?: IHttpExchange<ILlmRequest, LlmGenerateResult>
+): jest.Mocked<ILlmClient> {
   return {
     host: new URL('http://localhost:11434'),
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(true),
-    generate: jest.fn<() => Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>>()
-      .mockResolvedValue(generateResponse ?? { request: {} as ILlmRequest, response: { content: 'test response' } as LlmGenerateResult }),
+    generate: jest
+      .fn<() => Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>>()
+      .mockResolvedValue(
+        generateResponse ?? {
+          request: {} as ILlmRequest,
+          response: { content: 'test response' } as LlmGenerateResult,
+        }
+      ),
     generateStructured: jest.fn(),
     sendMessage: jest.fn(),
     sendMessageAndGetStream: jest.fn(),
@@ -74,9 +93,12 @@ function createMockServices(
     workflowService: null as never,
     webContentService: null as never,
     llmHostFlavorRegistry: null as never,
-    parallelizationStrategy: { getTaskChannel: jest.fn(() => 'test') } as unknown as IParallelizationStrategy,
+    parallelizationStrategy: {
+      getTaskChannel: jest.fn(() => 'test'),
+    } as unknown as IParallelizationStrategy,
     getLogger: jest.fn(() => logger),
-    getTaskChannelPostProcessor: (() => null as never) as unknown as () => ITaskChannelPostProcessor,
+    getTaskChannelPostProcessor: (() =>
+      null as never) as unknown as () => ITaskChannelPostProcessor,
     getContextMessageFactory: () => null as never,
     getContextService: () => null as never,
     getContextCompressionService: () => null as never,
@@ -97,12 +119,17 @@ function createMockServices(
     llmReplyService: null as never,
     llmStreamingReplyService: null as never,
     actionRowBuilderFactory: null as never,
-    getChatMessageFilters: () => [], getInputChatMessageFilters: () => [],
-    getChatMessageFactory: () => null as never, getLlmChatMessageFactory: () => null as never, getMemoryService: () => null as never,
+    getChatMessageFilters: () => [],
+    getInputChatMessageFilters: () => [],
+    getChatMessageFactory: () => null as never,
+    getLlmChatMessageFactory: () => null as never,
+    getMemoryService: () => null as never,
   };
 }
 
-function createMockConfig(overrides: Partial<IConfigurationService> = {}): IConfigurationService {
+function createMockConfig(
+  overrides: Partial<IConfigurationService> = {}
+): IConfigurationService {
   return {
     taskQueueStrategy: TaskQueueStrategy.Parallel,
     maxTaskAttempts: 3,
@@ -126,7 +153,13 @@ describe('LlmGenerateTask', () => {
     mockLlmClient = createMockLlmClient();
 
     task = new LlmGenerateTask(
-      createMockServices(mockConfig, mockLogger, mockFeatureService, mockComfyUiClient, mockLlmClient),
+      createMockServices(
+        mockConfig,
+        mockLogger,
+        mockFeatureService,
+        mockComfyUiClient,
+        mockLlmClient
+      ),
       'test prompt',
       0.5
     );
@@ -145,13 +178,22 @@ describe('LlmGenerateTask', () => {
 
     it('should call llmClient.generate() with undefined temperature when not provided', async (): Promise<void> => {
       task = new LlmGenerateTask(
-        createMockServices(mockConfig, mockLogger, mockFeatureService, mockComfyUiClient, mockLlmClient),
+        createMockServices(
+          mockConfig,
+          mockLogger,
+          mockFeatureService,
+          mockComfyUiClient,
+          mockLlmClient
+        ),
         'test prompt'
       );
 
       await task.process();
 
-      expect(mockLlmClient.generate).toHaveBeenCalledWith('test prompt', undefined);
+      expect(mockLlmClient.generate).toHaveBeenCalledWith(
+        'test prompt',
+        undefined
+      );
     });
   });
 
@@ -161,7 +203,10 @@ describe('LlmGenerateTask', () => {
 
       task.taskStatus = TaskStatus.Successful;
 
-      const onSuccess = jest.fn<(payload: IHttpExchange<ILlmRequest, LlmGenerateResult>) => void>();
+      const onSuccess =
+        jest.fn<
+          (payload: IHttpExchange<ILlmRequest, LlmGenerateResult>) => void
+        >();
       task.onSuccess = onSuccess;
 
       await task.postProcess();
@@ -173,7 +218,10 @@ describe('LlmGenerateTask', () => {
     it('should not invoke onSuccess when taskStatus is Successful but exchange is null', async (): Promise<void> => {
       task.taskStatus = TaskStatus.Successful;
 
-      const onSuccess = jest.fn<(payload: IHttpExchange<ILlmRequest, LlmGenerateResult>) => void>();
+      const onSuccess =
+        jest.fn<
+          (payload: IHttpExchange<ILlmRequest, LlmGenerateResult>) => void
+        >();
       task.onSuccess = onSuccess;
 
       await task.postProcess();
@@ -210,11 +258,16 @@ describe('LlmGenerateTask', () => {
 
       expect(onFailure).toHaveBeenCalledTimes(1);
       expect(onFailure.mock.calls[0][0]).toBeInstanceOf(Error);
-      expect(onFailure.mock.calls[0][0].message).toBe('Task died without a captured error.');
+      expect(onFailure.mock.calls[0][0].message).toBe(
+        'Task died without a captured error.'
+      );
     });
 
     it('should not invoke onSuccess or onFailure when taskStatus is Idle', async (): Promise<void> => {
-      const onSuccess = jest.fn<(payload: IHttpExchange<ILlmRequest, LlmGenerateResult>) => void>();
+      const onSuccess =
+        jest.fn<
+          (payload: IHttpExchange<ILlmRequest, LlmGenerateResult>) => void
+        >();
       const onFailure = jest.fn<(error: Error) => void>();
       task.onSuccess = onSuccess;
       task.onFailure = onFailure;

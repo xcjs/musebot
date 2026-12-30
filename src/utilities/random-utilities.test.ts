@@ -89,11 +89,11 @@ describe('random-utilities', () => {
     it('should return different values over multiple calls', () => {
       const arr = [1, 2, 3, 4, 5];
       const results = new Set<number>();
-      
+
       for (let i = 0; i < 100; i++) {
         results.add(getRandomArrayEntry(arr));
       }
-      
+
       // With 100 calls on a 5-element array, we should see multiple different values
       expect(results.size).toBeGreaterThan(1);
     });

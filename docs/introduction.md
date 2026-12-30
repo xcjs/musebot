@@ -8,13 +8,13 @@ Musebot is a powerful, self-hosted Discord bot that acts as a bridge to
 generative AI systems. It transforms your Discord server into an interactive
 platform for three distinct modes of creativity:
 
-* **Chat Function** leverages large language models via any
+- **Chat Function** leverages large language models via any
   OpenAI-compatible provider (e.g., [Ollama](https://ollama.com/)) for
   context-aware conversations, with optional **long-term memory**, **vision
   image interpretation**, and **web link content extraction**.
-* **Media Function** connects to SwarmUI or ComfyUI to generate images, video,
+- **Media Function** connects to SwarmUI or ComfyUI to generate images, video,
   music, and other media from text or image prompts.
-* **Agent Function** turns the bot into a tool-calling agent that plans across
+- **Agent Function** turns the bot into a tool-calling agent that plans across
   multiple steps — reading channels, researching the web, using skills, and
   rendering through ComfyUI — with each response in its own Discord thread.
   See [Agent Mode](agent/01-agent-mode.md).
@@ -41,27 +41,28 @@ and/or **SwarmUI/ComfyUI** for media generation.
 Before installing Musebot, ensure you have one of the following AI backends
 running:
 
-* **For Chat Functionality:** Install and run an
+- **For Chat Functionality:** Install and run an
   OpenAI-compatible LLM server — [Ollama](https://ollama.com/) is the easiest
   option (see [LLM Providers](chat/01-llm.md) for the full provider matrix).
   Download a model, for example:
 
-    ```bash
-    ollama pull gemma4:12b
-    ```
+  ```bash
+  ollama pull gemma4:12b
+  ```
 
-    Your LLM instance should be running on `http://localhost:11434/` (or a
-    known IP address).
-* **For Media Functionality:** Install and run
+  Your LLM instance should be running on `http://localhost:11434/` (or a
+  known IP address).
+
+- **For Media Functionality:** Install and run
   [SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI).
-  * Ensure the ComfyUI backend is accessible at
+  - Ensure the ComfyUI backend is accessible at
     `http://localhost:7801/ComfyBackendDirect`.
-  * (Optional but helpful) Install Musebot's recommended custom nodes (detailed
-    in the [full SwarmUI integration guide](integrations/swarm-ui.md)).
-* **For Both:** Musebot can offer multimodal functionality if both the above
+  - (Optional but helpful) Install Musebot's recommended custom nodes (detailed
+    in the [full SwarmUI integration guide](media/01-swarm-ui.md)).
+- **For Both:** Musebot can offer multimodal functionality if both the above
   solutions are available and configured. You will still select media, chat,
   or agent functionality.
-* **For Agent Functionality:** Agent mode reuses the chat-mode LLM setup
+- **For Agent Functionality:** Agent mode reuses the chat-mode LLM setup
   (a tool-capable model is required) and the ComfyUI setup when present. See
   [Agent Mode](agent/01-agent-mode.md) for requirements and settings.
 
@@ -88,9 +89,9 @@ See the [Configuration](musebot/02-configuration.md) reference for all options.
   "bots": [
     {
       "botId": "bot-1",
-      "mode": "chat"
-    }
-  ]
+      "mode": "chat",
+    },
+  ],
 }
 ```
 
@@ -99,46 +100,46 @@ Set `mode` to `"chat"` for LLM chat, `"media"` for media generation, or
 
 #### 2. Discord Setup
 
-* Register your bot in the
+- Register your bot in the
   [Discord Developer Portal](https://discord.com/developers/applications).
-* Copy your bot's token and set:
+- Copy your bot's token and set:
 
-    ```jsonc
-    "discord": {
-      "token": "your_bot_token_here"
-    }
-    ```
+  ```jsonc
+  "discord": {
+    "token": "your_bot_token_here"
+  }
+  ```
 
 #### 3. Configure Your Integration
 
-* **For `mode: "chat"`:**
+- **For `mode: "chat"`:**
 
-    ```jsonc
-    "llm": {
-      "hosts": [{ "url": "http://localhost:11434/v1" }],
-      "models": ["gemma4:12b"]
-    }
-    ```
+  ```jsonc
+  "llm": {
+    "hosts": [{ "url": "http://localhost:11434/v1" }],
+    "models": ["gemma4:12b"]
+  }
+  ```
 
-    For optional **long-term memory**, add an embedding model:
+  For optional **long-term memory**, add an embedding model:
 
-    ```jsonc
-    "llm": {
-      "hosts": [{ "url": "http://localhost:11434/v1" }],
-      "models": ["gemma4:12b"],
-      "embeddingModel": "nomic-embed-text"
-    }
-    ```
+  ```jsonc
+  "llm": {
+    "hosts": [{ "url": "http://localhost:11434/v1" }],
+    "models": ["gemma4:12b"],
+    "embeddingModel": "nomic-embed-text"
+  }
+  ```
 
-* **For `mode: "media"`:**
+- **For `mode: "media"`:**
 
-    ```jsonc
-    "comfyUi": {
-      "hosts": ["http://localhost:7801/ComfyBackendDirect"]
-    }
-    ```
+  ```jsonc
+  "comfyUi": {
+    "hosts": ["http://localhost:7801/ComfyBackendDirect"]
+  }
+  ```
 
-* **For `mode: "agent"`:** reuse the `llm` block shown for `mode: "chat"` with
+- **For `mode: "agent"`:** reuse the `llm` block shown for `mode: "chat"` with
   a tool-capable model (and add the `comfyUi` block if you want media
   generation). See [Agent Mode](agent/01-agent-mode.md) for the full tool set
   and agent settings.
@@ -156,12 +157,12 @@ chmod +x musebot-linux-x86_64
 
 ##### Windows
 
-* Double-click `musebot-win-x86_64.exe` or run it from PowerShell or the
+- Double-click `musebot-win-x86_64.exe` or run it from PowerShell or the
   Command Prompt.
 
 ##### Docker
 
-* See the full documentation for the `docker-compose.yml` example.
+- See the full documentation for the `docker-compose.yml` example.
 
 ---
 

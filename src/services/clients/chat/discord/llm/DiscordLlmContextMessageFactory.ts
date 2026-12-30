@@ -1,13 +1,16 @@
 ﻿import { Message as DiscordMessage } from 'discord.js';
 
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { LlmRole } from '../../../llm/enums/LlmRole.js';
 import { ContextMessage } from '../../../llm/models/ContextMessage.js';
 import { LlmMessage } from '../../../llm/models/LlmMessage.js';
 import { IContextMessageFactory } from '../../../llm/services/IContextMessageFactory.js';
 import { ILlmChatMessageFactory } from '../../../llm/services/ILlmChatMessageFactory.js';
 
-export class DiscordLlmContextMessageFactory implements IContextMessageFactory<DiscordMessage, LlmMessage> {
+export class DiscordLlmContextMessageFactory implements IContextMessageFactory<
+  DiscordMessage,
+  LlmMessage
+> {
   #llmChatMessageFactory: ILlmChatMessageFactory<DiscordMessage>;
 
   constructor(services: IBotServiceContainer) {
@@ -18,10 +21,14 @@ export class DiscordLlmContextMessageFactory implements IContextMessageFactory<D
     return JSON.stringify(this.#llmChatMessageFactory.create(chatMessage));
   }
 
-  fromSystemPrompt(prompt: string, channelId: string | null, isReadOnly = true): ContextMessage<DiscordMessage, LlmMessage> {
+  fromSystemPrompt(
+    prompt: string,
+    channelId: string | null,
+    isReadOnly = true
+  ): ContextMessage<DiscordMessage, LlmMessage> {
     const llmMessage: LlmMessage = {
       role: LlmRole.System,
-      content: prompt
+      content: prompt,
     };
 
     return {
@@ -36,15 +43,17 @@ export class DiscordLlmContextMessageFactory implements IContextMessageFactory<D
       llmMessage: llmMessage,
       isReadOnly: isReadOnly,
       isPrivate: false,
-      isSummary: false
+      isSummary: false,
     };
   }
 
-  fromChatMessage(chatMessage: DiscordMessage): ContextMessage<DiscordMessage, LlmMessage> {
+  fromChatMessage(
+    chatMessage: DiscordMessage
+  ): ContextMessage<DiscordMessage, LlmMessage> {
     const llmMessage: LlmMessage = {
       role: LlmRole.User,
-      content: this.formatChatMessage(chatMessage)
-    }
+      content: this.formatChatMessage(chatMessage),
+    };
 
     return {
       messageId: chatMessage.id,
@@ -58,18 +67,20 @@ export class DiscordLlmContextMessageFactory implements IContextMessageFactory<D
       llmMessage: llmMessage,
       isReadOnly: false,
       isPrivate: chatMessage.guildId === null,
-      isSummary: false
+      isSummary: false,
     };
   }
 
-  fromChatPrompt(prompt: string,
+  fromChatPrompt(
+    prompt: string,
     userId: string,
     serverId: string | null,
     channelId: string | null,
-    associatedMessageId: string | null): ContextMessage<DiscordMessage, LlmMessage> {
+    associatedMessageId: string | null
+  ): ContextMessage<DiscordMessage, LlmMessage> {
     const llmMessage: LlmMessage = {
       role: LlmRole.Assistant,
-      content: prompt
+      content: prompt,
     };
 
     return {
@@ -84,15 +95,17 @@ export class DiscordLlmContextMessageFactory implements IContextMessageFactory<D
       llmMessage: llmMessage,
       isReadOnly: false,
       isPrivate: serverId === null,
-      isSummary: false
+      isSummary: false,
     };
   }
 
-  fromLlmMessage(llmMessage: LlmMessage,
+  fromLlmMessage(
+    llmMessage: LlmMessage,
     associatedUserId: string | null,
     serverId: string | null,
     channelId: string | null,
-    associatedMessageId: string | null): ContextMessage<DiscordMessage, LlmMessage> {
+    associatedMessageId: string | null
+  ): ContextMessage<DiscordMessage, LlmMessage> {
     return {
       messageId: null,
       associatedMessageId,
@@ -105,14 +118,17 @@ export class DiscordLlmContextMessageFactory implements IContextMessageFactory<D
       llmMessage,
       isReadOnly: false,
       isPrivate: serverId === null,
-      isSummary: false
+      isSummary: false,
     };
   }
 
-  fromSummary(summary: string, channelId: string | null): ContextMessage<DiscordMessage, LlmMessage> {
+  fromSummary(
+    summary: string,
+    channelId: string | null
+  ): ContextMessage<DiscordMessage, LlmMessage> {
     const llmMessage: LlmMessage = {
       role: LlmRole.System,
-      content: summary
+      content: summary,
     };
 
     return {
@@ -127,7 +143,7 @@ export class DiscordLlmContextMessageFactory implements IContextMessageFactory<D
       llmMessage: llmMessage,
       isReadOnly: false,
       isPrivate: false,
-      isSummary: true
+      isSummary: true,
     };
   }
 }

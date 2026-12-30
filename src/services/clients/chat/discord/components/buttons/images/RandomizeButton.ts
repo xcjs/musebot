@@ -2,7 +2,7 @@
 
 import { BotInteraction } from '../../../../../../../enums/BotInteraction.js';
 import { SupportedFeature } from '../../../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../../IBotServiceContainer.js';
 import { BaseComponent } from '../../BaseComponent.js';
 
 export class RandomizeButton extends BaseComponent<ButtonBuilder> {
@@ -11,9 +11,11 @@ export class RandomizeButton extends BaseComponent<ButtonBuilder> {
   }
 
   override get isSupported(): boolean {
-    return (this.featureService.hasFeature(SupportedFeature.Txt2Img)
-      || this.featureService.hasFeature(SupportedFeature.Txt2Vid))
-      && this.featureService.hasFeature(SupportedFeature.Txt2Txt);
+    return (
+      (this.featureService.hasFeature(SupportedFeature.Txt2Img) ||
+        this.featureService.hasFeature(SupportedFeature.Txt2Vid)) &&
+      this.featureService.hasFeature(SupportedFeature.Txt2Txt)
+    );
   }
 
   override get title(): string {
@@ -21,8 +23,10 @@ export class RandomizeButton extends BaseComponent<ButtonBuilder> {
   }
 
   override get helpText(): string {
-    return 'Generate a random story or description with a large language model and render the result as an image.'
-      + ' The result will not be related to the context of the previous image.';
+    return (
+      'Generate a random story or description with a large language model and render the result as an image.' +
+      ' The result will not be related to the context of the previous image.'
+    );
   }
 
   constructor(services: IBotServiceContainer) {

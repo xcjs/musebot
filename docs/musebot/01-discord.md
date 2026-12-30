@@ -26,6 +26,7 @@ Discord. This guide will walk you through each required menu and setting.
    click the `General Information` menu item/link.
 
    ![General Information Menu Item](../images/discord/menu-general-information.png)
+
 2. Name your application, add a profile image, and save your changes. Provide a
    description, tags, or other information if you want.
 3. Save your changes.
@@ -37,13 +38,16 @@ Discord. This guide will walk you through each required menu and setting.
 1. Click the `Installation` link in the left navigation menu.
 
    ![Installation Menu Item](../images/discord/menu-installation.png)
+
 2. Under `Installation Contexts`, make sure `User Install` is _not_ checked and
    `Guild Install` _is_ checked.
 
    ![Installation Contexts Section](../images/discord/installation-contexts.png)
+
 3. Make sure `Install Link` is set to `None`.
 
    ![Install Link Section](../images/discord/install-link.png)
+
 4. Save your changes.
 
    ![Save Changes Button](../images/discord/save-changes.png)
@@ -53,6 +57,7 @@ Discord. This guide will walk you through each required menu and setting.
 1. Click the `Bot` link in the left navigation menu.
 
    ![Bot Menu Item](../images/discord/menu-bot.png)
+
 2. Under the `Bot`, heading you can optionally set an icon and banner that will
    be displayed under your bot's Discord profile.
 3. You can also explicitly set your bot's username if you wish to do so under
@@ -61,20 +66,25 @@ Discord. This guide will walk you through each required menu and setting.
    `Reset Token` button. Copy the value and set it as `discord.token` in your
    `config.jsonc` file.
 
-    ![Reset Token Button](../images/discord/reset-token.png)
+   ![Reset Token Button](../images/discord/reset-token.png)
+
 5. It is recommended that unless you know what you're doing, disable the toggle
    titled `Public Bot`.
 
    ![Public Bot Section](../images/discord/public-bot.png)
+
 6. The `Presence Intent` toggle can be or remain disabled.
 
    ![Presence Intent Section](../images/discord/presence-intent.png)
+
 7. Enable the `Server Members Intent` toggle.
 
    ![Server Members Intent Section](../images/discord/server-members-intent.png)
+
 8. Enable the `Message Content Intent` toggle.
 
    ![Message Content Intent Section](../images/discord/message-content-intent.png)
+
 9. Save your changes.
 
    ![Save Changes Button](../images/discord/save-changes.png)
@@ -84,19 +94,20 @@ Discord. This guide will walk you through each required menu and setting.
 1. Click the `OAuth2` link in the left navigation menu.
 
    ![OAuth2 Menu Item](../images/discord/menu-oauth2.png)
+
 2. Under the `OAuth2 URL Generator` in the `Scopes` checklist, check `bot`
    and `applications.commands`. The `applications.commands` scope is required
    for Musebot to register its slash commands (e.g. `/memory` and `/restart`).
 3. In the `Bot Permissions` checklist, check the following checkboxes:
 
-    * View Channels
-    * Send Messages
-    * Send Messages in Threads
-    * Create Public Threads
-    * Read Message History
-    * Manage Messages
-    * Embed Links
-    * Attach Files
+   - View Channels
+   - Send Messages
+   - Send Messages in Threads
+   - Create Public Threads
+   - Read Message History
+   - Manage Messages
+   - Embed Links
+   - Attach Files
 
    `Create Public Threads` and `Send Messages in Threads` are used by agent
    mode's per-response threads: each agent-mode reply starts a thread on the
@@ -106,9 +117,10 @@ Discord. This guide will walk you through each required menu and setting.
    `Integration Type` should be set to `Guild Install`.
 
    ![OAuth2 URL Generator](../images/discord/oauth2-url-generator.png)
+
 4. Copy the generated link at the bottom of the page and paste it into a new
-    browser tab. You will be asked to login and/or confirm the bot and its
-    requested permissions.
+   browser tab. You will be asked to login and/or confirm the bot and its
+   requested permissions.
 
 ## Lookup Discord Channel IDs
 

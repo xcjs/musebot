@@ -2,6 +2,36 @@
 
 All notable changes to Musebot are documented in this file.
 
+## [11.1.0] — 2026-12-30
+
+### Added
+
+- **Persistent web index and non-HTML web extraction.** Added `web_index_add`, `web_index_read`, `web_index_list`, `web_index_search`, and `web_index_remove` tools backed by a bot-scoped SQLite index shared with long-term memory (`workflows/<botId>/txt2txt/memory.db`). `web_fetch`, `web_crawl`, `web_search`, chat link fetches, and explicit index adds populate it; JSON, XML/RSS/Atom feeds, and plain text are extracted alongside HTML; indexed page content reaches the model as fenced untrusted data rather than a system message.
+- **Agent context visibility and threshold compaction.** Added `context_status` and `context_compact`; before each LLM turn the agent compacts older large tool results and messages when usage reaches `llm.contextCompressionThreshold` of `maxContextChars` or the model context window, injecting a `context_compaction_reminder` envelope.
+- **Scoped user preference tools.** Added `skill_user_preferences_read` and `skill_user_preferences_update`, storing per-user preferences as `<userId>.md` in a single `user-preferences` skill store.
+- **Workflow search tool.** Added `comfyui_search_workflows` to recursively full-text search workflow JSON paths and contents with matching excerpts.
+- **Agent thinking indicator.** Streaming agent turns now show a `🧠 Thinking…` status line while waiting for model output, alongside the existing tool execution status.
+- **End-of-turn review prompt.** Agent turns are nudged to review reusable skills and user preferences at the end of a turn.
+
+### Changed
+
+- **Agent conversations are scoped to threads.** Each thread now owns its turn lock, job-event inbox and dispatch, job ownership and `taskqueue_list` results, scratchpad, and delivery-reminder tracking, while threads in the same parent channel continue to share the media store for remixing across conversations. Job settlements are delivered to the requesting thread only.
+- **Richer user lookup.** `chat_lookup_user` now returns avatar, display avatar, guild avatar, default avatar, banner, guild banner, display banner, and avatar decoration URLs for members and users, and member-search lines include avatar URLs.
+- **Structured tool-call replay.** Assistant tool calls are replayed with their structured call ids, and tool parsing rejects malformed/non-object arguments with actionable errors while suggesting the closest tool name for unknown calls.
+- **Formatting and CI.** Added Prettier (`npm run format`, `npm run format:check`), formatted the repository, and split the pipeline `Lint` stage into separate ESLint and Prettier checks.
+
+### Fixed
+
+- **Agent turn timeouts now stop typing and notify the user.** A timed-out agent turn clears the typing indicator and posts a timeout notice instead of leaving the indicator running.
+- **Model unloading happens at queue transitions.** Serial agent jobs and media tasks now transition models when the queue changes rather than in `preProcess`, avoiding model thrashing and stale unloads between queued jobs.
+- **Agent mode hides the chat action bar.** Agent-mode replies no longer render the chat-mode action buttons.
+- **Web content is fenced as untrusted data.** Web search/fetch/crawl context is delivered in untrusted code blocks rather than raw messages.
+- **Job events no longer leak across threads.** Settlement events are queued, dispatched, and acknowledged per originating conversation, so sibling threads do not consume each other's events or attach results to the wrong thread.
+
+### Documentation
+
+- **Agent Mode documentation split into focused pages.** The monolithic agent page was divided into overview, configuration, how-it-works, tool reference, and tool-chaining pages, with the tool reference maintained in alphabetical order.
+
 ## [11.0.5] — 2026-12-26
 
 ### Added
@@ -104,7 +134,7 @@ All notable changes to Musebot are documented in this file.
 ### Added
 
 - New `llm.timeoutMinutes` config (default `0` — wait indefinitely) capping how long Musebot waits for a non-streamed LLM response. The cap applies per request to the OpenAI-compatible client and the Ollama lifecycle probes and is resolved per bot at startup. Defaults keep the wait-for-the-response behavior; set a positive value (e.g. `10`) to bound runaway generations host-side. Previously the cap was hard-coded to "no timeout"; before that undici's ~300 s default applied, which aborted long reasoning-model generations (see Fixed below). Documented in `docs/musebot/02-configuration.md` and `docs/chat/01-llm.md`.
-- **Streaming reasoning view.** Streaming models that emit reasoning now show a "🤔 *Thinking…*" view while the model works: a fenced Markdown code block locked at a fixed height that holds the most recent reasoning as it streams — content grows downward into the box, then scrolls from the tail once reasoning exceeds the view — and is fully replaced by the answer once content starts flowing.
+- **Streaming reasoning view.** Streaming models that emit reasoning now show a "🤔 _Thinking…_" view while the model works: a fenced Markdown code block locked at a fixed height that holds the most recent reasoning as it streams — content grows downward into the box, then scrolls from the tail once reasoning exceeds the view — and is fully replaced by the answer once content starts flowing.
 - New `llm.reasoningViewLines` config (default `25`) controlling how many lines of reasoning stay visible in the streaming "Thinking…" view; set `0` to disable the reasoning display entirely (no edits are spent on it). Documented in `docs/musebot/02-configuration.md`.
 - LLM API error messages now include the provider's response body, so rejections (unknown model, bad auth, quota) show what the host actually returned.
 
@@ -165,7 +195,7 @@ All notable changes to Musebot are documented in this file.
 - `/memory remember` now acknowledges immediately ("I'll remember you.") and backfills in the background instead of blocking the slash-command interaction past its 15-minute token expiry
 - Passive memory storage now honors channel gating: DMs, disallowed channels, and (when configured) channels outside the allow-list are no longer stored
 - Multi-statement memory writes (store, re-embed, forget) are now transactional — a failed vector insert no longer leaves an orphaned row that permanently blocks re-storing that message
-- Embedding model switches now migrate memories from *any* previous model, not just the legacy empty-model marker; rows embedded under an older model no longer silently vanish from retrieval
+- Embedding model switches now migrate memories from _any_ previous model, not just the legacy empty-model marker; rows embedded under an older model no longer silently vanish from retrieval
 - Memories are embedded from the full serialized conversation message (speaker, channel, timestamps, attachments, and more) instead of only the raw message text; existing databases are automatically re-embedded in batches on startup, and legacy insertion-time `createdAt` values are repaired from the message's actual timestamp
 - Per-user message dedupe: the same Discord message can now be stored once per user during backfill (bot replies previously collided on a global unique index and were attributed to whichever user's backfill ran first)
 

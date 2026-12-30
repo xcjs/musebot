@@ -18,7 +18,7 @@ function makeContext(): IToolContext & { registry: Map<string, IMediaRecord> } {
     mediaRegistry: registry,
     scratchpad: new Map(),
     comfyUiJobs: [],
-    registry
+    registry,
   };
 }
 
@@ -37,10 +37,19 @@ describe('web_fetch binary mode', () => {
   it('downloads binary content into the media registry and returns a descriptor', async () => {
     const { registry, ...context } = makeContext();
     const body = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
-    makeFetch(new Response(body, { status: 200, headers: { 'content-type': 'image/png' } }));
+    makeFetch(
+      new Response(body, {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      })
+    );
 
-    const result = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/pictures/cat.png', binary: true }, context);
+    const result = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      { url: 'https://example.com/pictures/cat.png', binary: true },
+      context
+    );
 
     expect(result.ok).toBe(true);
     expect(result.content).toContain('media id: web-');
@@ -53,17 +62,31 @@ describe('web_fetch binary mode', () => {
     expect(record.filename).toBe('cat.png');
     expect(record.contentType).toBe('image/png');
     expect(record.bytes).toEqual(body);
-    expect(record.description).toContain('https://example.com/pictures/cat.png');
-    expect(record.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+    expect(record.description).toContain(
+      'https://example.com/pictures/cat.png'
+    );
+    expect(record.requestedBy).toEqual({
+      userId: 'user-1',
+      username: 'tester',
+    });
     expect(result.media).toHaveLength(1);
   });
 
   it('refuses HTML responses (use text mode instead)', async () => {
     const { registry, ...context } = makeContext();
-    makeFetch(new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    makeFetch(
+      new Response('<html></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      })
+    );
 
-    const result = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/page', binary: true }, context);
+    const result = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      { url: 'https://example.com/page', binary: true },
+      context
+    );
 
     expect(result.ok).toBe(false);
     expect(result.content).toContain('text/html');
@@ -72,10 +95,19 @@ describe('web_fetch binary mode', () => {
 
   it('refuses JSON responses (SPA catch-alls also answer with JSON)', async () => {
     const { registry, ...context } = makeContext();
-    makeFetch(new Response('{"error":"not found"}', { status: 200, headers: { 'content-type': 'application/json' } }));
+    makeFetch(
+      new Response('{"error":"not found"}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
 
-    const result = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/api', binary: true }, context);
+    const result = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      { url: 'https://example.com/api', binary: true },
+      context
+    );
 
     expect(result.ok).toBe(false);
     expect(registry.size).toBe(0);
@@ -83,13 +115,22 @@ describe('web_fetch binary mode', () => {
 
   it('refuses downloads over the per-file cap', async () => {
     const { registry, ...context } = makeContext();
-    makeFetch(new Response(Buffer.alloc(4), {
-      status: 200,
-      headers: { 'content-type': 'video/mp4', 'content-length': String(25 * 1024 * 1024) }
-    }));
+    makeFetch(
+      new Response(Buffer.alloc(4), {
+        status: 200,
+        headers: {
+          'content-type': 'video/mp4',
+          'content-length': String(25 * 1024 * 1024),
+        },
+      })
+    );
 
-    const result = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/movie.mp4', binary: true }, context);
+    const result = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      { url: 'https://example.com/movie.mp4', binary: true },
+      context
+    );
 
     expect(result.ok).toBe(false);
     expect(result.content).toContain('over the');
@@ -100,11 +141,70 @@ describe('web_fetch binary mode', () => {
     const { registry, ...context } = makeContext();
     makeFetch(new Response('nope', { status: 404 }));
 
-    const missing = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/cat.png', binary: true }, context);
+    const missing = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      { url: 'https://example.com/cat.png', binary: true },
+      context
+    );
     expect(missing.ok).toBe(false);
     expect(missing.content).toContain('404');
     expect(registry.size).toBe(0);
+  });
+});
+
+describe('web_fetch auto-indexing', () => {
+  it('indexes successful text fetches with source, channel, and user metadata', async () => {
+    const base = makeContext();
+    const indexPage = jest.fn();
+    const indexedContext = {
+      ...base,
+      services: { webIndexService: { indexPage } } as never,
+    };
+
+    await new WebFetchTool({
+      fetchContent: () =>
+        Promise.resolve({
+          url: 'https://example.com/page',
+          title: 'Example Page',
+          content: 'Readable body.',
+        }),
+    } as never).execute({ url: 'https://example.com/page' }, indexedContext);
+
+    expect(indexPage).toHaveBeenCalledWith({
+      url: 'https://example.com/page',
+      title: 'Example Page',
+      content: 'Readable body.',
+      source: 'web_fetch',
+      originChannelId: 'channel-1',
+      originUserId: 'user-1',
+    });
+  });
+
+  it('does not fail the fetch when index writes throw', async () => {
+    const base = makeContext();
+    const indexedContext = {
+      ...base,
+      services: {
+        webIndexService: {
+          indexPage: jest.fn(() => {
+            throw new Error('index unavailable');
+          }),
+        },
+      } as never,
+    };
+
+    const result = await new WebFetchTool({
+      fetchContent: () =>
+        Promise.resolve({
+          url: 'https://example.com/page',
+          title: 'Example Page',
+          content: 'Readable body.',
+        }),
+    } as never).execute({ url: 'https://example.com/page' }, indexedContext);
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toBe('Readable body.');
   });
 });
 
@@ -115,7 +215,10 @@ describe('web_fetch text mode (unchanged)', () => {
     global.fetch = fetchMock as unknown as typeof fetch;
 
     const result = await new WebFetchTool({
-      fetchContent: () => ({ url: 'https://example.com/page', content: 'Readable body.' })
+      fetchContent: () => ({
+        url: 'https://example.com/page',
+        content: 'Readable body.',
+      }),
     } as never).execute({ url: 'https://example.com/page' }, context);
 
     expect(result.ok).toBe(true);
@@ -129,7 +232,10 @@ describe('web_fetch text mode (unchanged)', () => {
     const longBody = `START${'x'.repeat(40000)}END`;
 
     const result = await new WebFetchTool({
-      fetchContent: () => ({ url: 'https://example.com/page', content: longBody })
+      fetchContent: () => ({
+        url: 'https://example.com/page',
+        content: longBody,
+      }),
     } as never).execute({ url: 'https://example.com/page' }, context);
 
     expect(result.ok).toBe(true);
@@ -148,29 +254,47 @@ describe('web_fetch Accept header (Decision 79)', () => {
   it('sends the agent-supplied Accept header in binary mode', async () => {
     const { registry, ...context } = makeContext();
     const fetchSpy = jest.spyOn(global, 'fetch');
-    fetchSpy.mockResolvedValue(new Response(Buffer.from([0x01]), {
-      status: 200,
-      headers: { 'content-type': 'image/webp' }
-    }));
+    fetchSpy.mockResolvedValue(
+      new Response(Buffer.from([0x01]), {
+        status: 200,
+        headers: { 'content-type': 'image/webp' },
+      })
+    );
 
-    const result = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/pictures/cat', binary: true, accept: 'image/webp, image/*' }, context);
+    const result = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      {
+        url: 'https://example.com/pictures/cat',
+        binary: true,
+        accept: 'image/webp, image/*',
+      },
+      context
+    );
 
     expect(result.ok).toBe(true);
-    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ headers: { 'Accept': 'image/webp, image/*' } });
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({
+      headers: { Accept: 'image/webp, image/*' },
+    });
     expect(registry.size).toBe(1);
   });
 
   it('omits the Accept header entirely when not supplied in binary mode', async () => {
     const { registry, ...context } = makeContext();
     const fetchSpy = jest.spyOn(global, 'fetch');
-    fetchSpy.mockResolvedValue(new Response(Buffer.from([0x01]), {
-      status: 200,
-      headers: { 'content-type': 'image/png' }
-    }));
+    fetchSpy.mockResolvedValue(
+      new Response(Buffer.from([0x01]), {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      })
+    );
 
-    const result = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/cat.png', binary: true }, context);
+    const result = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      { url: 'https://example.com/cat.png', binary: true },
+      context
+    );
 
     expect(result.ok).toBe(true);
     expect(fetchSpy.mock.calls[0]?.[1]).not.toHaveProperty('headers');
@@ -181,8 +305,16 @@ describe('web_fetch Accept header (Decision 79)', () => {
     const { registry, ...context } = makeContext();
     const { fetch: fetchMock } = makeInjectableFetch();
 
-    const result = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/cat.png', binary: true, accept: 'image/png\r\nX-Injected: yes' }, context);
+    const result = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      {
+        url: 'https://example.com/cat.png',
+        binary: true,
+        accept: 'image/png\r\nX-Injected: yes',
+      },
+      context
+    );
 
     expect(result.ok).toBe(false);
     expect(result.content).toContain('printable single-line');
@@ -194,8 +326,16 @@ describe('web_fetch Accept header (Decision 79)', () => {
     const { registry, ...context } = makeContext();
     const { fetch: fetchMock } = makeInjectableFetch();
 
-    const result = await new WebFetchTool({ fetchContent: () => null } as never)
-      .execute({ url: 'https://example.com/cat.png', binary: true, accept: 'a'.repeat(257) }, context);
+    const result = await new WebFetchTool({
+      fetchContent: () => null,
+    } as never).execute(
+      {
+        url: 'https://example.com/cat.png',
+        binary: true,
+        accept: 'a'.repeat(257),
+      },
+      context
+    );
 
     expect(result.ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -206,15 +346,82 @@ describe('web_fetch Accept header (Decision 79)', () => {
     const { registry, ...context } = makeContext();
     const fetchMock = jest.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
-    const fetchContentMock = jest.fn<(url: string, options?: unknown) => Promise<{ url: string; content: string } | null>>()
-      .mockResolvedValue({ url: 'https://example.com/page', content: 'Readable body.' });
+    const fetchContentMock = jest
+      .fn<
+        (
+          url: string,
+          options?: unknown
+        ) => Promise<{ url: string; content: string } | null>
+      >()
+      .mockResolvedValue({
+        url: 'https://example.com/page',
+        content: 'Readable body.',
+      });
 
-    const result = await new WebFetchTool({ fetchContent: fetchContentMock } as never)
-      .execute({ url: 'https://example.com/page', accept: 'text/html' }, context);
+    const result = await new WebFetchTool({
+      fetchContent: fetchContentMock,
+    } as never).execute(
+      { url: 'https://example.com/page', accept: 'text/html' },
+      context
+    );
 
     expect(result.ok).toBe(true);
-    expect(fetchContentMock).toHaveBeenCalledWith('https://example.com/page', { accept: 'text/html' });
+    expect(fetchContentMock).toHaveBeenCalledWith('https://example.com/page', {
+      accept: 'text/html',
+    });
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(registry.size).toBe(0);
+  });
+
+  it('returns the detailed failure reason from fetchResource', async () => {
+    const { registry, ...context } = makeContext();
+
+    const fetchResource = jest.fn(() =>
+      Promise.resolve({ ok: false, reason: 'HTTP 404' })
+    );
+    const result = await new WebFetchTool({ fetchResource } as never).execute(
+      { url: 'https://example.com/missing' },
+      context
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain('HTTP 404');
+    expect(registry.size).toBe(0);
+  });
+
+  it('fetches JSON and indexes the extracted text', async () => {
+    const { registry, ...context } = makeContext();
+    const indexPage = jest.fn();
+    const indexedContext = {
+      ...context,
+      services: { webIndexService: { indexPage } } as never,
+    };
+
+    const fetchResource = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        result: {
+          url: 'https://example.com/data.json',
+          title: 'Data Feed',
+          content: '{\n  "items": [\n    "alpha"\n  ]\n}',
+          format: 'json',
+        },
+      })
+    );
+    const result = await new WebFetchTool({ fetchResource } as never).execute(
+      { url: 'https://example.com/data.json' },
+      indexedContext
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('"items"');
+    expect(indexPage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://example.com/data.json',
+        title: 'Data Feed',
+        source: 'web_fetch',
+      })
+    );
     expect(registry.size).toBe(0);
   });
 });

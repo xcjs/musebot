@@ -1,7 +1,15 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { ChatInputCommandInteraction, Client as DiscordClient, GuildTextBasedChannel, Message as DiscordMessage } from 'discord.js';
+import {
+  ChatInputCommandInteraction,
+  Client as DiscordClient,
+  GuildTextBasedChannel,
+  Message as DiscordMessage,
+} from 'discord.js';
 
-import { createMockLogger, createMockServiceContainer } from '../../../../../test-utils/mockBotServiceContainer.js';
+import {
+  createMockLogger,
+  createMockServiceContainer,
+} from '../../../../../test-utils/mockBotServiceContainer.js';
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
 import { IFeatureService } from '../../../../features/IFeatureService.js';
 import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
@@ -31,24 +39,31 @@ function createFakeMessage(index: number): DiscordMessage {
   } as unknown as DiscordMessage;
 }
 
-type FetchMock = jest.Mock<(options: FetchOptions) => Promise<Map<string, DiscordMessage>>>;
+type FetchMock = jest.Mock<
+  (options: FetchOptions) => Promise<Map<string, DiscordMessage>>
+>;
 
-function createChannelWithMessages(messages: DiscordMessage[]): { channel: GuildTextBasedChannel; fetch: FetchMock } {
-  const fetch = jest.fn((options: FetchOptions): Promise<Map<string, DiscordMessage>> => {
-    const limit = options.limit ?? 50;
-    let candidates = messages;
-    const beforeId = options.before;
-    if (beforeId !== undefined) {
-      candidates = messages.filter((m) => m.id < beforeId);
-    } else {
-      const afterId = options.after;
-      if (afterId !== undefined) {
-        candidates = messages.filter((m) => m.id > afterId);
+function createChannelWithMessages(messages: DiscordMessage[]): {
+  channel: GuildTextBasedChannel;
+  fetch: FetchMock;
+} {
+  const fetch = jest.fn(
+    (options: FetchOptions): Promise<Map<string, DiscordMessage>> => {
+      const limit = options.limit ?? 50;
+      let candidates = messages;
+      const beforeId = options.before;
+      if (beforeId !== undefined) {
+        candidates = messages.filter((m) => m.id < beforeId);
+      } else {
+        const afterId = options.after;
+        if (afterId !== undefined) {
+          candidates = messages.filter((m) => m.id > afterId);
+        }
       }
+      const page = candidates.slice(-limit);
+      return Promise.resolve(new Map(page.map((m) => [m.id, m])));
     }
-    const page = candidates.slice(-limit);
-    return Promise.resolve(new Map(page.map((m) => [m.id, m])));
-  });
+  );
 
   const channel = {
     id: 'channel-1',
@@ -62,7 +77,9 @@ function createChannelWithMessages(messages: DiscordMessage[]): { channel: Guild
   return { channel, fetch };
 }
 
-function createClientWithChannel(channel: GuildTextBasedChannel): DiscordClient {
+function createClientWithChannel(
+  channel: GuildTextBasedChannel
+): DiscordClient {
   const guild = { channels: { cache: new Map([[channel.id, channel]]) } };
   return {
     user: { id: BOT_ID },
@@ -86,16 +103,27 @@ function createTestHarness(options: {
     setConsent: jest.fn(() => Promise.resolve()),
     isBackfillComplete: jest.fn(() => Promise.resolve(false)),
     markBackfillComplete: jest.fn(() => Promise.resolve()),
-    getIncompleteBackfillUserIds: jest.fn(() => Promise.resolve(options.incompleteBackfillUserIds)),
-    getAllConsentingUserIds: jest.fn(() => Promise.resolve(options.consentingUserIds)),
-    getLatestMemoryTimestamp: jest.fn(() => Promise.resolve(LATEST_MEMORY_TIMESTAMP)),
+    getIncompleteBackfillUserIds: jest.fn(() =>
+      Promise.resolve(options.incompleteBackfillUserIds)
+    ),
+    getAllConsentingUserIds: jest.fn(() =>
+      Promise.resolve(options.consentingUserIds)
+    ),
+    getLatestMemoryTimestamp: jest.fn(() =>
+      Promise.resolve(LATEST_MEMORY_TIMESTAMP)
+    ),
   } as unknown as IMemoryService;
 
   const featureService = {
-    hasFeature: jest.fn((feature: SupportedFeature): boolean => feature === SupportedFeature.LongTermMemory),
+    hasFeature: jest.fn(
+      (feature: SupportedFeature): boolean =>
+        feature === SupportedFeature.LongTermMemory
+    ),
   } as unknown as IFeatureService;
 
-  const create = jest.fn((message: DiscordMessage): { id: string } => ({ id: message.id }));
+  const create = jest.fn((message: DiscordMessage): { id: string } => ({
+    id: message.id,
+  }));
 
   const taskQueue = {
     add: jest.fn((task: { onSuccess?: () => void }): void => {
@@ -118,7 +146,10 @@ function createTestHarness(options: {
 
 describe('MemoryCommandHandler', () => {
   describe('#handleRemember ack-first flow', () => {
-    function createInteraction(): { interaction: ChatInputCommandInteraction; editReply: jest.Mock } {
+    function createInteraction(): {
+      interaction: ChatInputCommandInteraction;
+      editReply: jest.Mock;
+    } {
       const editReply = jest.fn((): Promise<unknown> => Promise.resolve());
       const interaction = {
         user: { id: USER_ID },
@@ -130,7 +161,10 @@ describe('MemoryCommandHandler', () => {
     }
 
     it("acknowledges with 'I'll remember you.' before starting the backfill", async () => {
-      const { services } = createTestHarness({ incompleteBackfillUserIds: [], consentingUserIds: [] });
+      const { services } = createTestHarness({
+        incompleteBackfillUserIds: [],
+        consentingUserIds: [],
+      });
       const memoryService = services.getMemoryService() as unknown as {
         hasConsent: jest.Mock;
         setConsent: jest.Mock;
@@ -143,13 +177,18 @@ describe('MemoryCommandHandler', () => {
       await handler.handle(interaction);
 
       expect(memoryService.setConsent).toHaveBeenCalledWith(USER_ID);
-      expect(editReply).toHaveBeenCalledWith(expect.stringContaining("I'll remember you."));
-      await new Promise(resolve => setImmediate(resolve));
+      expect(editReply).toHaveBeenCalledWith(
+        expect.stringContaining("I'll remember you.")
+      );
+      await new Promise((resolve) => setImmediate(resolve));
       expect(memoryService.markBackfillComplete).toHaveBeenCalledWith(USER_ID);
     });
 
     it('makes the acknowledgment before the backfill finishes and completes it in the background', async () => {
-      const { services } = createTestHarness({ incompleteBackfillUserIds: [], consentingUserIds: [] });
+      const { services } = createTestHarness({
+        incompleteBackfillUserIds: [],
+        consentingUserIds: [],
+      });
       const { interaction, editReply } = createInteraction();
 
       // 250-message channel: the fake fetch resolves immediately, so the old
@@ -166,14 +205,16 @@ describe('MemoryCommandHandler', () => {
         order.push('editReply');
         return Promise.resolve();
       });
-      memoryService.markBackfillComplete.mockImplementation((): Promise<void> => {
-        order.push('markBackfillComplete');
-        return Promise.resolve();
-      });
+      memoryService.markBackfillComplete.mockImplementation(
+        (): Promise<void> => {
+          order.push('markBackfillComplete');
+          return Promise.resolve();
+        }
+      );
 
       const handler = new MemoryCommandHandler(services);
       await handler.handle(interaction);
-      await new Promise(resolve => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
 
       expect(order[0]).toBe('editReply');
       expect(order[order.length - 1]).toBe('markBackfillComplete');
@@ -181,29 +222,43 @@ describe('MemoryCommandHandler', () => {
   });
 
   it('backfills every storable message in a channel with more than one page of history', async () => {
-    const messages = Array.from({ length: TOTAL_MESSAGES }, (_, i) => createFakeMessage(i + 1));
+    const messages = Array.from({ length: TOTAL_MESSAGES }, (_, i) =>
+      createFakeMessage(i + 1)
+    );
     const { channel } = createChannelWithMessages(messages);
-    const { services, create } = createTestHarness({ incompleteBackfillUserIds: [USER_ID], consentingUserIds: [] });
+    const { services, create } = createTestHarness({
+      incompleteBackfillUserIds: [USER_ID],
+      consentingUserIds: [],
+    });
     const client = createClientWithChannel(channel);
 
     const handler = new MemoryCommandHandler(services);
     await handler.resumeBackfills(client);
 
-    const storedMessageIds = create.mock.calls.map((args) => messageOf(args[0]));
+    const storedMessageIds = create.mock.calls.map((args) =>
+      messageOf(args[0])
+    );
     expect(storedMessageIds).toHaveLength(TOTAL_MESSAGES);
     expect(new Set(storedMessageIds).size).toBe(TOTAL_MESSAGES);
   });
 
   it('catches up every storable message newer than the latest stored memory, even beyond one page', async () => {
-    const messages = Array.from({ length: TOTAL_MESSAGES }, (_, i) => createFakeMessage(i + 1));
+    const messages = Array.from({ length: TOTAL_MESSAGES }, (_, i) =>
+      createFakeMessage(i + 1)
+    );
     const { channel } = createChannelWithMessages(messages);
-    const { services, create } = createTestHarness({ incompleteBackfillUserIds: [], consentingUserIds: [USER_ID] });
+    const { services, create } = createTestHarness({
+      incompleteBackfillUserIds: [],
+      consentingUserIds: [USER_ID],
+    });
     const client = createClientWithChannel(channel);
 
     const handler = new MemoryCommandHandler(services);
     await handler.resumeBackfills(client);
 
-    const storedMessageIds = create.mock.calls.map((args) => messageOf(args[0]));
+    const storedMessageIds = create.mock.calls.map((args) =>
+      messageOf(args[0])
+    );
     expect(storedMessageIds).toHaveLength(TOTAL_MESSAGES);
     expect(new Set(storedMessageIds).size).toBe(TOTAL_MESSAGES);
   });

@@ -1,15 +1,27 @@
-import { Readability } from '@mozilla/readability';
-import { parseHTML } from 'linkedom';
-
-import { guardedFetch } from '../../../../../utilities/network-utilities.js';
+import {
+  guardedFetch,
+  PrivateAddressError,
+} from '../../../../../utilities/network-utilities.js';
 import { ILogger } from '../../../../ILogger.js';
+import {
+  detectWebContentFormat,
+  extractWebContent,
+  isDeclaredBinaryContentType,
+  mimeTypeOf,
+  WebContentFormat,
+} from './web-content-extractor.js';
 
 const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
+const DEFAULT_ACCEPT =
+  'text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.9,text/plain;q=0.8,*/*;q=0.7';
+const MAX_WEB_CONTENT_BYTES = 2_000_000;
 
 export interface WebContentResult {
   readonly url: string;
   readonly title: string;
   readonly content: string;
+  readonly contentType?: string;
+  readonly format?: WebContentFormat;
 }
 
 // Optional per-call fetch options. `accept` overrides the hardcoded header
@@ -18,6 +30,19 @@ export interface WebContentResult {
 export interface WebContentFetchOptions {
   readonly accept?: string;
 }
+
+export interface WebContentFetchFailure {
+  readonly ok: false;
+  readonly reason: string;
+}
+
+export interface WebContentFetchSuccess {
+  readonly ok: true;
+  readonly result: WebContentResult;
+}
+
+export type WebContentFetchOutcome =
+  WebContentFetchSuccess | WebContentFetchFailure;
 
 export class WebContentService {
   readonly #logger: ILogger;
@@ -31,48 +56,101 @@ export class WebContentService {
     return matches ?? [];
   }
 
-  async fetchContent(url: string, options?: WebContentFetchOptions): Promise<WebContentResult | null> {
+  async fetchResource(
+    url: string,
+    options?: WebContentFetchOptions
+  ): Promise<WebContentFetchOutcome> {
     try {
       const response = await guardedFetch(url, {
         headers: {
-          'Accept': options?.accept ?? 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'User-Agent': 'Musebot/1.0 (+https://github.com/xcjs/musebot)'
+          Accept: options?.accept ?? DEFAULT_ACCEPT,
+          'User-Agent': 'Musebot/1.0 (+https://github.com/xcjs/musebot)',
         },
-        timeoutMilliseconds: 15000
+        timeoutMilliseconds: 15000,
       });
 
       if (!response.ok) {
-        this.#logger.warn(`fetchContent: ${url} returned HTTP ${response.status}.`);
-        return null;
+        this.#logger.warn(
+          `fetchResource: ${url} returned HTTP ${response.status}.`
+        );
+        return { ok: false, reason: `HTTP ${response.status}` };
       }
 
       const contentType = response.headers.get('content-type') ?? '';
-      if (!contentType.includes('text/html') && !contentType.includes('application/xhtml')) {
-        this.#logger.debug(`fetchContent: ${url} is not HTML (content-type: ${contentType}).`);
-        return null;
+      if (isDeclaredBinaryContentType(contentType)) {
+        const mime = mimeTypeOf(contentType);
+        this.#logger.debug(
+          `fetchResource: ${url} is a binary resource (content-type: ${mime}).`
+        );
+        return {
+          ok: false,
+          reason: `Unsupported content type: ${mime} (use binary=true to download it)`,
+        };
       }
 
-      const html = await response.text();
-      const { document } = parseHTML(html);
-      const reader = new Readability(document);
-      const article = reader.parse();
-
-      if (article === null) {
-        this.#logger.debug(`fetchContent: ${url} yielded no readable article.`);
-        return null;
+      const body = await this.#readBodyLimited(response, MAX_WEB_CONTENT_BYTES);
+      if (body === null) {
+        this.#logger.warn(
+          `fetchResource: ${url} exceeded the ${MAX_WEB_CONTENT_BYTES}-byte text limit.`
+        );
+        return {
+          ok: false,
+          reason: `Response exceeds the ${MAX_WEB_CONTENT_BYTES}-byte readable text limit`,
+        };
       }
 
-      this.#logger.info(`fetchContent: extracted ${article.textContent.length} chars from ${url}.`);
+      const format = detectWebContentFormat(contentType, body);
+      if (format === null) {
+        const mime = mimeTypeOf(contentType);
+        this.#logger.debug(
+          `fetchResource: ${url} has an unsupported content type (${mime || 'unknown'}).`
+        );
+        return {
+          ok: false,
+          reason:
+            mime.length > 0
+              ? `Unsupported content type: ${mime} (use binary=true to download it)`
+              : 'Unrecognized content type (use binary=true to download binary files)',
+        };
+      }
+
+      const extracted = extractWebContent(format, body, url);
+      if (extracted === null) {
+        this.#logger.debug(
+          `fetchResource: ${url} yielded no readable ${format} text.`
+        );
+        return { ok: false, reason: `No readable ${format} text found` };
+      }
+
+      this.#logger.info(
+        `fetchResource: extracted ${extracted.content.length} chars of ${format} from ${url}.`
+      );
 
       return {
-        url,
-        title: article.title ?? url,
-        content: article.textContent
+        ok: true,
+        result: {
+          url,
+          title: extracted.title.length > 0 ? extracted.title : url,
+          content: extracted.content,
+          ...(mimeTypeOf(contentType).length > 0
+            ? { contentType: mimeTypeOf(contentType) }
+            : {}),
+          format,
+        },
       };
     } catch (error) {
-      this.#logger.error(`fetchContent: failed to fetch ${url}:`, error);
-      return null;
+      const reason = this.#failureReason(error);
+      this.#logger.error(`fetchResource: failed to fetch ${url}:`, error);
+      return { ok: false, reason };
     }
+  }
+
+  async fetchContent(
+    url: string,
+    options?: WebContentFetchOptions
+  ): Promise<WebContentResult | null> {
+    const outcome = await this.fetchResource(url, options);
+    return outcome.ok ? outcome.result : null;
   }
 
   async fetchAll(urls: string[]): Promise<WebContentResult[]> {
@@ -86,5 +164,67 @@ export class WebContentService {
     }
 
     return results;
+  }
+
+  #failureReason(error: unknown): string {
+    if (error instanceof PrivateAddressError) {
+      return error.message;
+    }
+    const candidate = error as { name?: unknown; message?: unknown };
+    if (candidate.name === 'TimeoutError' || candidate.name === 'AbortError') {
+      return 'Request timed out';
+    }
+    const message =
+      typeof candidate.message === 'string' && candidate.message.length > 0
+        ? candidate.message
+        : 'unknown error';
+    return `Fetch failed: ${message}`;
+  }
+
+  async #readBodyLimited(
+    response: Response,
+    limitBytes: number
+  ): Promise<string | null> {
+    const contentLength = response.headers.get('content-length');
+    if (contentLength !== null) {
+      const parsedLength = Number(contentLength);
+      if (Number.isFinite(parsedLength) && parsedLength > limitBytes) {
+        return null;
+      }
+    }
+
+    if (response.body === null) {
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > limitBytes) {
+        return null;
+      }
+      return buffer.toString('utf8');
+    }
+
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (value !== undefined) {
+        total += value.byteLength;
+        if (total > limitBytes) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(value);
+      }
+    }
+
+    const combined = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(combined);
   }
 }

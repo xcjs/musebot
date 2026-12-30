@@ -23,9 +23,17 @@ export class ComfyUiTaskChannelPostProcessor implements ITaskChannelPostProcesso
   }
 
   async postProcess(): Promise<void> {
-    if (hasCompanionChannelTasks(this.#taskQueue, this.#parallelizationStrategy,
-      ResourceType.Media, this.#comfyUiClient.host)) {
-      this.#logger.info(`Skipping ComfyUI free(): a media task is still queued for ${this.#comfyUiClient.host.hostname}.`);
+    if (
+      hasCompanionChannelTasks(
+        this.#taskQueue,
+        this.#parallelizationStrategy,
+        ResourceType.Media,
+        this.#comfyUiClient.host
+      )
+    ) {
+      this.#logger.info(
+        `Skipping ComfyUI free(): a media task is still queued for ${this.#comfyUiClient.host.hostname}.`
+      );
 
       return;
     }

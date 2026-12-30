@@ -32,8 +32,10 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get nodeEnvironment(): NodeEnvironment {
-    return this.#botConfig.nodeEnvironment as NodeEnvironment
-      || NodeEnvironment.Production;
+    return (
+      (this.#botConfig.nodeEnvironment as NodeEnvironment) ||
+      NodeEnvironment.Production
+    );
   }
 
   get botFunction(): BotMode {
@@ -45,27 +47,35 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get maxTaskAttempts(): number {
-    return this.#botConfig.taskQueue?.numAttempts
-      || this.#config?.global?.taskQueue?.numAttempts
-      || 10;
+    return (
+      this.#botConfig.taskQueue?.numAttempts ||
+      this.#config?.global?.taskQueue?.numAttempts ||
+      10
+    );
   }
 
   get taskRetryDelayMilliseconds(): number {
-    return this.#botConfig.taskQueue?.retryDelayMs
-      || this.#config?.global?.taskQueue?.retryDelayMs
-      || 1000;
+    return (
+      this.#botConfig.taskQueue?.retryDelayMs ||
+      this.#config?.global?.taskQueue?.retryDelayMs ||
+      1000
+    );
   }
 
   get taskQueueStrategy(): TaskQueueStrategy {
-    return this.#botConfig.taskQueue?.strategy
-      || this.#config?.global?.taskQueue?.strategy
-      || TaskQueueStrategy.Serial;
+    return (
+      this.#botConfig.taskQueue?.strategy ||
+      this.#config?.global?.taskQueue?.strategy ||
+      TaskQueueStrategy.Serial
+    );
   }
 
   get taskQueueForceSerialAcrossHosts(): boolean {
-    return this.#botConfig.taskQueue?.forceSerialAcrossHosts
-      ?? this.#config?.global?.taskQueue?.forceSerialAcrossHosts
-      ?? false;
+    return (
+      this.#botConfig.taskQueue?.forceSerialAcrossHosts ??
+      this.#config?.global?.taskQueue?.forceSerialAcrossHosts ??
+      false
+    );
   }
 
   get discordToken(): string {
@@ -73,13 +83,11 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get discordChannels(): string[] {
-    return this.#botConfig.chatApis.discord.channels
-      || [];
+    return this.#botConfig.chatApis.discord.channels || [];
   }
 
   get discordChannelsDisallowed(): string[] {
-    return this.#botConfig.chatApis.discord.channelsDisallowed
-      || [];
+    return this.#botConfig.chatApis.discord.channelsDisallowed || [];
   }
 
   get botRequiresMention(): boolean {
@@ -87,23 +95,22 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get botResponseRate(): number {
-    return this.#botConfig.responseRate
-      || 100;
+    return this.#botConfig.responseRate || 100;
   }
 
   get botPrivateMessageUsers(): string[] {
-    return this.#botConfig.chatApis.discord.privateMessageUsers
-      || [];
+    return this.#botConfig.chatApis.discord.privateMessageUsers || [];
   }
 
   get errorMessage(): string {
-    return this.#botConfig.errorMessage
-      || 'An error occurred while processing your request. Please try again later.';
+    return (
+      this.#botConfig.errorMessage ||
+      'An error occurred while processing your request. Please try again later.'
+    );
   }
 
   get comfyUiHosts(): URL[] {
-    return (this.#botConfig.comfyUi?.hosts
-      || []).map(x => new URL(x));
+    return (this.#botConfig.comfyUi?.hosts || []).map((x) => new URL(x));
   }
 
   get comfyUiTimeoutMinutes(): number {
@@ -115,60 +122,76 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get randomPrompts(): string[] {
-    return this.#botConfig.multiModal?.randomPrompts
-      ?? ['Describe something or someone with extraordinary detail.'];
+    return (
+      this.#botConfig.multiModal?.randomPrompts ?? [
+        'Describe something or someone with extraordinary detail.',
+      ]
+    );
   }
 
   readonly #modalityLookup: Map<string, LlmModality> = new Map(
-    Object.values(LlmModality).map((modality): [string, LlmModality] => [String(modality).toLowerCase(), modality])
+    Object.values(LlmModality).map((modality): [string, LlmModality] => [
+      String(modality).toLowerCase(),
+      modality,
+    ])
   );
 
   readonly #warnedRootHosts = new Set<string>();
 
   get llmHosts(): ILlmHost[] {
-    return (this.#botConfig.llm?.hosts
-      || []).map(host => {
-        if (typeof host === 'string') {
-          throw new Error('Bare-string hosts are no longer supported; wrap each host as { "url": "..." }. See docs/musebot/04-migration-v10.md.');
-        }
-        const url = new URL(host.url);
+    return (this.#botConfig.llm?.hosts || []).map((host) => {
+      if (typeof host === 'string') {
+        throw new Error(
+          'Bare-string hosts are no longer supported; wrap each host as { "url": "..." }. See docs/musebot/04-migration-v10.md.'
+        );
+      }
+      const url = new URL(host.url);
 
-        if (url.pathname === '/' && !this.#warnedRootHosts.has(url.toString())) {
-          this.#warnedRootHosts.add(url.toString());
-          this.#log.warn(`LLM host '${url}' has no route path. Requests will target '${url}chat/completions'. OpenAI-compatible platforms normally require a versioned route such as '/v1' in the host URL. See config.example.jsonc.`);
-        }
+      if (url.pathname === '/' && !this.#warnedRootHosts.has(url.toString())) {
+        this.#warnedRootHosts.add(url.toString());
+        this.#log.warn(
+          `LLM host '${url}' has no route path. Requests will target '${url}chat/completions'. OpenAI-compatible platforms normally require a versioned route such as '/v1' in the host URL. See config.example.jsonc.`
+        );
+      }
 
-        return {
-          url,
-          token: host.token ?? null,
-          isLocal: host.isLocal ?? null
-        };
-      });
+      return {
+        url,
+        token: host.token ?? null,
+        isLocal: host.isLocal ?? null,
+      };
+    });
   }
 
   get llmModels(): string[] {
-    return this.llmModelConfigs.map(model => model.name);
+    return this.llmModelConfigs.map((model) => model.name);
   }
 
   get llmModelConfigs(): ILlmModel[] {
-    return (this.#botConfig.llm?.models ?? []).map(model => {
-      const config: ILlmModelConfig = typeof model === 'string'
-        ? { name: model }
-        : model;
+    return (this.#botConfig.llm?.models ?? []).map((model) => {
+      const config: ILlmModelConfig =
+        typeof model === 'string' ? { name: model } : model;
 
       return {
         name: config.name,
-        inputModalities: (config.inputModalities ?? [LlmModality.Text]).map(m => this.#toLlmModality(m)),
-        outputModalities: (config.outputModalities ?? [LlmModality.Text]).map(m => this.#toLlmModality(m))
+        inputModalities: (config.inputModalities ?? [LlmModality.Text]).map(
+          (m) => this.#toLlmModality(m)
+        ),
+        outputModalities: (config.outputModalities ?? [LlmModality.Text]).map(
+          (m) => this.#toLlmModality(m)
+        ),
       };
     });
   }
 
   #toLlmModality(value: LlmModality): LlmModality {
-    const modality = this.#modalityLookup.get(String(value).trim().toLowerCase());
+    const modality = this.#modalityLookup.get(
+      String(value).trim().toLowerCase()
+    );
 
     if (modality === undefined) {
-      throw new Error(`Unknown LLM model modality '${value}'. Valid modalities (case-insensitive): ${Object.values(LlmModality).join(', ')}.`);
+      throw new Error(
+        `Unknown LLM model modality '${value}'. Valid modalities (case-insensitive): ${Object.values(LlmModality).join(', ')}.`
+      );
     }
 
     return modality;
@@ -183,23 +206,19 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get llmStreamsResponse(): boolean {
-    return this.#botConfig.llm?.streamsResponse
-      ?? false;
+    return this.#botConfig.llm?.streamsResponse ?? false;
   }
 
   get llmTimeoutMinutes(): number {
-    return this.#botConfig.llm?.timeoutMinutes
-      ?? 0;
+    return this.#botConfig.llm?.timeoutMinutes ?? 0;
   }
 
   get llmEmbeddingModel(): string | null {
-    return this.#botConfig.llm?.embeddingModel
-      ?? null;
+    return this.#botConfig.llm?.embeddingModel ?? null;
   }
 
   get llmTopK(): number {
-    return this.#botConfig.llm?.topK
-      ?? 5;
+    return this.#botConfig.llm?.topK ?? 5;
   }
 
   get llmContextWindow(): number | null {
@@ -211,90 +230,84 @@ export class ConfigurationService implements IConfigurationService {
   }
 
   get llmEmbeddingInputLimitChars(): number {
-    return this.#botConfig.llm?.embeddingInputLimitChars
-      ?? 2000;
+    return this.#botConfig.llm?.embeddingInputLimitChars ?? 2000;
   }
 
   get llmReasoningViewLines(): number {
-    return this.#botConfig.llm?.reasoningViewLines
-      ?? 25;
+    return this.#botConfig.llm?.reasoningViewLines ?? 25;
   }
 
   get llmAgentMaxIterations(): number {
-    return this.#botConfig.agent?.maxIterations
-      ?? 8;
+    return this.#botConfig.agent?.maxIterations ?? 8;
   }
 
   get llmAgentTurnTimeoutSeconds(): number {
-    return this.#botConfig.agent?.turnTimeoutSeconds
-      ?? 120;
+    return this.#botConfig.agent?.turnTimeoutSeconds ?? 120;
   }
 
   get llmAgentTurnRetries(): number {
-    return this.#botConfig.agent?.turnRetries
-      ?? 2;
+    return this.#botConfig.agent?.turnRetries ?? 2;
   }
 
   get agentMediaStoreMaxObjectBytes(): number {
-    return (this.#botConfig.agent?.mediaStore?.maxObjectMegabytes ?? 24) * BYTES_PER_MEGABYTE;
+    return (
+      (this.#botConfig.agent?.mediaStore?.maxObjectMegabytes ?? 24) *
+      BYTES_PER_MEGABYTE
+    );
   }
 
   get agentMediaStoreMaxChannelBytes(): number {
-    return (this.#botConfig.agent?.mediaStore?.maxChannelMegabytes ?? 96) * BYTES_PER_MEGABYTE;
+    return (
+      (this.#botConfig.agent?.mediaStore?.maxChannelMegabytes ?? 96) *
+      BYTES_PER_MEGABYTE
+    );
   }
 
   get agentMediaStoreMaxEntriesPerChannel(): number {
-    return this.#botConfig.agent?.mediaStore?.maxEntriesPerChannel
-      ?? 100;
+    return this.#botConfig.agent?.mediaStore?.maxEntriesPerChannel ?? 100;
   }
 
   get agentMediaStoreMaxTotalBytes(): number {
-    return (this.#botConfig.agent?.mediaStore?.maxTotalMegabytes ?? 384) * BYTES_PER_MEGABYTE;
+    return (
+      (this.#botConfig.agent?.mediaStore?.maxTotalMegabytes ?? 384) *
+      BYTES_PER_MEGABYTE
+    );
   }
 
   get agentMediaStoreIdleTtlMinutes(): number {
-    return this.#botConfig.agent?.mediaStore?.idleTtlMinutes
-      ?? 1440;
+    return this.#botConfig.agent?.mediaStore?.idleTtlMinutes ?? 1440;
   }
 
   get agentScratchpadMaxValueChars(): number {
-    return this.#botConfig.agent?.scratchpad?.maxValueChars
-      ?? 4096;
+    return this.#botConfig.agent?.scratchpad?.maxValueChars ?? 4096;
   }
 
   get agentScratchpadMaxEntries(): number {
-    return this.#botConfig.agent?.scratchpad?.maxEntries
-      ?? 20;
+    return this.#botConfig.agent?.scratchpad?.maxEntries ?? 20;
   }
 
   get agentScratchpadMaxTotalChars(): number {
-    return this.#botConfig.agent?.scratchpad?.maxTotalChars
-      ?? 8192;
+    return this.#botConfig.agent?.scratchpad?.maxTotalChars ?? 8192;
   }
 
   get agentJobMaxHistoryPerChannel(): number {
-    return this.#botConfig.agent?.jobs?.maxHistoryPerChannel
-      ?? 100;
+    return this.#botConfig.agent?.jobs?.maxHistoryPerChannel ?? 100;
   }
 
   get agentJobEventMaxDeliveryAttempts(): number {
-    return this.#botConfig.agent?.jobEvents?.maxDeliveryAttempts
-      ?? 3;
+    return this.#botConfig.agent?.jobEvents?.maxDeliveryAttempts ?? 3;
   }
 
   get agentJobEventRetryDelaySeconds(): number {
-    return this.#botConfig.agent?.jobEvents?.retryDelaySeconds
-      ?? 30;
+    return this.#botConfig.agent?.jobEvents?.retryDelaySeconds ?? 30;
   }
 
   get agentRecentChannelMessages(): number {
-    return this.#botConfig.agent?.recentChannelMessages
-      ?? 10;
+    return this.#botConfig.agent?.recentChannelMessages ?? 10;
   }
 
   get agentContextCharBudget(): number {
-    return this.#botConfig.agent?.maxContextChars
-      ?? 80000;
+    return this.#botConfig.agent?.maxContextChars ?? 80000;
   }
 
   get agentDestructiveToolRoleIds(): string[] {
@@ -342,26 +355,46 @@ export class ConfigurationService implements IConfigurationService {
       ['agent.maxIterations', agent.maxIterations],
       ['agent.turnTimeoutSeconds', agent.turnTimeoutSeconds],
       ['agent.turnRetries', agent.turnRetries],
-      ['agent.mediaStore.maxObjectMegabytes', agent.mediaStore?.maxObjectMegabytes],
-      ['agent.mediaStore.maxChannelMegabytes', agent.mediaStore?.maxChannelMegabytes],
-      ['agent.mediaStore.maxEntriesPerChannel', agent.mediaStore?.maxEntriesPerChannel],
-      ['agent.mediaStore.maxTotalMegabytes', agent.mediaStore?.maxTotalMegabytes],
+      [
+        'agent.mediaStore.maxObjectMegabytes',
+        agent.mediaStore?.maxObjectMegabytes,
+      ],
+      [
+        'agent.mediaStore.maxChannelMegabytes',
+        agent.mediaStore?.maxChannelMegabytes,
+      ],
+      [
+        'agent.mediaStore.maxEntriesPerChannel',
+        agent.mediaStore?.maxEntriesPerChannel,
+      ],
+      [
+        'agent.mediaStore.maxTotalMegabytes',
+        agent.mediaStore?.maxTotalMegabytes,
+      ],
       ['agent.mediaStore.idleTtlMinutes', agent.mediaStore?.idleTtlMinutes],
       ['agent.scratchpad.maxValueChars', agent.scratchpad?.maxValueChars],
       ['agent.scratchpad.maxEntries', agent.scratchpad?.maxEntries],
       ['agent.scratchpad.maxTotalChars', agent.scratchpad?.maxTotalChars],
       ['agent.jobs.maxHistoryPerChannel', agent.jobs?.maxHistoryPerChannel],
-      ['agent.jobEvents.maxDeliveryAttempts', agent.jobEvents?.maxDeliveryAttempts],
+      [
+        'agent.jobEvents.maxDeliveryAttempts',
+        agent.jobEvents?.maxDeliveryAttempts,
+      ],
       ['agent.jobEvents.retryDelaySeconds', agent.jobEvents?.retryDelaySeconds],
       ['agent.recentChannelMessages', agent.recentChannelMessages],
-      ['agent.maxContextChars', agent.maxContextChars]
+      ['agent.maxContextChars', agent.maxContextChars],
     ];
 
     for (const [path, value] of checks) {
       if (value === undefined) {
         continue;
       }
-      if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+      if (
+        typeof value !== 'number' ||
+        !Number.isFinite(value) ||
+        !Number.isInteger(value) ||
+        value < 0
+      ) {
         throw new Error(`Invalid ${path}: expected a non-negative integer.`);
       }
     }
@@ -369,19 +402,24 @@ export class ConfigurationService implements IConfigurationService {
     for (const [path, value] of [
       ['agent.destructiveToolRoleIds', agent.destructiveToolRoleIds],
       ['agent.writeToolRoleIds', agent.writeToolRoleIds],
-      ['agent.excludedTools', agent.excludedTools]
+      ['agent.excludedTools', agent.excludedTools],
     ] as Array<[string, unknown]>) {
       if (value === undefined) {
         continue;
       }
-      if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) {
+      if (
+        !Array.isArray(value) ||
+        value.some((entry) => typeof entry !== 'string')
+      ) {
         throw new Error(`Invalid ${path}: expected an array of strings.`);
       }
     }
   }
 
   #validateMusebotEnvVars(): void {
-    const musebotEnvVars = Object.keys(process.env).filter(key => key.startsWith('MUSEBOT_'));
+    const musebotEnvVars = Object.keys(process.env).filter((key) =>
+      key.startsWith('MUSEBOT_')
+    );
 
     if (musebotEnvVars.length > 0) {
       const envVarList = musebotEnvVars.join(', ');
@@ -398,32 +436,54 @@ Detected environment variables: ${envVarList}`);
 
     if (mode === BotMode.Chat) {
       if (!this.llmHosts || this.llmHosts.length === 0) {
-        throw new Error('Chat mode requires at least one LLM host configured in llm.hosts.');
+        throw new Error(
+          'Chat mode requires at least one LLM host configured in llm.hosts.'
+        );
       }
       if (!this.llmModels || this.llmModels.length === 0) {
-        console.warn('[ConfigurationService] Warning: Chat mode has no LLM models configured. Model selection not yet supported.');
+        console.warn(
+          '[ConfigurationService] Warning: Chat mode has no LLM models configured. Model selection not yet supported.'
+        );
       }
     } else if (mode === BotMode.Media) {
       if (!this.comfyUiHosts || this.comfyUiHosts.length === 0) {
-        throw new Error('Media mode requires at least one ComfyUI host configured in comfyUi.hosts.');
+        throw new Error(
+          'Media mode requires at least one ComfyUI host configured in comfyUi.hosts.'
+        );
       }
     } else if (mode === BotMode.Agent) {
       if (!this.llmHosts || this.llmHosts.length === 0) {
-        throw new Error('Agent mode requires at least one LLM host configured in llm.hosts.');
+        throw new Error(
+          'Agent mode requires at least one LLM host configured in llm.hosts.'
+        );
       }
       if (!this.llmModels || this.llmModels.length === 0) {
-        throw new Error('Agent mode requires at least one LLM model (tool calling) configured in llm.models.');
+        throw new Error(
+          'Agent mode requires at least one LLM model (tool calling) configured in llm.models.'
+        );
       }
     } else {
-      throw new Error(`Invalid mode: ${mode as string}. Must be 'chat', 'media', or 'agent'.`);
+      throw new Error(
+        `Invalid mode: ${mode as string}. Must be 'chat', 'media', or 'agent'.`
+      );
     }
 
-    if ((this.#botConfig.llm as { visionModels?: string[] } | undefined)?.visionModels !== undefined) {
-      console.warn('[ConfigurationService] Warning: llm.visionModels is no longer supported. Declare vision capability per model via llm.models entries with "inputModalities" containing "image". See config.example.jsonc.');
+    if (
+      (this.#botConfig.llm as { visionModels?: string[] } | undefined)
+        ?.visionModels !== undefined
+    ) {
+      console.warn(
+        '[ConfigurationService] Warning: llm.visionModels is no longer supported. Declare vision capability per model via llm.models entries with "inputModalities" containing "image". See config.example.jsonc.'
+      );
     }
 
-    if (this.taskQueueStrategy === TaskQueueStrategy.Serial && this.llmHosts.some(host => host.isLocal === false)) {
-      console.info('[ConfigurationService] Note: Task queue strategy is serial and at least one LLM host is non-local; model-unload waiting is skipped for non-local hosts.');
+    if (
+      this.taskQueueStrategy === TaskQueueStrategy.Serial &&
+      this.llmHosts.some((host) => host.isLocal === false)
+    ) {
+      console.info(
+        '[ConfigurationService] Note: Task queue strategy is serial and at least one LLM host is non-local; model-unload waiting is skipped for non-local hosts.'
+      );
     }
   }
 
@@ -436,39 +496,73 @@ Detected environment variables: ${envVarList}`);
     this.#log.info(`bots[].nodeEnvironment: ${this.nodeEnvironment}`);
     this.#log.info(`bots[].mode: ${this.botFunction}`);
 
-    this.#log.info(`bots[].chatApis.discord.channels: ${this.discordChannels.join(', ')}`);
-    this.#log.info(`bots[].chatApis.discord.channelsDisallowed: ${this.discordChannelsDisallowed.join(', ')}`);
+    this.#log.info(
+      `bots[].chatApis.discord.channels: ${this.discordChannels.join(', ')}`
+    );
+    this.#log.info(
+      `bots[].chatApis.discord.channelsDisallowed: ${this.discordChannelsDisallowed.join(', ')}`
+    );
     this.#log.info(`bots[].requiresMention: ${this.botRequiresMention}`);
     this.#log.info(`bots[].responseRate: ${this.botResponseRate}`);
-    this.#log.info(`bots[].chatApis.discord.privateMessageUsers: ${this.botPrivateMessageUsers.join(', ')}`);
+    this.#log.info(
+      `bots[].chatApis.discord.privateMessageUsers: ${this.botPrivateMessageUsers.join(', ')}`
+    );
     this.#log.info(`bots[].errorMessage: ${this.errorMessage}`);
 
     this.#log.info(`bots[].taskQueue.numAttempts: ${this.maxTaskAttempts}`);
-    this.#log.info(`bots[].taskQueue.retryDelayMs: ${this.taskRetryDelayMilliseconds}`);
+    this.#log.info(
+      `bots[].taskQueue.retryDelayMs: ${this.taskRetryDelayMilliseconds}`
+    );
     this.#log.info(`bots[].taskQueue.strategy: ${this.taskQueueStrategy}`);
-    this.#log.info(`bots[].taskQueue.forceSerialAcrossHosts: ${this.taskQueueForceSerialAcrossHosts}`);
+    this.#log.info(
+      `bots[].taskQueue.forceSerialAcrossHosts: ${this.taskQueueForceSerialAcrossHosts}`
+    );
 
     this.#log.info(`bots[].comfyUi.hosts: ${this.comfyUiHosts.join(', ')}`);
-    this.#log.info(`bots[].comfyUi.timeoutMinutes: ${this.comfyUiTimeoutMinutes}`);
-    this.#log.info(`bots[].comfyUi.guidanceScaleInterval: ${this.comfyUiGuidanceScaleInterval}`);
+    this.#log.info(
+      `bots[].comfyUi.timeoutMinutes: ${this.comfyUiTimeoutMinutes}`
+    );
+    this.#log.info(
+      `bots[].comfyUi.guidanceScaleInterval: ${this.comfyUiGuidanceScaleInterval}`
+    );
 
-    this.#log.info(`bots[].llm.hosts: ${this.llmHosts.map(host => host.url.toString()).join(', ')}`);
+    this.#log.info(
+      `bots[].llm.hosts: ${this.llmHosts.map((host) => host.url.toString()).join(', ')}`
+    );
     this.#log.info(`bots[].llm.models: ${this.llmModels.join(', ')}`);
-    this.#log.info(`bots[].llm.models.modalities: ${this.llmModelConfigs.map(model => `${model.name} (in: ${model.inputModalities.join('/')} out: ${model.outputModalities.join('/')})`).join(', ')}`);
+    this.#log.info(
+      `bots[].llm.models.modalities: ${this.llmModelConfigs.map((model) => `${model.name} (in: ${model.inputModalities.join('/')} out: ${model.outputModalities.join('/')})`).join(', ')}`
+    );
     this.#log.info(`bots[].llm.systemPrompt: ${this.llmSystemPrompt}`);
     this.#log.info(`bots[].llm.streamsResponse: ${this.llmStreamsResponse}`);
-    this.#log.info(`bots[].llm.timeoutMinutes: ${this.llmTimeoutMinutes === 0 ? '(not set)' : this.llmTimeoutMinutes}`);
-    this.#log.info(`bots[].llm.embeddingModel: ${this.llmEmbeddingModel ?? '(not set)'}`);
+    this.#log.info(
+      `bots[].llm.timeoutMinutes: ${this.llmTimeoutMinutes === 0 ? '(not set)' : this.llmTimeoutMinutes}`
+    );
+    this.#log.info(
+      `bots[].llm.embeddingModel: ${this.llmEmbeddingModel ?? '(not set)'}`
+    );
     this.#log.info(`bots[].llm.topK: ${this.llmTopK}`);
-    this.#log.info(`bots[].llm.contextWindow: ${this.llmContextWindow ?? '(not set)'}`);
-    this.#log.info(`bots[].llm.contextCompressionThreshold: ${this.llmContextCompressionThreshold}`);
-    this.#log.info(`bots[].llm.embeddingInputLimitChars: ${this.llmEmbeddingInputLimitChars}`);
-    this.#log.info(`bots[].llm.reasoningViewLines: ${this.llmReasoningViewLines}`);
+    this.#log.info(
+      `bots[].llm.contextWindow: ${this.llmContextWindow ?? '(not set)'}`
+    );
+    this.#log.info(
+      `bots[].llm.contextCompressionThreshold: ${this.llmContextCompressionThreshold}`
+    );
+    this.#log.info(
+      `bots[].llm.embeddingInputLimitChars: ${this.llmEmbeddingInputLimitChars}`
+    );
+    this.#log.info(
+      `bots[].llm.reasoningViewLines: ${this.llmReasoningViewLines}`
+    );
     this.#log.info(`bots[].agent.maxIterations: ${this.llmAgentMaxIterations}`);
-    this.#log.info(`bots[].agent.turnTimeoutSeconds: ${this.llmAgentTurnTimeoutSeconds}`);
+    this.#log.info(
+      `bots[].agent.turnTimeoutSeconds: ${this.llmAgentTurnTimeoutSeconds}`
+    );
     this.#log.info(`bots[].agent.turnRetries: ${this.llmAgentTurnRetries}`);
 
-    this.#log.info(`bots[].multiModal.randomPrompts: ${this.randomPrompts.join(' | ')}`);
+    this.#log.info(
+      `bots[].multiModal.randomPrompts: ${this.randomPrompts.join(' | ')}`
+    );
 
     this.#log.info('Configuration loaded successfully');
   }

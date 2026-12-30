@@ -10,5 +10,8 @@ export interface IWorkflowService {
   loadWorkflows(): Promise<void>;
   hasWorkflowType(workflowType: SupportedFeature): boolean;
   getWorkflowDefaults(workflow: IWorkflow): SerializableRenderRequest;
-  renderWorkflow(workflow: IWorkflow, renderRequest: SerializableRenderRequest): Prompt;
+  renderWorkflow(
+    workflow: IWorkflow,
+    renderRequest: SerializableRenderRequest
+  ): Prompt;
 }

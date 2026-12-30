@@ -3,7 +3,8 @@ import {
   Client as DiscordClient,
   Message as DiscordMessage,
   MessageReaction,
-  User} from 'discord.js';
+  User,
+} from 'discord.js';
 
 import { BotInteraction } from '../enums/BotInteraction.js';
 import { IHttpExchange } from '../models/IHttpExchange.js';
@@ -31,6 +32,7 @@ import { IContextService } from './clients/llm/services/IContextService.js';
 import { ILlmChatMessageFactory } from './clients/llm/services/ILlmChatMessageFactory.js';
 import { IMemoryService } from './clients/llm/services/IMemoryService.js';
 import { WebContentService } from './clients/llm/services/web/WebContentService.js';
+import { WebIndexService } from './clients/llm/services/web/WebIndexService.js';
 import { ComfyUiClient } from './clients/media/comfy-ui/ComfyUiClient.js';
 import { IWorkflow } from './clients/media/comfy-ui/models/IWorkflow.js';
 import { IWorkflowService } from './clients/media/comfy-ui/services/IWorkflowService.js';
@@ -60,10 +62,14 @@ export interface IBotServiceContainer {
   workflowService: IWorkflowService;
   parallelizationStrategy: IParallelizationStrategy;
   webContentService: WebContentService;
+  webIndexService?: WebIndexService;
   llmHostFlavorRegistry: LlmHostFlavorRegistry;
   agentMediaStore: AgentMediaStore;
 
-  getWorkflowMutator(interactionType: BotInteraction, workflow: IWorkflow): IWorkflowMutator;
+  getWorkflowMutator(
+    interactionType: BotInteraction,
+    workflow: IWorkflow
+  ): IWorkflowMutator;
 
   // Transients -------------------------------------------------------------/
   contentTypeService: IContentTypeService;
@@ -78,28 +84,62 @@ export interface IBotServiceContainer {
   getLogger(prefix: string): ILogger;
 
   getChatMessageFilters(): IOutputChatMessageFilter[];
-  getInputChatMessageFilters<ChatMessageType>(): IInputChatMessageFilter<ChatMessageType>[];
+  getInputChatMessageFilters<
+    ChatMessageType,
+  >(): IInputChatMessageFilter<ChatMessageType>[];
   getChatMessageFactory<MessageType>(): IChatMessageFactory<MessageType>;
 
-  getLlmChatMessageFactory<ChatMessageType>(): ILlmChatMessageFactory<ChatMessageType>;
+  getLlmChatMessageFactory<
+    ChatMessageType,
+  >(): ILlmChatMessageFactory<ChatMessageType>;
 
   getMemoryService(): IMemoryService;
 
-  getContextMessageFactory<ChatMessageType, LlmMessageType>(): IContextMessageFactory<ChatMessageType, LlmMessageType>;
-  getContextService<ChatMessageType, LlmMessageType>(): IContextService<ChatMessageType, LlmMessageType>
+  getContextMessageFactory<
+    ChatMessageType,
+    LlmMessageType,
+  >(): IContextMessageFactory<ChatMessageType, LlmMessageType>;
+  getContextService<ChatMessageType, LlmMessageType>(): IContextService<
+    ChatMessageType,
+    LlmMessageType
+  >;
   getContextCompressionService(): IContextCompressionService;
-  getLlmGenerateTask(prompt: string, temperature: number | undefined): BaseTask<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
-  getLlmGenerateStructuredTask<T>(prompt: string, structuredRequestData: IStructuredRequestData | undefined)
-    : BaseTask<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, T>>;
-  getEmbedTask(llmChatMessage: LlmChatMessage, ownerUserId?: string): BaseTask<void>;
-  getEmojiReactionTask(reaction: MessageReaction, user: User): BaseTask<unknown>;
+  getLlmGenerateTask(
+    prompt: string,
+    temperature: number | undefined
+  ): BaseTask<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
+  getLlmGenerateStructuredTask<T>(
+    prompt: string,
+    structuredRequestData: IStructuredRequestData | undefined
+  ): BaseTask<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, T>>;
+  getEmbedTask(
+    llmChatMessage: LlmChatMessage,
+    ownerUserId?: string
+  ): BaseTask<void>;
+  getEmojiReactionTask(
+    reaction: MessageReaction,
+    user: User
+  ): BaseTask<unknown>;
 
   getMessageTask(message: DiscordMessage): BaseTask<unknown>;
   getInteractionTask(interaction: ButtonInteraction): BaseTask<unknown>;
   getAttachmentTask(message: DiscordMessage, prompt: string): BaseTask<unknown>;
-  getCustomInteractionTask(interaction: ButtonInteraction, workflow: IWorkflow): BaseTask<unknown>;
+  getCustomInteractionTask(
+    interaction: ButtonInteraction,
+    workflow: IWorkflow
+  ): BaseTask<unknown>;
 
   getTaskChannelPostProcessor(channelName: string): ITaskChannelPostProcessor;
 
-  getReplyService<MessageType, ReactionType, AttachmentType, InteractionType>(): IReplyService<MessageType, ReactionType, AttachmentType, InteractionType>;
+  getReplyService<
+    MessageType,
+    ReactionType,
+    AttachmentType,
+    InteractionType,
+  >(): IReplyService<
+    MessageType,
+    ReactionType,
+    AttachmentType,
+    InteractionType
+  >;
 }

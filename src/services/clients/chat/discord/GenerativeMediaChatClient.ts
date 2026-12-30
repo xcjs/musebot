@@ -1,8 +1,16 @@
-﻿import { Attachment, ButtonInteraction, ChatInputCommandInteraction, Client as DiscordClient, Events, Message as DiscordMessage, MessageReaction } from 'discord.js';
+﻿import {
+  Attachment,
+  ButtonInteraction,
+  ChatInputCommandInteraction,
+  Client as DiscordClient,
+  Events,
+  Message as DiscordMessage,
+  MessageReaction,
+} from 'discord.js';
 
 import { BotInteraction } from '../../../../enums/BotInteraction.js';
 import { IConfigurationService } from '../../../environment-settings/IConfigurationService.js';
-import { IBotServiceContainer } from "../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../IBotServiceContainer.js';
 import { ITaskQueue } from '../../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../../tasks/models/BaseTask.js';
 import { IWorkflow } from '../../media/comfy-ui/models/IWorkflow.js';
@@ -18,7 +26,12 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
 
   #configurationService: IConfigurationService;
   #discordClient: DiscordClient;
-  #replyService: IReplyService<DiscordMessage, MessageReaction, Attachment, DiscordMessage | ButtonInteraction>;
+  #replyService: IReplyService<
+    DiscordMessage,
+    MessageReaction,
+    Attachment,
+    DiscordMessage | ButtonInteraction
+  >;
   #typingService: ITypingService;
   #workflowService: IWorkflowService;
   #taskQueue: ITaskQueue;
@@ -40,9 +53,18 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
   }
 
   #registerEvents(): void {
-    this.#discordClient.once(Events.ClientReady, (event) => void this.onClientReady.call(this, event));
-    this.#discordClient.on(Events.MessageCreate, (message) => void this.#onMessageCreate.call(this, message));
-    this.#discordClient.on(Events.InteractionCreate, (interaction) => void this.#onInteraction.call(this, interaction));
+    this.#discordClient.once(
+      Events.ClientReady,
+      (event) => void this.onClientReady.call(this, event)
+    );
+    this.#discordClient.on(
+      Events.MessageCreate,
+      (message) => void this.#onMessageCreate.call(this, message)
+    );
+    this.#discordClient.on(
+      Events.InteractionCreate,
+      (interaction) => void this.#onInteraction.call(this, interaction)
+    );
   }
 
   async #onMessageCreate(message: DiscordMessage): Promise<void> {
@@ -55,25 +77,39 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
     this.logger.info('Replying to message...');
     await this.#typingService.startTyping(message);
 
-    this.#taskQueue.add(this.#services.getMessageTask(message) as BaseTask<void>);
+    this.#taskQueue.add(
+      this.#services.getMessageTask(message) as BaseTask<void>
+    );
   }
 
-  async #onInteraction(interaction: ButtonInteraction | ChatInputCommandInteraction): Promise<void> {
+  async #onInteraction(
+    interaction: ButtonInteraction | ChatInputCommandInteraction
+  ): Promise<void> {
     if (interaction.isChatInputCommand()) {
       await this.#onSlashCommand(interaction);
       return;
     }
 
-    this.logger.info('Beginning interaction response to custom action:', interaction);
+    this.logger.info(
+      'Beginning interaction response to custom action:',
+      interaction
+    );
 
     try {
       await interaction.deferUpdate();
     } catch (error) {
-      this.logger.error(`Error while deferring a reply. Ignore this error if `
-        + `${this.#configurationService.applicationName} is functioning normally:`, error);
+      this.logger.error(
+        `Error while deferring a reply. Ignore this error if ` +
+          `${this.#configurationService.applicationName} is functioning normally:`,
+        error
+      );
     }
 
-    if(Object.values(BotInteraction).includes(interaction.customId as BotInteraction)) {
+    if (
+      Object.values(BotInteraction).includes(
+        interaction.customId as BotInteraction
+      )
+    ) {
       this.#taskQueue.add(this.#services.getInteractionTask(interaction));
     } else {
       await this.#onCustomInteraction(interaction);
@@ -82,13 +118,21 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
     await this.#typingService.startTyping(interaction);
   }
 
-  async #onSlashCommand(interaction: ChatInputCommandInteraction): Promise<void> {
-    this.logger.info('Beginning slash command response:', interaction.commandName);
+  async #onSlashCommand(
+    interaction: ChatInputCommandInteraction
+  ): Promise<void> {
+    this.logger.info(
+      'Beginning slash command response:',
+      interaction.commandName
+    );
 
     try {
       await interaction.deferReply();
     } catch (error) {
-      this.logger.error('An error occurred while deferring a slash command reply:', error);
+      this.logger.error(
+        'An error occurred while deferring a slash command reply:',
+        error
+      );
     }
 
     if (interaction.commandName === 'restart') {
@@ -96,7 +140,10 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
       return;
     }
 
-    this.logger.warn('An unknown slash command was passed:', interaction.commandName);
+    this.logger.warn(
+      'An unknown slash command was passed:',
+      interaction.commandName
+    );
     await interaction.editReply('Unknown command.');
   }
 
@@ -111,7 +158,8 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
       let renderRequest: SerializableRenderRequest;
 
       isWorkflowInteraction = !!workflows.find((workflowInstance) => {
-        renderRequest = this.#workflowService.getWorkflowDefaults(workflowInstance);
+        renderRequest =
+          this.#workflowService.getWorkflowDefaults(workflowInstance);
 
         if (renderRequest.label === interaction.customId) {
           workflow = workflowInstance;
@@ -120,14 +168,28 @@ export class GenerativeMediaChatClient extends BaseDiscordClient {
       });
     } catch (error) {
       isWorkflowInteraction = false;
-      this.logger.error('An exception occurred while trying to process the interaction:', interaction);
-      this.logger.error('As this is a custom workflow, verify your workflow defaults are configured correctly:', error);
+      this.logger.error(
+        'An exception occurred while trying to process the interaction:',
+        interaction
+      );
+      this.logger.error(
+        'As this is a custom workflow, verify your workflow defaults are configured correctly:',
+        error
+      );
     }
 
     if (isWorkflowInteraction) {
-      this.#taskQueue.add(this.#services.getCustomInteractionTask(interaction, workflow) as BaseTask<void>);
+      this.#taskQueue.add(
+        this.#services.getCustomInteractionTask(
+          interaction,
+          workflow
+        ) as BaseTask<void>
+      );
     } else {
-      this.logger.warn('An unknown or erroneous interaction was passed:', interaction);
+      this.logger.warn(
+        'An unknown or erroneous interaction was passed:',
+        interaction
+      );
     }
   }
 }

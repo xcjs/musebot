@@ -1,16 +1,27 @@
 ﻿import { Prompt } from 'comfy-ui-client';
-import { Attachment, ButtonInteraction, Message, MessageReaction, MessageType } from 'discord.js';
+import {
+  Attachment,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+  MessageType,
+} from 'discord.js';
 
 import { BotInteraction } from '../../../../../enums/BotInteraction.js';
 import { IHttpExchange } from '../../../../../models/IHttpExchange.js';
 import { getRandomArrayEntry } from '../../../../../utilities/random-utilities.js';
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
 import { IFeatureService } from '../../../../features/IFeatureService.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { TaskStatus } from '../../../../tasks/enums/TaskStatus.js';
 import { IReplyService } from '../../../chat/IReplyService.js';
 
-type DiscordReplyService = IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+>;
 
 import { MediaCollectionResponse } from '../extensions/MediaResponse.js';
 import { IWorkflow } from '../models/IWorkflow.js';
@@ -40,42 +51,53 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
   override async process(): Promise<void> {
     await super.process();
 
-    const textPrompt = this.replyService.getMessageWithoutBotMentions(this.#message);
+    const textPrompt = this.replyService.getMessageWithoutBotMentions(
+      this.#message
+    );
     const renderRequests: SerializableRenderRequest[] = [];
 
     let interactionType = BotInteraction.Message;
 
     // Default to getting images from the current message.
-    let imageAttachments = this.#replyService.getImageAttachments(this.#message);
+    let imageAttachments = this.#replyService.getImageAttachments(
+      this.#message
+    );
     let imagesAsBase64: string[] = [];
 
     // If images are included in the current message, go ahead and encode
     // them.
-    if(imageAttachments.length > 0) {
-      imagesAsBase64 = await this.#replyService.getAttachedImagesAsBase64(this.#message);
+    if (imageAttachments.length > 0) {
+      imagesAsBase64 = await this.#replyService.getAttachedImagesAsBase64(
+        this.#message
+      );
     }
 
-    if(this.#message === null) {
+    if (this.#message === null) {
       return;
     }
 
-    if(this.#message.type === MessageType.Reply) {
+    if (this.#message.type === MessageType.Reply) {
       if (this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img)) {
-        const previousMessage = await this.#replyService.getPreviousMessage(this.#message);
+        const previousMessage = await this.#replyService.getPreviousMessage(
+          this.#message
+        );
 
-        if(previousMessage !== null) {
-          const previousImageAttachments = this.#replyService.getImageAttachments(previousMessage);
+        if (previousMessage !== null) {
+          const previousImageAttachments =
+            this.#replyService.getImageAttachments(previousMessage);
 
-          if(previousImageAttachments.length > 0) {
+          if (previousImageAttachments.length > 0) {
             interactionType = BotInteraction.ContextualReply;
             imageAttachments = previousImageAttachments;
-            imagesAsBase64 = await this.#replyService.getAttachedImagesAsBase64(previousMessage);
+            imagesAsBase64 =
+              await this.#replyService.getAttachedImagesAsBase64(
+                previousMessage
+              );
           } else {
             interactionType = BotInteraction.Reply;
           }
         }
-      }
-      else {
+      } else {
         interactionType = BotInteraction.Reply;
       }
 
@@ -83,19 +105,27 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
       // itself must be routed like a non-reply image message. Otherwise it
       // would be silently dropped into a txt2 workflow and its base64 data
       // would leak into the state file.
-      if((interactionType === BotInteraction.Message
-        || interactionType === BotInteraction.Reply)
-        && imageAttachments.length > 0) {
-        if(textPrompt.length > 0 && this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img)) {
+      if (
+        (interactionType === BotInteraction.Message ||
+          interactionType === BotInteraction.Reply) &&
+        imageAttachments.length > 0
+      ) {
+        if (
+          textPrompt.length > 0 &&
+          this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img)
+        ) {
           interactionType = BotInteraction.ImageMessageWithPrompt;
         } else {
           interactionType = BotInteraction.ImageMessage;
         }
       }
-    } else if(textPrompt.startsWith('{')) {
+    } else if (textPrompt.startsWith('{')) {
       interactionType = BotInteraction.JsonMessage;
-    } else if(imageAttachments.length > 0) {
-      if(textPrompt.length > 0 && this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img)) {
+    } else if (imageAttachments.length > 0) {
+      if (
+        textPrompt.length > 0 &&
+        this.#featureService.hasFeature(SupportedFeature.ContextualImg2Img)
+      ) {
         interactionType = BotInteraction.ImageMessageWithPrompt;
       } else {
         interactionType = BotInteraction.ImageMessage;
@@ -107,25 +137,35 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
     let workflow: IWorkflow | null;
     let defaultRenderRequest: SerializableRenderRequest;
 
-    switch(interactionType) {
+    switch (interactionType) {
       case BotInteraction.ImageMessage:
-        await this.comfyUiReplyService.replyWithImageActionRows(this.#message, imageAttachments);
+        await this.comfyUiReplyService.replyWithImageActionRows(
+          this.#message,
+          imageAttachments
+        );
         return;
       case BotInteraction.ContextualReply:
       case BotInteraction.ImageMessageWithPrompt:
-        workflow = getRandomArrayEntry(this.workflowService.workflows.filter(
-          x => x.type === SupportedFeature.ContextualImg2Img));
+        workflow = getRandomArrayEntry(
+          this.workflowService.workflows.filter(
+            (x) => x.type === SupportedFeature.ContextualImg2Img
+          )
+        );
 
-        if(workflow === null) {
+        if (workflow === null) {
           return;
         }
 
-        defaultRenderRequest = this.workflowService.getWorkflowDefaults(workflow);
+        defaultRenderRequest =
+          this.workflowService.getWorkflowDefaults(workflow);
         defaultRenderRequest.num = imageAttachments.length;
         break;
       case BotInteraction.JsonMessage:
         defaultRenderRequest = SerializableRenderRequest.fromJson(textPrompt);
-        workflow = this.workflowService.workflows.find(x => x.name === defaultRenderRequest.workflow) || null;
+        workflow =
+          this.workflowService.workflows.find(
+            (x) => x.name === defaultRenderRequest.workflow
+          ) || null;
         break;
       default: {
         // Reply interactions do not support music generation: the only
@@ -134,16 +174,21 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
         // configured mutator.
         const isReply = interactionType === BotInteraction.Reply;
 
-        workflow = getRandomArrayEntry(this.workflowService.workflows.filter(x =>
-          x.type.startsWith('txt2')
-          && x.type !== SupportedFeature.Txt2Txt
-          && (!isReply || x.type !== SupportedFeature.Txt2Music)));
+        workflow = getRandomArrayEntry(
+          this.workflowService.workflows.filter(
+            (x) =>
+              x.type.startsWith('txt2') &&
+              x.type !== SupportedFeature.Txt2Txt &&
+              (!isReply || x.type !== SupportedFeature.Txt2Music)
+          )
+        );
 
         if (workflow === null) {
           return;
         }
 
-        defaultRenderRequest = this.workflowService.getWorkflowDefaults(workflow);
+        defaultRenderRequest =
+          this.workflowService.getWorkflowDefaults(workflow);
         break;
       }
     }
@@ -154,7 +199,10 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
 
     this.logger.info(`Selected ${workflow.name} as the workflow.`);
 
-    const mutator = this.#services.getWorkflowMutator(interactionType, workflow);
+    const mutator = this.#services.getWorkflowMutator(
+      interactionType,
+      workflow
+    );
 
     const prompts: Prompt[] = [];
     let content = '';
@@ -163,8 +211,10 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
       // Only contextual interactions render an attached image. Assigning it
       // unconditionally leaked base64 image data into the state file for
       // txt2 and JSON flows.
-      if(interactionType === BotInteraction.ContextualReply
-        || interactionType === BotInteraction.ImageMessageWithPrompt) {
+      if (
+        interactionType === BotInteraction.ContextualReply ||
+        interactionType === BotInteraction.ImageMessageWithPrompt
+      ) {
         defaultRenderRequest.image = imagesAsBase64[i];
       }
 
@@ -172,14 +222,21 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
         continue;
       }
 
-      const renderRequest = await mutator.mutate(defaultRenderRequest, this.#message, workflow);
+      const renderRequest = await mutator.mutate(
+        defaultRenderRequest,
+        this.#message,
+        workflow
+      );
 
       if (renderRequest === null) {
         continue;
       }
 
       // Some mutators can select a different workflow.
-      workflow = this.workflowService.workflows.find(x => x.name === renderRequest.workflow) || null;
+      workflow =
+        this.workflowService.workflows.find(
+          (x) => x.name === renderRequest.workflow
+        ) || null;
 
       if (workflow === null) {
         continue;
@@ -190,24 +247,35 @@ export class ComfyUiMessageTask extends ComfyUiBaseTask {
       // multiplying to a higher number.
       renderRequest.num = 1;
 
-      const prompt = this.workflowService.renderWorkflow(workflow, renderRequest);
+      const prompt = this.workflowService.renderWorkflow(
+        workflow,
+        renderRequest
+      );
 
       renderRequests.push(renderRequest);
       prompts.push(prompt);
       content = mutator.contentMessage;
     }
 
-    if(renderRequests.length === 0 || prompts.length === 0) {
+    if (renderRequests.length === 0 || prompts.length === 0) {
       throw new Error('There are no actionable prompts found.');
     }
 
     const mediaCollectionResponse = await this.comfyUiClient.render(prompts);
-    const exchange: IHttpExchange<SerializableRenderRequest[], MediaCollectionResponse> = {
+    const exchange: IHttpExchange<
+      SerializableRenderRequest[],
+      MediaCollectionResponse
+    > = {
       request: renderRequests,
-      response: mediaCollectionResponse
+      response: mediaCollectionResponse,
     };
 
-    await this.comfyUiReplyService.reply(this.#message, { content }, false, exchange);
+    await this.comfyUiReplyService.reply(
+      this.#message,
+      { content },
+      false,
+      exchange
+    );
   }
 
   override async postProcess(): Promise<void> {

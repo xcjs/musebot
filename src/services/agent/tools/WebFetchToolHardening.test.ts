@@ -13,7 +13,7 @@ function makeContext(): IToolContext {
     originMessageId: null,
     mediaRegistry: new Map(),
     scratchpad: new Map(),
-    comfyUiJobs: []
+    comfyUiJobs: [],
   };
 }
 
@@ -27,7 +27,10 @@ describe('WebFetchTool SSRF guard', () => {
     const tool = new WebFetchTool({ fetchContent } as never);
     const fetchSpy = jest.spyOn(globalThis, 'fetch');
 
-    const result = await tool.execute({ url: 'http://127.0.0.1/internal' }, makeContext());
+    const result = await tool.execute(
+      { url: 'http://127.0.0.1/internal' },
+      makeContext()
+    );
 
     expect(result.ok).toBe(false);
     expect(result.content).toContain('local or private address');
@@ -39,7 +42,10 @@ describe('WebFetchTool SSRF guard', () => {
     const tool = new WebFetchTool({ fetchContent: jest.fn() } as never);
     const fetchSpy = jest.spyOn(globalThis, 'fetch');
 
-    const result = await tool.execute({ url: 'http://localhost/image.png', binary: true }, makeContext());
+    const result = await tool.execute(
+      { url: 'http://localhost/image.png', binary: true },
+      makeContext()
+    );
 
     expect(result.ok).toBe(false);
     expect(result.content).toContain('local or private address');

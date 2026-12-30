@@ -9,11 +9,26 @@ import type { ILlmClient } from '../../clients/llm/ILlmClient.js';
 import type { IWorkflow } from '../../clients/media/comfy-ui/models/IWorkflow.js';
 import { SerializableRenderRequest } from '../../clients/media/comfy-ui/models/SerializableRenderRequest.js';
 import { SupportedFeature } from '../../features/enum/SupportedFeature.js';
-import type { ITaskQueue, ITaskQueueJob, ITaskQueueJobFilter } from '../../tasks/ITaskQueue.js';
+import type {
+  ITaskQueue,
+  ITaskQueueJob,
+  ITaskQueueJobFilter,
+} from '../../tasks/ITaskQueue.js';
 import type { BaseTask, ITaskJobOwner } from '../../tasks/models/BaseTask.js';
-import { AgentComfyUiJobTask, AgentLlmJobTask } from '../tasks/AgentJobTasks.js';
-import type { IAgentMediaStoreHandle, IMediaRecord, IToolContext } from './IAgentTool.js';
-import { TaskQueueEnqueueTool, TaskQueueListTool, TaskQueueRemoveTool } from './TaskQueueTools.js';
+import {
+  AgentComfyUiJobTask,
+  AgentLlmJobTask,
+} from '../tasks/AgentJobTasks.js';
+import type {
+  IAgentMediaStoreHandle,
+  IMediaRecord,
+  IToolContext,
+} from './IAgentTool.js';
+import {
+  TaskQueueEnqueueTool,
+  TaskQueueListTool,
+  TaskQueueRemoveTool,
+} from './TaskQueueTools.js';
 
 class FakeTaskQueue implements ITaskQueue {
   readonly added: BaseTask<unknown>[] = [];
@@ -21,8 +36,13 @@ class FakeTaskQueue implements ITaskQueue {
   readonly channels: string[] = [];
   readonly reported: Array<{ jobId: string; resultStoreIds: string[] }> = [];
   readonly listJobsCalls: ITaskQueueJobFilter[] = [];
-  readonly removeJobCalls: Array<{ jobId: string; requester: ITaskJobOwner | null | undefined }> = [];
-  readonly #settledHandlers: Array<(job: ITaskQueueJob, task: BaseTask<unknown>) => void> = [];
+  readonly removeJobCalls: Array<{
+    jobId: string;
+    requester: ITaskJobOwner | null | undefined;
+  }> = [];
+  readonly #settledHandlers: Array<
+    (job: ITaskQueueJob, task: BaseTask<unknown>) => void
+  > = [];
 
   get isActive(): boolean {
     return false;
@@ -56,16 +76,22 @@ class FakeTaskQueue implements ITaskQueue {
       this.listJobsCalls.push({ ...filter });
     }
 
-    let jobs = Array.from(this.jobs.values()).map(job => this.#cloneJob(job));
+    let jobs = Array.from(this.jobs.values()).map((job) => this.#cloneJob(job));
     if (filter !== undefined) {
-      jobs = jobs.filter(job => {
+      jobs = jobs.filter((job) => {
         if (filter.botId !== undefined && job.owner?.botId !== filter.botId) {
           return false;
         }
-        if (filter.channelId !== undefined && job.owner?.channelId !== filter.channelId) {
+        if (
+          filter.channelId !== undefined &&
+          job.owner?.channelId !== filter.channelId
+        ) {
           return false;
         }
-        if (filter.userId !== undefined && job.owner?.userId !== filter.userId) {
+        if (
+          filter.userId !== undefined &&
+          job.owner?.userId !== filter.userId
+        ) {
           return false;
         }
         if (filter.status !== undefined && job.status !== filter.status) {
@@ -87,7 +113,10 @@ class FakeTaskQueue implements ITaskQueue {
     return job === undefined ? null : this.#cloneJob(job);
   }
 
-  removeJob(jobId: string, requester?: ITaskJobOwner | null): { ok: boolean; error?: string } {
+  removeJob(
+    jobId: string,
+    requester?: ITaskJobOwner | null
+  ): { ok: boolean; error?: string } {
     this.removeJobCalls.push({ jobId, requester });
 
     const job = this.jobs.get(jobId);
@@ -97,15 +126,26 @@ class FakeTaskQueue implements ITaskQueue {
 
     if (requester !== undefined && requester !== null) {
       const owner = job.owner;
-      if (owner === null
-        || owner.botId !== requester.botId
-        || owner.channelId !== requester.channelId
-        || (requester.userId !== undefined && owner.userId !== undefined && owner.userId !== requester.userId)) {
-        return { ok: false, error: `Job '${jobId}' belongs to another channel or user and cannot be controlled here.` };
+      if (
+        owner === null ||
+        owner.botId !== requester.botId ||
+        owner.channelId !== requester.channelId ||
+        (requester.userId !== undefined &&
+          owner.userId !== undefined &&
+          owner.userId !== requester.userId)
+      ) {
+        return {
+          ok: false,
+          error: `Job '${jobId}' belongs to another channel or user and cannot be controlled here.`,
+        };
       }
     }
 
-    if (job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled') {
+    if (
+      job.status === 'completed' ||
+      job.status === 'failed' ||
+      job.status === 'cancelled'
+    ) {
       this.jobs.delete(jobId);
       return { ok: true };
     }
@@ -121,7 +161,9 @@ class FakeTaskQueue implements ITaskQueue {
     this.reported.push({ jobId, resultStoreIds });
   }
 
-  addJobSettledHandler(handler: (job: ITaskQueueJob, task: BaseTask<unknown>) => void): void {
+  addJobSettledHandler(
+    handler: (job: ITaskQueueJob, task: BaseTask<unknown>) => void
+  ): void {
     this.#settledHandlers.push(handler);
   }
 
@@ -129,7 +171,7 @@ class FakeTaskQueue implements ITaskQueue {
     return {
       ...job,
       owner: job.owner === null ? null : { ...job.owner },
-      resultStoreIds: [...job.resultStoreIds]
+      resultStoreIds: [...job.resultStoreIds],
     };
   }
 }
@@ -152,7 +194,8 @@ function makeServices(): ITestFixture {
   const renderedWorkflows: IWorkflow[] = [];
 
   const getWorkflowDefaults = jest.fn(
-    (_workflow: IWorkflow): SerializableRenderRequest => new SerializableRenderRequest()
+    (_workflow: IWorkflow): SerializableRenderRequest =>
+      new SerializableRenderRequest()
   );
   const renderWorkflow = jest.fn(
     (workflow: IWorkflow, request: SerializableRenderRequest): unknown => {
@@ -166,17 +209,17 @@ function makeServices(): ITestFixture {
   services.workflowService = {
     workflows,
     getWorkflowDefaults,
-    renderWorkflow
+    renderWorkflow,
   } as never;
   services.comfyUiClient = {
     host: new URL('http://comfy.local'),
-    interrupt: jest.fn(() => Promise.resolve())
+    interrupt: jest.fn(() => Promise.resolve()),
   } as never;
   services.llmHostFlavorRegistry = {
     resolve: (): { flavor: LlmHostFlavor; isLocal: boolean } => ({
       flavor: LlmHostFlavor.Generic,
-      isLocal: true
-    })
+      isLocal: true,
+    }),
   } as never;
 
   return {
@@ -186,7 +229,7 @@ function makeServices(): ITestFixture {
     getWorkflowDefaults,
     renderWorkflow,
     renderRequests,
-    renderedWorkflows
+    renderedWorkflows,
   };
 }
 
@@ -197,8 +240,11 @@ interface ILlmFixture extends ITestFixture {
 function makeLlmServices(): ILlmFixture {
   const fixture = makeServices();
   const generate = jest.fn(
-    (_prompt: string, _temperature: number | undefined, _options?: Record<string, unknown>):
-      Promise<{ response: { content: string } }> =>
+    (
+      _prompt: string,
+      _temperature: number | undefined,
+      _options?: Record<string, unknown>
+    ): Promise<{ response: { content: string } }> =>
       Promise.resolve({ response: { content: 'Subagent response.' } })
   );
   fixture.services.llmClient = { generate } as unknown as ILlmClient;
@@ -216,7 +262,7 @@ function makeContext(overrides: Partial<IToolContext> = {}): IToolContext {
     mediaRegistry: new Map<string, IMediaRecord>(),
     scratchpad: new Map<string, string>(),
     comfyUiJobs: [],
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -226,8 +272,12 @@ function makeMediaContext(
 ): { context: IToolContext; handle: IAgentMediaStoreHandle } {
   const handle = services.agentMediaStore.getChannelHandle(channelId);
   return {
-    context: makeContext({ channelId, mediaRegistry: handle.map, mediaStore: handle }),
-    handle
+    context: makeContext({
+      channelId,
+      mediaRegistry: handle.map,
+      mediaStore: handle,
+    }),
+    handle,
   };
 }
 
@@ -244,7 +294,7 @@ function addMedia(
     contentType,
     bytes: Buffer.from(payload),
     sourceTool: 'test',
-    sourceDetail: {}
+    sourceDetail: {},
   };
   const error = handle.register(record);
   if (error !== null) {
@@ -253,7 +303,9 @@ function addMedia(
   return record;
 }
 
-function makeJob(overrides: Partial<ITaskQueueJob> & { id: string }): ITaskQueueJob {
+function makeJob(
+  overrides: Partial<ITaskQueueJob> & { id: string }
+): ITaskQueueJob {
   return {
     kind: 'llm_subagent',
     label: 'LLM subagent: test',
@@ -263,23 +315,25 @@ function makeJob(overrides: Partial<ITaskQueueJob> & { id: string }): ITaskQueue
       botId: 'bot-1',
       channelId: 'channel-1',
       userId: 'user-1',
-      username: 'tester'
+      username: 'tester',
     },
     createdAt: '2026-01-01T00:00:00.000Z',
     attempts: 0,
     resultStoreIds: [],
     cancelRequested: false,
-    ...overrides
+    ...overrides,
   };
 }
 
 const expectedOwner = (): ITaskJobOwner => ({
   botId: 'bot-1',
   channelId: 'channel-1',
+  workspaceChannelId: 'channel-1',
   userId: 'user-1',
   username: 'tester',
   originMessageId: 'message-1',
-  originChannelId: 'channel-1'
+  originChannelId: 'channel-1',
+  originThreadId: 'channel-1',
 });
 
 describe('TaskQueueListTool', () => {
@@ -291,7 +345,8 @@ describe('TaskQueueListTool', () => {
 
     expect(result).toEqual({
       ok: false,
-      content: 'The status filter must be queued, running, cancelling, completed, failed, or cancelled.'
+      content:
+        'The status filter must be queued, running, cancelling, completed, failed, or cancelled.',
     });
     expect(queue.listJobsCalls).toHaveLength(0);
   });
@@ -303,65 +358,94 @@ describe('TaskQueueListTool', () => {
     const empty = await tool.execute({}, makeContext());
     expect(empty).toEqual({
       ok: true,
-      content: 'No agent jobs are tracked for this channel. (Queue channels: none)'
+      content:
+        'No agent jobs are tracked for this conversation. (Queue channels: none)',
     });
-    expect(queue.listJobsCalls[0]).toEqual({ botId: 'bot-1', channelId: 'channel-1', limit: 20 });
+    expect(queue.listJobsCalls[0]).toEqual({
+      botId: 'bot-1',
+      channelId: 'channel-1',
+      limit: 20,
+    });
 
     queue.channels.push('llm_channel', 'media_channel');
     const withChannels = await tool.execute({}, makeContext());
     expect(withChannels).toEqual({
       ok: true,
-      content: 'No agent jobs are tracked for this channel. (Queue channels: llm_channel, media_channel)'
+      content:
+        'No agent jobs are tracked for this conversation. (Queue channels: llm_channel, media_channel)',
     });
   });
 
   it('formats job fields, errors, cancellation requests, and queue channels', async (): Promise<void> => {
     const { services, queue } = makeServices();
     queue.channels.push('test_channel', 'other_channel');
-    queue.jobs.set('job-1', makeJob({
-      id: 'job-1',
-      kind: 'llm_subagent',
-      label: 'LLM subagent: hi',
-      status: 'completed',
-      attempts: 1,
-      resultStoreIds: ['1', '2']
-    }));
-    queue.jobs.set('job-2', makeJob({
-      id: 'job-2',
-      kind: 'comfyui_render',
-      label: 'ComfyUI render: txt2img/portrait',
-      status: 'running',
-      attempts: 2,
-      error: 'network down',
-      cancelRequested: true
-    }));
-    queue.jobs.set('job-3', makeJob({
-      id: 'job-3',
-      label: 'finished job',
-      status: 'completed',
-      attempts: 3,
-      error: '',
-      cancelRequested: true
-    }));
+    queue.jobs.set(
+      'job-1',
+      makeJob({
+        id: 'job-1',
+        kind: 'llm_subagent',
+        label: 'LLM subagent: hi',
+        status: 'completed',
+        attempts: 1,
+        resultStoreIds: ['1', '2'],
+      })
+    );
+    queue.jobs.set(
+      'job-2',
+      makeJob({
+        id: 'job-2',
+        kind: 'comfyui_render',
+        label: 'ComfyUI render: txt2img/portrait',
+        status: 'running',
+        attempts: 2,
+        error: 'network down',
+        cancelRequested: true,
+      })
+    );
+    queue.jobs.set(
+      'job-3',
+      makeJob({
+        id: 'job-3',
+        label: 'finished job',
+        status: 'completed',
+        attempts: 3,
+        error: '',
+        cancelRequested: true,
+      })
+    );
 
-    const result = await new TaskQueueListTool(services).execute({}, makeContext());
+    const result = await new TaskQueueListTool(services).execute(
+      {},
+      makeContext()
+    );
 
     expect(result.ok).toBe(true);
-    expect(result.content).toBe([
-      'job-1: kind=llm_subagent label=LLM subagent: hi status=completed attempts=1 store=[1, 2]',
-      'job-2: kind=comfyui_render label=ComfyUI render: txt2img/portrait status=running attempts=2 store=[] error=network down cancel-requested=true',
-      'job-3: kind=llm_subagent label=finished job status=completed attempts=3 store=[]',
-      '(Queue channels: test_channel, other_channel)'
-    ].join('\n'));
+    expect(result.content).toBe(
+      [
+        'job-1: kind=llm_subagent label=LLM subagent: hi status=completed attempts=1 store=[1, 2]',
+        'job-2: kind=comfyui_render label=ComfyUI render: txt2img/portrait status=running attempts=2 store=[] error=network down cancel-requested=true',
+        'job-3: kind=llm_subagent label=finished job status=completed attempts=3 store=[]',
+        '(Queue channels: test_channel, other_channel)',
+      ].join('\n')
+    );
   });
 
   it('filters jobs by status', async (): Promise<void> => {
     const { services, queue } = makeServices();
     queue.jobs.set('job-ok', makeJob({ id: 'job-ok', status: 'completed' }));
-    queue.jobs.set('job-failed', makeJob({ id: 'job-failed', status: 'failed' }));
-    queue.jobs.set('job-running', makeJob({ id: 'job-running', status: 'running' }));
+    queue.jobs.set(
+      'job-failed',
+      makeJob({ id: 'job-failed', status: 'failed' })
+    );
+    queue.jobs.set(
+      'job-running',
+      makeJob({ id: 'job-running', status: 'running' })
+    );
 
-    const result = await new TaskQueueListTool(services).execute({ status: 'failed' }, makeContext());
+    const result = await new TaskQueueListTool(services).execute(
+      { status: 'failed' },
+      makeContext()
+    );
 
     expect(result.ok).toBe(true);
     expect(result.content).toContain('job-failed:');
@@ -371,7 +455,55 @@ describe('TaskQueueListTool', () => {
       botId: 'bot-1',
       channelId: 'channel-1',
       status: 'failed',
-      limit: 20
+      limit: 20,
+    });
+  });
+
+  it('scopes job listing to the conversation thread rather than the workspace channel', async (): Promise<void> => {
+    const { services, queue } = makeServices();
+    queue.jobs.set(
+      'job-thread',
+      makeJob({
+        id: 'job-thread',
+        owner: {
+          botId: 'bot-1',
+          channelId: 'thread-1',
+          workspaceChannelId: 'channel-1',
+          userId: 'user-1',
+          username: 'tester',
+        },
+      })
+    );
+    queue.jobs.set(
+      'job-other',
+      makeJob({
+        id: 'job-other',
+        owner: {
+          botId: 'bot-1',
+          channelId: 'thread-2',
+          workspaceChannelId: 'channel-1',
+          userId: 'user-1',
+          username: 'tester',
+        },
+      })
+    );
+
+    const result = await new TaskQueueListTool(services).execute(
+      {},
+      makeContext({
+        channelId: 'thread-1',
+        workspaceChannelId: 'channel-1',
+        originChannelId: 'channel-1',
+      })
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.content).toContain('job-thread:');
+    expect(result.content).not.toContain('job-other:');
+    expect(queue.listJobsCalls[0]).toEqual({
+      botId: 'bot-1',
+      channelId: 'thread-1',
+      limit: 20,
     });
   });
 
@@ -394,11 +526,13 @@ describe('TaskQueueListTool', () => {
       { input: 500, limit: 100 },
       { input: 3.9, limit: 3 },
       { input: Number.NaN, limit: 20 },
-      { input: '5', limit: 20 }
+      { input: '5', limit: 20 },
     ];
     for (const testCase of cases) {
       await tool.execute({ limit: testCase.input }, makeContext());
-      expect(queue.listJobsCalls[queue.listJobsCalls.length - 1]?.limit).toBe(testCase.limit);
+      expect(queue.listJobsCalls[queue.listJobsCalls.length - 1]?.limit).toBe(
+        testCase.limit
+      );
     }
   });
 });
@@ -410,49 +544,79 @@ describe('TaskQueueRemoveTool', () => {
 
     expect(await tool.execute({}, makeContext())).toEqual({
       ok: false,
-      content: 'The job_id parameter is required.'
+      content: 'The job_id parameter is required.',
     });
     expect(await tool.execute({ job_id: '   ' }, makeContext())).toEqual({
       ok: false,
-      content: 'The job_id parameter is required.'
+      content: 'The job_id parameter is required.',
     });
     expect(queue.removeJobCalls).toHaveLength(0);
   });
 
   it('reports a missing job', async (): Promise<void> => {
     const { services } = makeServices();
-    const result = await new TaskQueueRemoveTool(services).execute({ job_id: 'ghost' }, makeContext());
+    const result = await new TaskQueueRemoveTool(services).execute(
+      { job_id: 'ghost' },
+      makeContext()
+    );
 
-    expect(result).toEqual({ ok: false, content: "Job 'ghost' was not found." });
+    expect(result).toEqual({
+      ok: false,
+      content: "Job 'ghost' was not found.",
+    });
   });
 
   it('passes the channel owner to removeJob and rejects jobs owned by another channel or user', async (): Promise<void> => {
     const { services, queue } = makeServices();
-    queue.jobs.set('job-other-channel', makeJob({
-      id: 'job-other-channel',
-      owner: { botId: 'bot-1', channelId: 'channel-2', userId: 'user-1', username: 'tester' }
-    }));
-    queue.jobs.set('job-other-user', makeJob({
-      id: 'job-other-user',
-      owner: { botId: 'bot-1', channelId: 'channel-1', userId: 'user-2', username: 'other' }
-    }));
+    queue.jobs.set(
+      'job-other-channel',
+      makeJob({
+        id: 'job-other-channel',
+        owner: {
+          botId: 'bot-1',
+          channelId: 'channel-2',
+          userId: 'user-1',
+          username: 'tester',
+        },
+      })
+    );
+    queue.jobs.set(
+      'job-other-user',
+      makeJob({
+        id: 'job-other-user',
+        owner: {
+          botId: 'bot-1',
+          channelId: 'channel-1',
+          userId: 'user-2',
+          username: 'other',
+        },
+      })
+    );
     const tool = new TaskQueueRemoveTool(services);
 
-    const otherChannel = await tool.execute({ job_id: 'job-other-channel' }, makeContext());
+    const otherChannel = await tool.execute(
+      { job_id: 'job-other-channel' },
+      makeContext()
+    );
     expect(otherChannel).toEqual({
       ok: false,
-      content: "Job 'job-other-channel' belongs to another channel or user and cannot be controlled here."
+      content:
+        "Job 'job-other-channel' belongs to another channel or user and cannot be controlled here.",
     });
     expect(queue.jobs.has('job-other-channel')).toBe(true);
 
-    const otherUser = await tool.execute({ job_id: 'job-other-user' }, makeContext());
+    const otherUser = await tool.execute(
+      { job_id: 'job-other-user' },
+      makeContext()
+    );
     expect(otherUser).toEqual({
       ok: false,
-      content: "Job 'job-other-user' belongs to another channel or user and cannot be controlled here."
+      content:
+        "Job 'job-other-user' belongs to another channel or user and cannot be controlled here.",
     });
     expect(queue.removeJobCalls[0]).toEqual({
       jobId: 'job-other-channel',
-      requester: expectedOwner()
+      requester: expectedOwner(),
     });
   });
 
@@ -463,11 +627,14 @@ describe('TaskQueueRemoveTool', () => {
       const id = `job-${status}`;
       queue.jobs.set(id, makeJob({ id, status }));
 
-      const result = await new TaskQueueRemoveTool(services).execute({ job_id: id }, makeContext());
+      const result = await new TaskQueueRemoveTool(services).execute(
+        { job_id: id },
+        makeContext()
+      );
 
       expect(result).toEqual({
         ok: true,
-        content: `Removed ${status} job ${id} from job history.`
+        content: `Removed ${status} job ${id} from job history.`,
       });
       expect(queue.jobs.has(id)).toBe(false);
     }
@@ -475,26 +642,40 @@ describe('TaskQueueRemoveTool', () => {
 
   it('cancels a queued job and reports cancellation', async (): Promise<void> => {
     const { services, queue } = makeServices();
-    queue.jobs.set('job-queued', makeJob({ id: 'job-queued', status: 'queued' }));
+    queue.jobs.set(
+      'job-queued',
+      makeJob({ id: 'job-queued', status: 'queued' })
+    );
 
-    const result = await new TaskQueueRemoveTool(services)
-      .execute({ job_id: 'job-queued' }, makeContext());
+    const result = await new TaskQueueRemoveTool(services).execute(
+      { job_id: 'job-queued' },
+      makeContext()
+    );
 
-    expect(result).toEqual({ ok: true, content: 'Cancelled queued job job-queued.' });
+    expect(result).toEqual({
+      ok: true,
+      content: 'Cancelled queued job job-queued.',
+    });
     expect(queue.jobs.get('job-queued')?.status).toBe('cancelled');
     expect(queue.jobs.get('job-queued')?.cancelRequested).toBe(true);
   });
 
   it('requests cancellation for a running job', async (): Promise<void> => {
     const { services, queue } = makeServices();
-    queue.jobs.set('job-running', makeJob({ id: 'job-running', status: 'running' }));
+    queue.jobs.set(
+      'job-running',
+      makeJob({ id: 'job-running', status: 'running' })
+    );
 
-    const result = await new TaskQueueRemoveTool(services)
-      .execute({ job_id: 'job-running' }, makeContext());
+    const result = await new TaskQueueRemoveTool(services).execute(
+      { job_id: 'job-running' },
+      makeContext()
+    );
 
     expect(result).toEqual({
       ok: true,
-      content: 'Cancellation requested for running job job-running; it will settle as cancelled.'
+      content:
+        'Cancellation requested for running job job-running; it will settle as cancelled.',
     });
     expect(queue.jobs.get('job-running')?.cancelRequested).toBe(true);
   });
@@ -504,10 +685,15 @@ describe('TaskQueueRemoveTool', () => {
     queue.jobs.set('job-x', makeJob({ id: 'job-x' }));
     jest.spyOn(queue, 'removeJob').mockReturnValue({ ok: false });
 
-    const result = await new TaskQueueRemoveTool(services)
-      .execute({ job_id: 'job-x' }, makeContext());
+    const result = await new TaskQueueRemoveTool(services).execute(
+      { job_id: 'job-x' },
+      makeContext()
+    );
 
-    expect(result).toEqual({ ok: false, content: "Could not remove job 'job-x'." });
+    expect(result).toEqual({
+      ok: false,
+      content: "Could not remove job 'job-x'.",
+    });
   });
 });
 
@@ -519,11 +705,11 @@ describe('TaskQueueEnqueueTool', () => {
 
     expect(await tool.execute({}, context)).toEqual({
       ok: false,
-      content: 'The kind parameter must be "comfyui_render" or "llm_subagent".'
+      content: 'The kind parameter must be "comfyui_render" or "llm_subagent".',
     });
     expect(await tool.execute({ kind: 'video' }, context)).toEqual({
       ok: false,
-      content: 'The kind parameter must be "comfyui_render" or "llm_subagent".'
+      content: 'The kind parameter must be "comfyui_render" or "llm_subagent".',
     });
     expect(queue.added).toHaveLength(0);
   });
@@ -536,11 +722,13 @@ describe('TaskQueueEnqueueTool', () => {
 
       expect(await tool.execute({ kind: 'llm_subagent' }, context)).toEqual({
         ok: false,
-        content: 'The prompt parameter is required for llm_subagent.'
+        content: 'The prompt parameter is required for llm_subagent.',
       });
-      expect(await tool.execute({ kind: 'llm_subagent', prompt: '   ' }, context)).toEqual({
+      expect(
+        await tool.execute({ kind: 'llm_subagent', prompt: '   ' }, context)
+      ).toEqual({
         ok: false,
-        content: 'The prompt parameter is required for llm_subagent.'
+        content: 'The prompt parameter is required for llm_subagent.',
       });
       expect(queue.added).toHaveLength(0);
     });
@@ -563,11 +751,38 @@ describe('TaskQueueEnqueueTool', () => {
       expect(task.jobOwner).toEqual(expectedOwner());
       expect(result.content).toContain(`Job queued: ${task.id}`);
       expect(result.content).toContain(
-        'kind: llm_subagent\nstatus: queued\nA completion job_event will be forwarded into this channel\'s context when it settles; outputs will park in the media store.'
+        "kind: llm_subagent\nstatus: queued\nA completion job_event will be forwarded into this conversation's context when it settles; outputs will park in the workspace media store."
       );
 
       await task.process();
-      expect(generate).toHaveBeenCalledWith('Summarize this', undefined, expect.objectContaining({ signal: expect.anything() }));
+      expect(generate).toHaveBeenCalledWith(
+        'Summarize this',
+        undefined,
+        expect.objectContaining({ signal: expect.anything() })
+      );
+    });
+
+    it('stamps conversation and workspace ids separately for thread jobs', async (): Promise<void> => {
+      const { services, queue } = makeLlmServices();
+      const tool = new TaskQueueEnqueueTool(services);
+
+      const result = await tool.execute(
+        { kind: 'llm_subagent', prompt: 'Hi' },
+        makeContext({
+          channelId: 'thread-1',
+          workspaceChannelId: 'channel-1',
+          originChannelId: 'channel-1',
+        })
+      );
+
+      expect(result.ok).toBe(true);
+      const task = queue.added[0];
+      expect(task.jobOwner).toMatchObject({
+        channelId: 'thread-1',
+        workspaceChannelId: 'channel-1',
+        originThreadId: 'thread-1',
+        originChannelId: 'channel-1',
+      });
     });
 
     it('passes a validated configured-pool model and temperature to the queued task', async (): Promise<void> => {
@@ -576,7 +791,12 @@ describe('TaskQueueEnqueueTool', () => {
       const tool = new TaskQueueEnqueueTool(services);
 
       const result = await tool.execute(
-        { kind: 'llm_subagent', prompt: 'Hi', model: 'custom-model', temperature: 0.4 },
+        {
+          kind: 'llm_subagent',
+          prompt: 'Hi',
+          model: 'custom-model',
+          temperature: 0.4,
+        },
         makeContext()
       );
 
@@ -584,7 +804,11 @@ describe('TaskQueueEnqueueTool', () => {
       const task = queue.added[0];
       expect(task).toBeInstanceOf(AgentLlmJobTask);
       await task.process();
-      expect(generate).toHaveBeenCalledWith('Hi', 0.4, expect.objectContaining({ model: 'custom-model' }));
+      expect(generate).toHaveBeenCalledWith(
+        'Hi',
+        0.4,
+        expect.objectContaining({ model: 'custom-model' })
+      );
     });
 
     it('rejects a model not present in config or host catalogs', async (): Promise<void> => {
@@ -599,22 +823,24 @@ describe('TaskQueueEnqueueTool', () => {
 
       expect(result).toEqual({
         ok: false,
-        content: "Model 'ghost-model' was not found on any configured host."
+        content: "Model 'ghost-model' was not found on any configured host.",
       });
       expect(queue.added).toHaveLength(0);
     });
 
     it('validates a model from a configured host catalog', async (): Promise<void> => {
       const { services, queue } = makeServices();
-      services.configurationService.llmHosts = [{
-        url: new URL('http://llm.test/v1'),
-        token: null,
-        isLocal: true
-      }];
+      services.configurationService.llmHosts = [
+        {
+          url: new URL('http://llm.test/v1'),
+          token: null,
+          isLocal: true,
+        },
+      ];
       const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
         ok: true,
         json: (): Promise<{ data: Array<{ id: string }> }> =>
-          Promise.resolve({ data: [{ id: 'catalog-model' }] })
+          Promise.resolve({ data: [{ id: 'catalog-model' }] }),
       } as unknown as Response);
 
       try {
@@ -643,7 +869,8 @@ describe('TaskQueueEnqueueTool', () => {
 
       expect(result).toEqual({
         ok: false,
-        content: "Model 'unchecked-model' could not be validated (host catalog unreachable)."
+        content:
+          "Model 'unchecked-model' could not be validated (host catalog unreachable).",
       });
       expect(queue.added).toHaveLength(0);
     });
@@ -652,22 +879,32 @@ describe('TaskQueueEnqueueTool', () => {
   describe('comfyui_render', () => {
     it('requires a workflow name, workflow JSON, or graph JSON', async (): Promise<void> => {
       const { services, queue } = makeServices();
-      const result = await new TaskQueueEnqueueTool(services)
-        .execute({ kind: 'comfyui_render' }, makeContext());
+      const result = await new TaskQueueEnqueueTool(services).execute(
+        { kind: 'comfyui_render' },
+        makeContext()
+      );
 
       expect(result).toEqual({
         ok: false,
-        content: 'Provide a catalog workflow name, workflow JSON, or graph JSON.'
+        content:
+          'Provide a catalog workflow name, workflow JSON, or graph JSON.',
       });
       expect(queue.added).toHaveLength(0);
     });
 
     it('enqueues a catalog workflow using defaults and config overrides', async (): Promise<void> => {
-      const { services, queue, workflows, getWorkflowDefaults, renderWorkflow, renderRequests } = makeServices();
+      const {
+        services,
+        queue,
+        workflows,
+        getWorkflowDefaults,
+        renderWorkflow,
+        renderRequests,
+      } = makeServices();
       const catalogWorkflow: IWorkflow = {
         name: 'txt2img/portrait',
         type: SupportedFeature.Txt2Img,
-        workflowString: '{"nodes":{}}'
+        workflowString: '{"nodes":{}}',
       };
       workflows.push(catalogWorkflow);
       const defaults = new SerializableRenderRequest();
@@ -689,7 +926,7 @@ describe('TaskQueueEnqueueTool', () => {
           width: 512,
           height: 768,
           steps: 25,
-          cfgScale: 7.5
+          cfgScale: 7.5,
         },
         makeContext()
       );
@@ -705,7 +942,7 @@ describe('TaskQueueEnqueueTool', () => {
         width: 512,
         height: 768,
         steps: 25,
-        cfgScale: 7.5
+        cfgScale: 7.5,
       });
       expect(queue.added).toHaveLength(1);
       const task = queue.added[0];
@@ -720,7 +957,8 @@ describe('TaskQueueEnqueueTool', () => {
     });
 
     it('rejects an unknown catalog workflow', async (): Promise<void> => {
-      const { services, queue, getWorkflowDefaults, renderWorkflow } = makeServices();
+      const { services, queue, getWorkflowDefaults, renderWorkflow } =
+        makeServices();
       const result = await new TaskQueueEnqueueTool(services).execute(
         { kind: 'comfyui_render', workflow: 'missing/flow' },
         makeContext()
@@ -728,7 +966,7 @@ describe('TaskQueueEnqueueTool', () => {
 
       expect(result).toEqual({
         ok: false,
-        content: "Workflow 'missing/flow' was not found in the catalog."
+        content: "Workflow 'missing/flow' was not found in the catalog.",
       });
       expect(getWorkflowDefaults).not.toHaveBeenCalled();
       expect(renderWorkflow).not.toHaveBeenCalled();
@@ -736,10 +974,22 @@ describe('TaskQueueEnqueueTool', () => {
     });
 
     it('accepts inline graph JSON as an adhoc workflow and substitutes ${prompt}', async (): Promise<void> => {
-      const { services, queue, getWorkflowDefaults, renderWorkflow, renderedWorkflows, renderRequests } = makeServices();
+      const {
+        services,
+        queue,
+        getWorkflowDefaults,
+        renderWorkflow,
+        renderedWorkflows,
+        renderRequests,
+      } = makeServices();
 
       const result = await new TaskQueueEnqueueTool(services).execute(
-        { kind: 'comfyui_render', graph: '{"nodes":{"text":"${prompt}"}}', prompt: 'a cat', seed: 7 },
+        {
+          kind: 'comfyui_render',
+          graph: '{"nodes":{"text":"${prompt}"}}',
+          prompt: 'a cat',
+          seed: 7,
+        },
         makeContext()
       );
 
@@ -749,7 +999,7 @@ describe('TaskQueueEnqueueTool', () => {
       expect(renderedWorkflows[0]).toEqual({
         name: 'agent/adhoc-graph',
         type: SupportedFeature.Txt2Img,
-        workflowString: '{"nodes":{"text":"a cat"}}'
+        workflowString: '{"nodes":{"text":"a cat"}}',
       });
       expect(renderRequests[0]?.prompt).toBe('a cat');
       expect(renderRequests[0]?.seed).toBe(7);
@@ -771,7 +1021,7 @@ describe('TaskQueueEnqueueTool', () => {
       expect(renderedWorkflows[0]).toEqual({
         name: 'agent/adhoc-graph',
         type: SupportedFeature.Txt2Img,
-        workflowString: '{"nodes":{}}'
+        workflowString: '{"nodes":{}}',
       });
     });
 
@@ -811,7 +1061,7 @@ describe('TaskQueueEnqueueTool', () => {
       expect(renderedWorkflows[0]).toEqual({
         name: 'agent/adhoc-graph',
         type: SupportedFeature.Txt2Img,
-        workflowString: '{"nodes":{"load":"SEVMTE8="}}'
+        workflowString: '{"nodes":{"load":"SEVMTE8="}}',
       });
       expect(handle.isPinned('1')).toBe(true);
       expect(handle.isPinned('2')).toBe(true);
@@ -822,7 +1072,8 @@ describe('TaskQueueEnqueueTool', () => {
       const { context, handle } = makeMediaContext(services);
       addMedia(handle, '1', 'HELLO');
 
-      const graph = '{"nodes":{"load":"{{ mediaStore.1.base64 }}","image":"{{{ image }}}","text":"{{{ prompt }}}"}}';
+      const graph =
+        '{"nodes":{"load":"{{ mediaStore.1.base64 }}","image":"{{{ image }}}","text":"{{{ prompt }}}"}}';
       const result = await new TaskQueueEnqueueTool(services).execute(
         { kind: 'comfyui_render', graph },
         context
@@ -833,13 +1084,17 @@ describe('TaskQueueEnqueueTool', () => {
       expect(renderedWorkflows[0]).toEqual({
         name: 'agent/adhoc-graph',
         type: SupportedFeature.Txt2Img,
-        workflowString: '{"nodes":{"load":"SEVMTE8=","image":"{{{ image }}}","text":"{{{ prompt }}}"}}'
+        workflowString:
+          '{"nodes":{"load":"SEVMTE8=","image":"{{{ image }}}","text":"{{{ prompt }}}"}}',
       });
       expect(handle.isPinned('1')).toBe(true);
     });
 
     it('keeps enqueue workflow/graph parameters raw for the loop template pass', () => {
-      expect(new TaskQueueEnqueueTool({} as never).rawParameters).toEqual(['graph', 'workflow']);
+      expect(new TaskQueueEnqueueTool({} as never).rawParameters).toEqual([
+        'graph',
+        'workflow',
+      ]);
     });
 
     it('reports deferred graph template expansion errors', async (): Promise<void> => {
@@ -847,12 +1102,17 @@ describe('TaskQueueEnqueueTool', () => {
       const { context } = makeMediaContext(services);
 
       const result = await new TaskQueueEnqueueTool(services).execute(
-        { kind: 'comfyui_render', graph: '{"nodes":{"load":"{{ mediaStore.999.text }}"}}' },
+        {
+          kind: 'comfyui_render',
+          graph: '{"nodes":{"load":"{{ mediaStore.999.text }}"}}',
+        },
         context
       );
 
       expect(result.ok).toBe(false);
-      expect(result.content).toContain('Error: Graph template expansion failed:');
+      expect(result.content).toContain(
+        'Error: Graph template expansion failed:'
+      );
       expect(result.content).toContain('Media id 999 is not held in memory');
       expect(renderWorkflow).not.toHaveBeenCalled();
       expect(queue.added).toHaveLength(0);
@@ -869,7 +1129,9 @@ describe('TaskQueueEnqueueTool', () => {
       );
 
       expect(result.ok).toBe(true);
-      expect(renderRequests[0]?.image).toBe(Buffer.from('IMG').toString('base64'));
+      expect(renderRequests[0]?.image).toBe(
+        Buffer.from('IMG').toString('base64')
+      );
       expect(handle.isPinned('7')).toBe(true);
       const task = queue.added[0];
       expect(result.content).toContain(`Job queued: ${task.id}`);
@@ -889,7 +1151,7 @@ describe('TaskQueueEnqueueTool', () => {
 
       expect(result).toEqual({
         ok: false,
-        content: "Media id 'missing' is not held in memory (see media_list)."
+        content: "Media id 'missing' is not held in memory (see media_list).",
       });
       expect(renderWorkflow).not.toHaveBeenCalled();
       expect(queue.added).toHaveLength(0);
@@ -904,7 +1166,7 @@ describe('TaskQueueEnqueueTool', () => {
         contentType: 'image/png',
         bytes: Buffer.from('IMG'),
         sourceTool: 'test',
-        sourceDetail: {}
+        sourceDetail: {},
       });
 
       const result = await new TaskQueueEnqueueTool(services).execute(
@@ -914,7 +1176,7 @@ describe('TaskQueueEnqueueTool', () => {
 
       expect(result).toEqual({
         ok: false,
-        content: 'Media id bare is not held in memory (see media_list).'
+        content: 'Media id bare is not held in memory (see media_list).',
       });
       expect(queue.added).toHaveLength(0);
     });
@@ -932,7 +1194,7 @@ describe('TaskQueueEnqueueTool', () => {
 
       expect(result).toEqual({
         ok: false,
-        content: 'Could not prepare the workflow: render boom'
+        content: 'Could not prepare the workflow: render boom',
       });
       expect(queue.added).toHaveLength(0);
     });

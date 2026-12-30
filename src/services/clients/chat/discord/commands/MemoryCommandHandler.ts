@@ -1,4 +1,9 @@
-import { ChatInputCommandInteraction, Client as DiscordClient, GuildTextBasedChannel, Message as DiscordMessage } from 'discord.js';
+import {
+  ChatInputCommandInteraction,
+  Client as DiscordClient,
+  GuildTextBasedChannel,
+  Message as DiscordMessage,
+} from 'discord.js';
 
 import { IConfigurationService } from '../../../../environment-settings/IConfigurationService.js';
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
@@ -9,7 +14,11 @@ import { ITaskQueue } from '../../../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../../../tasks/models/BaseTask.js';
 import { ILlmChatMessageFactory } from '../../../llm/services/ILlmChatMessageFactory.js';
 import { IMemoryService } from '../../../llm/services/IMemoryService.js';
-import { collectBackfillChannels, isBackfillParticipant, isStorableMessage } from './backfillUtilities.js';
+import {
+  collectBackfillChannels,
+  isBackfillParticipant,
+  isStorableMessage,
+} from './backfillUtilities.js';
 
 const FETCH_PAGE_SIZE = 100;
 
@@ -25,7 +34,8 @@ export class MemoryCommandHandler {
   constructor(services: IBotServiceContainer) {
     this.#services = services;
     this.#memoryService = services.getMemoryService();
-    this.#llmChatMessageFactory = services.getLlmChatMessageFactory<DiscordMessage>();
+    this.#llmChatMessageFactory =
+      services.getLlmChatMessageFactory<DiscordMessage>();
     this.#featureService = services.featureService;
     this.#configurationService = services.configurationService;
     this.#taskQueue = services.taskQueue;
@@ -34,7 +44,9 @@ export class MemoryCommandHandler {
 
   async handle(interaction: ChatInputCommandInteraction): Promise<void> {
     if (!this.#featureService.hasFeature(SupportedFeature.LongTermMemory)) {
-      await interaction.editReply('Long-term memory is not enabled on this bot.');
+      await interaction.editReply(
+        'Long-term memory is not enabled on this bot.'
+      );
       return;
     }
 
@@ -53,38 +65,58 @@ export class MemoryCommandHandler {
     }
   }
 
-  async #handleRemember(interaction: ChatInputCommandInteraction): Promise<void> {
+  async #handleRemember(
+    interaction: ChatInputCommandInteraction
+  ): Promise<void> {
     const userId = interaction.user.id;
 
     const alreadyConsented = await this.#memoryService.hasConsent(userId);
 
     if (alreadyConsented) {
-      const backfillComplete = await this.#memoryService.isBackfillComplete(userId);
+      const backfillComplete =
+        await this.#memoryService.isBackfillComplete(userId);
 
       if (backfillComplete) {
-        await interaction.editReply('You are already opted in to long-term memory. Your messages will continue to be remembered.');
+        await interaction.editReply(
+          'You are already opted in to long-term memory. Your messages will continue to be remembered.'
+        );
         return;
       }
 
-      await interaction.editReply("I'll remember you. Resuming backfill of your earlier messages in the background...");
+      await interaction.editReply(
+        "I'll remember you. Resuming backfill of your earlier messages in the background..."
+      );
       void this.#runBackfillInBackground(interaction, userId);
       return;
     }
 
     await this.#memoryService.setConsent(userId);
 
-    await interaction.editReply("I'll remember you. Backfilling your earlier messages in the background...");
+    await interaction.editReply(
+      "I'll remember you. Backfilling your earlier messages in the background..."
+    );
 
     void this.#runBackfillInBackground(interaction, userId);
   }
 
-  async #runBackfillInBackground(interaction: ChatInputCommandInteraction, userId: string): Promise<void> {
+  async #runBackfillInBackground(
+    interaction: ChatInputCommandInteraction,
+    userId: string
+  ): Promise<void> {
     try {
-      const backfillCount = await this.#backfillMessages(interaction.client, userId);
+      const backfillCount = await this.#backfillMessages(
+        interaction.client,
+        userId
+      );
       await this.#memoryService.markBackfillComplete(userId);
-      this.#logger.info(`Background backfill complete for user ${userId}. Stored ${backfillCount} message${backfillCount === 1 ? '' : 's'}.`);
+      this.#logger.info(
+        `Background backfill complete for user ${userId}. Stored ${backfillCount} message${backfillCount === 1 ? '' : 's'}.`
+      );
     } catch (error) {
-      this.#logger.error(`Background backfill failed for user ${userId}:`, error);
+      this.#logger.error(
+        `Background backfill failed for user ${userId}:`,
+        error
+      );
     }
   }
 
@@ -96,11 +128,15 @@ export class MemoryCommandHandler {
     await this.#memoryService.removeConsent(userId);
 
     if (!hadConsent) {
-      await interaction.editReply('You were not opted in to long-term memory. Nothing to forget.');
+      await interaction.editReply(
+        'You were not opted in to long-term memory. Nothing to forget.'
+      );
       return;
     }
 
-    await interaction.editReply('You have opted out of long-term memory. All your stored memories have been deleted.');
+    await interaction.editReply(
+      'You have opted out of long-term memory. All your stored memories have been deleted.'
+    );
   }
 
   async resumeBackfills(client: DiscordClient): Promise<void> {
@@ -108,18 +144,26 @@ export class MemoryCommandHandler {
       return;
     }
 
-    const incompleteUserIds = await this.#memoryService.getIncompleteBackfillUserIds();
+    const incompleteUserIds =
+      await this.#memoryService.getIncompleteBackfillUserIds();
 
     if (incompleteUserIds.length > 0) {
-      this.#logger.info(`Found ${incompleteUserIds.length} user(s) with incomplete backfills. Resuming...`);
+      this.#logger.info(
+        `Found ${incompleteUserIds.length} user(s) with incomplete backfills. Resuming...`
+      );
 
       for (const userId of incompleteUserIds) {
         try {
           const count = await this.#backfillMessages(client, userId);
           await this.#memoryService.markBackfillComplete(userId);
-          this.#logger.info(`Resumed backfill complete for user ${userId}. Stored ${count} messages.`);
+          this.#logger.info(
+            `Resumed backfill complete for user ${userId}. Stored ${count} messages.`
+          );
         } catch (error) {
-          this.#logger.error(`Failed to resume backfill for user ${userId}:`, error);
+          this.#logger.error(
+            `Failed to resume backfill for user ${userId}:`,
+            error
+          );
         }
       }
     }
@@ -133,7 +177,10 @@ export class MemoryCommandHandler {
     }
 
     const botId = client.user.id;
-    const channels = collectBackfillChannels(client, this.#configurationService.discordChannelsDisallowed);
+    const channels = collectBackfillChannels(
+      client,
+      this.#configurationService.discordChannelsDisallowed
+    );
 
     const userIds = await this.#memoryService.getAllConsentingUserIds();
 
@@ -142,7 +189,8 @@ export class MemoryCommandHandler {
     }
 
     for (const userId of userIds) {
-      const latestTimestamp = await this.#memoryService.getLatestMemoryTimestamp(userId);
+      const latestTimestamp =
+        await this.#memoryService.getLatestMemoryTimestamp(userId);
 
       if (latestTimestamp === null) {
         continue;
@@ -152,19 +200,34 @@ export class MemoryCommandHandler {
 
       for (const channel of channels) {
         try {
-          const count = await this.#catchUpChannel(channel, userId, botId, afterDate);
+          const count = await this.#catchUpChannel(
+            channel,
+            userId,
+            botId,
+            afterDate
+          );
 
           if (count > 0) {
-            this.#logger.info(`Caught up ${count} new messages from #${channel.name ?? channel.id} for user ${userId}.`);
+            this.#logger.info(
+              `Caught up ${count} new messages from #${channel.name ?? channel.id} for user ${userId}.`
+            );
           }
         } catch (error) {
-          this.#logger.error(`Failed to catch up channel ${channel.id} for user ${userId}:`, error);
+          this.#logger.error(
+            `Failed to catch up channel ${channel.id} for user ${userId}:`,
+            error
+          );
         }
       }
     }
   }
 
-  async #catchUpChannel(channel: GuildTextBasedChannel, userId: string, botId: string, afterDate: Date): Promise<number> {
+  async #catchUpChannel(
+    channel: GuildTextBasedChannel,
+    userId: string,
+    botId: string,
+    afterDate: Date
+  ): Promise<number> {
     let count = 0;
     let beforeId: string | undefined;
     const processed = new Set<string>();
@@ -175,24 +238,35 @@ export class MemoryCommandHandler {
     // first page. Walk backwards from the newest message with `before` instead,
     // stopping once the pages dip below the catch-up date.
     for (;;) {
-      const messages = await channel.messages.fetch({ limit: FETCH_PAGE_SIZE, before: beforeId });
+      const messages = await channel.messages.fetch({
+        limit: FETCH_PAGE_SIZE,
+        before: beforeId,
+      });
 
       if (messages.size === 0) {
         break;
       }
 
-      const sortedMessages = [...messages.values()]
-        .sort((a: DiscordMessage, b: DiscordMessage) => a.createdTimestamp - b.createdTimestamp);
+      const sortedMessages = [...messages.values()].sort(
+        (a: DiscordMessage, b: DiscordMessage) =>
+          a.createdTimestamp - b.createdTimestamp
+      );
 
       const oldestTimestamp = sortedMessages[0]?.createdTimestamp;
 
-      if (oldestTimestamp !== undefined && oldestTimestamp <= afterDate.getTime()) {
+      if (
+        oldestTimestamp !== undefined &&
+        oldestTimestamp <= afterDate.getTime()
+      ) {
         reachedLowerBound = true;
       }
 
       const eligibleMessages = sortedMessages
-        .filter(m => m.createdTimestamp > afterDate.getTime())
-        .sort((a: DiscordMessage, b: DiscordMessage) => a.createdTimestamp - b.createdTimestamp);
+        .filter((m) => m.createdTimestamp > afterDate.getTime())
+        .sort(
+          (a: DiscordMessage, b: DiscordMessage) =>
+            a.createdTimestamp - b.createdTimestamp
+        );
 
       for (const message of eligibleMessages) {
         if (processed.has(message.id)) {
@@ -223,7 +297,11 @@ export class MemoryCommandHandler {
 
       const lastMessage = sortedMessages[sortedMessages.length - 1];
 
-      if (lastMessage === undefined || reachedLowerBound || messages.size < FETCH_PAGE_SIZE) {
+      if (
+        lastMessage === undefined ||
+        reachedLowerBound ||
+        messages.size < FETCH_PAGE_SIZE
+      ) {
         break;
       }
 
@@ -233,14 +311,20 @@ export class MemoryCommandHandler {
     return count;
   }
 
-  async #backfillMessages(client: DiscordClient, userId: string): Promise<number> {
+  async #backfillMessages(
+    client: DiscordClient,
+    userId: string
+  ): Promise<number> {
     const botId = client.user?.id;
 
     if (botId === undefined) {
       return 0;
     }
 
-    const channels = collectBackfillChannels(client, this.#configurationService.discordChannelsDisallowed);
+    const channels = collectBackfillChannels(
+      client,
+      this.#configurationService.discordChannelsDisallowed
+    );
 
     let totalCount = 0;
 
@@ -249,7 +333,9 @@ export class MemoryCommandHandler {
         const count = await this.#backfillChannel(channel, userId, botId);
 
         if (count > 0) {
-          this.#logger.info(`Backfilled ${count} messages from #${channel.name ?? channel.id}.`);
+          this.#logger.info(
+            `Backfilled ${count} messages from #${channel.name ?? channel.id}.`
+          );
         }
 
         totalCount += count;
@@ -258,23 +344,34 @@ export class MemoryCommandHandler {
       }
     }
 
-    this.#logger.info(`Backfilled ${totalCount} total messages for user ${userId}.`);
+    this.#logger.info(
+      `Backfilled ${totalCount} total messages for user ${userId}.`
+    );
     return totalCount;
   }
 
-  async #backfillChannel(channel: GuildTextBasedChannel, userId: string, botId: string): Promise<number> {
+  async #backfillChannel(
+    channel: GuildTextBasedChannel,
+    userId: string,
+    botId: string
+  ): Promise<number> {
     let count = 0;
     let beforeId: string | undefined;
 
     for (;;) {
-      const messages = await channel.messages.fetch({ limit: FETCH_PAGE_SIZE, before: beforeId });
+      const messages = await channel.messages.fetch({
+        limit: FETCH_PAGE_SIZE,
+        before: beforeId,
+      });
 
       if (messages.size === 0) {
         break;
       }
 
       const sortedMessages = [...messages.values()].sort(
-        (a: DiscordMessage, b: DiscordMessage) => a.createdTimestamp - b.createdTimestamp);
+        (a: DiscordMessage, b: DiscordMessage) =>
+          a.createdTimestamp - b.createdTimestamp
+      );
 
       for (const message of sortedMessages) {
         if (!this.#shouldStore(message, userId, botId)) {
@@ -314,7 +411,14 @@ export class MemoryCommandHandler {
     return count;
   }
 
-  #shouldStore(message: DiscordMessage, userId: string, botId: string): boolean {
-    return isBackfillParticipant(message, userId, botId) && isStorableMessage(message, this.#featureService);
+  #shouldStore(
+    message: DiscordMessage,
+    userId: string,
+    botId: string
+  ): boolean {
+    return (
+      isBackfillParticipant(message, userId, botId) &&
+      isStorableMessage(message, this.#featureService)
+    );
   }
 }

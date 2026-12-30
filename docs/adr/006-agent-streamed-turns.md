@@ -11,8 +11,9 @@ This ADR documents Decision 83 of the agent-mode spec
 numbers follow the pattern already established there and in
 `docs/adr/005-agent-web-crawl.md`: the spec lists 1-66 then 78-80, and 81-82
 were used after it (81 web-crawl primitives via ADR 005, 82 per-turn timeout
-+ retry, issue #49). 83 is the next free number and covers streamed agent
-turns (issue #51).
+
+- retry, issue #49). 83 is the next free number and covers streamed agent
+  turns (issue #51).
 
 ## Context
 

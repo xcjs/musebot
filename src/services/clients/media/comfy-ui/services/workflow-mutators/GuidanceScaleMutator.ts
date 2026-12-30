@@ -3,8 +3,11 @@
 import { BotInteraction } from '../../../../../../enums/BotInteraction.js';
 import { IConfigurationService } from '../../../../../environment-settings/IConfigurationService.js';
 import { SupportedFeature } from '../../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../../IBotServiceContainer.js"
-import { guidanceScaleMax, guidanceScaleMin } from '../../../stable-diffusion/constants/constants.js';
+import { IBotServiceContainer } from '../../../../../IBotServiceContainer.js';
+import {
+  guidanceScaleMax,
+  guidanceScaleMin,
+} from '../../../stable-diffusion/constants/constants.js';
 import { IWorkflow } from '../../models/IWorkflow.js';
 import { SerializableRenderRequest } from '../../models/SerializableRenderRequest.js';
 import { IWorkflowMutator } from './IWorkflowMutator.js';
@@ -22,7 +25,7 @@ export class GuidanceScaleMutator implements IWorkflowMutator {
       SupportedFeature.Txt2Audio,
       SupportedFeature.Txt2Img,
       SupportedFeature.Txt2Music,
-      SupportedFeature.Txt2Vid
+      SupportedFeature.Txt2Vid,
     ];
   }
 
@@ -43,26 +46,37 @@ export class GuidanceScaleMutator implements IWorkflowMutator {
   }
 
   // Method signature required for interface.
-  async mutate(renderRequest: SerializableRenderRequest,
+  async mutate(
+    renderRequest: SerializableRenderRequest,
     interaction: ButtonInteraction,
-    workflow: IWorkflow): Promise<SerializableRenderRequest> {
-    const mutatedRequest = SerializableRenderRequest.fromSerializableRenderRequest(renderRequest);
+    workflow: IWorkflow
+  ): Promise<SerializableRenderRequest> {
+    const mutatedRequest =
+      SerializableRenderRequest.fromSerializableRenderRequest(renderRequest);
     mutatedRequest.workflow = workflow.name;
 
-    switch(interaction.customId as BotInteraction) {
+    switch (interaction.customId as BotInteraction) {
       case BotInteraction.GuidanceScaleMinus:
-        const lowerScale = mutatedRequest.cfgScale -= this.#configurationService.comfyUiGuidanceScaleInterval;
-        mutatedRequest.cfgScale = lowerScale >= guidanceScaleMin ? lowerScale : mutatedRequest.cfgScale;
+        const lowerScale = (mutatedRequest.cfgScale -=
+          this.#configurationService.comfyUiGuidanceScaleInterval);
+        mutatedRequest.cfgScale =
+          lowerScale >= guidanceScaleMin ? lowerScale : mutatedRequest.cfgScale;
 
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string
-        this.#contentMessage = this.#contentMessage = `${interaction.member?.user.toString() || 'You'} decreased the guidance scale from \`${renderRequest.cfgScale}\` to \`${ mutatedRequest.cfgScale }\`.`
+        this.#contentMessage =
+          // eslint-disable-next-line @typescript-eslint/no-base-to-string
+          `${interaction.member?.user.toString() || 'You'} decreased the guidance scale from \`${renderRequest.cfgScale}\` to \`${mutatedRequest.cfgScale}\`.`;
         break;
       case BotInteraction.GuidanceScalePlus:
-        const higherScale = mutatedRequest.cfgScale += this.#configurationService.comfyUiGuidanceScaleInterval;
-        mutatedRequest.cfgScale = higherScale <= guidanceScaleMax ? higherScale : mutatedRequest.cfgScale;
+        const higherScale = (mutatedRequest.cfgScale +=
+          this.#configurationService.comfyUiGuidanceScaleInterval);
+        mutatedRequest.cfgScale =
+          higherScale <= guidanceScaleMax
+            ? higherScale
+            : mutatedRequest.cfgScale;
 
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string
-        this.#contentMessage = this.#contentMessage = `${interaction.member?.user.toString() || 'You'} increased the guidance scale from \`${renderRequest.cfgScale}\` to \`${mutatedRequest.cfgScale}\`.`
+        this.#contentMessage =
+          // eslint-disable-next-line @typescript-eslint/no-base-to-string
+          `${interaction.member?.user.toString() || 'You'} increased the guidance scale from \`${renderRequest.cfgScale}\` to \`${mutatedRequest.cfgScale}\`.`;
         break;
       default:
         throw new Error('Invalid interaction for GuidanceScaleMutator.');

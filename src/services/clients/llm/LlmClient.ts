@@ -1,8 +1,15 @@
-import { Agent as UndiciAgent, fetch as undiciFetch, type Response as UndiciResponse } from 'undici';
+import {
+  Agent as UndiciAgent,
+  fetch as undiciFetch,
+  type Response as UndiciResponse,
+} from 'undici';
 
 import { IHttpExchange } from '../../../models/IHttpExchange.js';
 import { IHttpExchangeWithAttachedData } from '../../../models/IHttpExchangeWithAttachedData.js';
-import { getRandomArrayEntry, getRandomInt } from '../../../utilities/random-utilities.js';
+import {
+  getRandomArrayEntry,
+  getRandomInt,
+} from '../../../utilities/random-utilities.js';
 import { trimTrailingJsonContent } from '../../../utilities/string-utilities.js';
 import { IConfigurationService } from '../../environment-settings/IConfigurationService.js';
 import { IBotServiceContainer } from '../../IBotServiceContainer.js';
@@ -29,7 +36,11 @@ import { LlmChatResult } from './models/LlmChatResult.js';
 import { LlmEmbeddingsResponse } from './models/LlmEmbeddingsResponse.js';
 import { LlmGenerateResult } from './models/LlmGenerateResult.js';
 import { LlmHttpError } from './models/LlmHttpError.js';
-import { LlmAudioSegment, LlmMessage, LlmVideoSegment } from './models/LlmMessage.js';
+import {
+  LlmAudioSegment,
+  LlmMessage,
+  LlmVideoSegment,
+} from './models/LlmMessage.js';
 import { LlmShowResponse } from './models/LlmShowResponse.js';
 import { LlmStreamChunk } from './models/LlmStreamChunk.js';
 import { LlmStreamChunkResponse } from './models/LlmStreamChunkResponse.js';
@@ -79,14 +90,24 @@ export class LlmClient implements ILlmClient {
     if (timeoutMinutes > 0) {
       this.#logger.info(`LLM request timeout: ${timeoutMinutes} minute(s).`);
     } else {
-      this.#logger.info('LLM request timeout: none (wait for non-streamed generations however long they take).');
+      this.#logger.info(
+        'LLM request timeout: none (wait for non-streamed generations however long they take).'
+      );
     }
 
     this.#lifecycleStrategy = this.#selectStrategy(services, host);
   }
 
-  async generate(prompt: string, temperature: number | undefined = undefined, options?: ILlmRequestOptions): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>> {
-    const request: ILlmRequest = this.#buildChatRequest([{ role: LlmRole.User, content: prompt }], temperature, options);
+  async generate(
+    prompt: string,
+    temperature: number | undefined = undefined,
+    options?: ILlmRequestOptions
+  ): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>> {
+    const request: ILlmRequest = this.#buildChatRequest(
+      [{ role: LlmRole.User, content: prompt }],
+      temperature,
+      options
+    );
 
     this.#logger.info(`Calling the LLM API with the prompt: ${prompt}`);
 
@@ -96,16 +117,21 @@ export class LlmClient implements ILlmClient {
       return { request, response: this.#toGenerateResult(body) };
     } catch (error) {
       this.#logger.error('Failed to generate a response from the LLM:', error);
-      throw new Error('Failed to generate a response from the LLM.', { cause: error });
+      throw new Error('Failed to generate a response from the LLM.', {
+        cause: error,
+      });
     }
   }
 
-  async generateStructured<TOutput>(prompt: string, requestData: IStructuredRequestData):
-    Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>>
-  {
+  async generateStructured<TOutput>(
+    prompt: string,
+    requestData: IStructuredRequestData
+  ): Promise<
+    IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>
+  > {
     const messages: LlmMessage[] = [
       { role: LlmRole.System, content: requestData.systemPrompt },
-      { role: LlmRole.User, content: prompt }
+      { role: LlmRole.User, content: prompt },
     ];
 
     const request: ILlmRequest = {
@@ -114,9 +140,9 @@ export class LlmClient implements ILlmClient {
         type: 'json_schema',
         json_schema: {
           name: 'result',
-          schema: requestData.schema
-        }
-      }
+          schema: requestData.schema,
+        },
+      },
     };
 
     this.#logger.info(`Calling the LLM API with the prompt: ${prompt}`);
@@ -130,19 +156,25 @@ export class LlmClient implements ILlmClient {
       return {
         exchange: {
           request,
-          response: this.#toGenerateResult(body)
+          response: this.#toGenerateResult(body),
         },
-        data: parsed
+        data: parsed,
       };
     } catch (error) {
       this.#logger.error('Failed to send the LLM a structured request:', error);
-      throw new Error('Failed to send the LLM a structured request.', { cause: error });
+      throw new Error('Failed to send the LLM a structured request.', {
+        cause: error,
+      });
     }
   }
 
-  async sendMessage(prompt: string, context: LlmMessage[], images: string[] = []):
-    Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmChatResult, LlmMessage[]>>
-  {
+  async sendMessage(
+    prompt: string,
+    context: LlmMessage[],
+    images: string[] = []
+  ): Promise<
+    IHttpExchangeWithAttachedData<ILlmRequest, LlmChatResult, LlmMessage[]>
+  > {
     const userMessage = this.#buildUserMessage(prompt, images);
     const messages = [...context, userMessage];
 
@@ -151,11 +183,15 @@ export class LlmClient implements ILlmClient {
     this.#logger.info('Calling the LLM API with the prompt:', prompt);
 
     if (context.length > 0) {
-      this.#logger.info(`A context of ${context.length} message(s) is provided.`);
+      this.#logger.info(
+        `A context of ${context.length} message(s) is provided.`
+      );
     }
 
     if (images.length > 0) {
-      this.#logger.info(`Attaching ${images.length} image(s) to the LLM request.`);
+      this.#logger.info(
+        `Attaching ${images.length} image(s) to the LLM request.`
+      );
     }
 
     try {
@@ -163,16 +199,16 @@ export class LlmClient implements ILlmClient {
 
       const assistantMessage: LlmMessage = {
         role: LlmRole.Assistant,
-        content: body.choices?.[0]?.message?.content ?? ''
+        content: body.choices?.[0]?.message?.content ?? '',
       };
       context.push(assistantMessage);
 
       return {
         exchange: {
           request,
-          response: this.#toChatResult(body)
+          response: this.#toChatResult(body),
         },
-        data: context
+        data: context,
       };
     } catch (error) {
       this.#logger.error('Failed to send the LLM a message:', error);
@@ -180,34 +216,50 @@ export class LlmClient implements ILlmClient {
     }
   }
 
-  async sendMessageAndGetStream(prompt: string, context: LlmMessage[], images: string[] = []):
-    Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>
-  {
+  async sendMessageAndGetStream(
+    prompt: string,
+    context: LlmMessage[],
+    images: string[] = []
+  ): Promise<IHttpExchangeWithAttachedData<
+    ILlmRequest,
+    AsyncIterable<LlmStreamChunk>,
+    LlmMessage[]
+  > | null> {
     const userMessage = this.#buildUserMessage(prompt, images);
     const messages = [...context, userMessage];
 
     const request: ILlmRequest = {
       ...this.#buildChatRequest(messages),
       stream: true,
-      stream_options: { include_usage: true }
+      stream_options: { include_usage: true },
     };
 
     this.#logger.info(`Calling the LLM API with the prompt: ${prompt}`);
 
     if (context.length > 0) {
-      this.#logger.info(`A context of ${context.length} message(s) is provided.`);
+      this.#logger.info(
+        `A context of ${context.length} message(s) is provided.`
+      );
     }
 
     if (images.length > 0) {
-      this.#logger.info(`Attaching ${images.length} image(s) to the LLM request.`);
+      this.#logger.info(
+        `Attaching ${images.length} image(s) to the LLM request.`
+      );
     }
 
     try {
       const path = '/chat/completions';
-      const response = await this.#fetchResponse(path, this.#toWireRequest(request));
+      const response = await this.#fetchResponse(
+        path,
+        this.#toWireRequest(request)
+      );
 
       if (!response.ok) {
-        throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+        throw new LlmHttpError(
+          response.status,
+          await this.#statusMessage(`${this.#endpointBase}${path}`, response)
+        );
       }
 
       if (response.body === null) {
@@ -217,13 +269,21 @@ export class LlmClient implements ILlmClient {
       return {
         exchange: {
           request,
-          response: this.#streamChunks(response.body.getReader() as import('node:stream/web').ReadableStreamDefaultReader<Uint8Array>)
+          response: this.#streamChunks(
+            response.body.getReader() as import('node:stream/web').ReadableStreamDefaultReader<Uint8Array>
+          ),
         },
-        data: context
+        data: context,
       };
     } catch (error) {
-      this.#logger.error('An error occurred while sending the LLM a message and retrieving a stream:', error);
-      throw new Error('Failed to send the LLM a message and retrieve a stream.', { cause: error });
+      this.#logger.error(
+        'An error occurred while sending the LLM a message and retrieving a stream:',
+        error
+      );
+      throw new Error(
+        'Failed to send the LLM a message and retrieve a stream.',
+        { cause: error }
+      );
     }
   }
 
@@ -233,23 +293,39 @@ export class LlmClient implements ILlmClient {
   // agents retry per turn, not per generation). Unlike the chat stream
   // methods this rethrows transport errors unwrapped, so the caller can
   // classify them (LlmHttpError status, AbortError) for its retry policy.
-  async streamChatTurn(messages: LlmMessage[], options?: ILlmStreamTurnOptions):
-    Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>
-  {
+  async streamChatTurn(
+    messages: LlmMessage[],
+    options?: ILlmStreamTurnOptions
+  ): Promise<IHttpExchangeWithAttachedData<
+    ILlmRequest,
+    AsyncIterable<LlmStreamChunk>,
+    LlmMessage[]
+  > | null> {
     const request: ILlmRequest = {
       ...this.#buildChatRequest(messages),
       stream: true,
       stream_options: { include_usage: true },
-      ...(options?.tools !== undefined && options.tools.length > 0 ? { tools: options.tools } : {})
+      ...(options?.tools !== undefined && options.tools.length > 0
+        ? { tools: options.tools }
+        : {}),
     };
 
-    this.#logger.info(`Calling the LLM API for a streamed agent turn with ${messages.length} message(s).`);
+    this.#logger.info(
+      `Calling the LLM API for a streamed agent turn with ${messages.length} message(s).`
+    );
 
     const path = '/chat/completions';
-    const response = await this.#fetchResponse(path, this.#toWireRequest(request), options?.signal);
+    const response = await this.#fetchResponse(
+      path,
+      this.#toWireRequest(request),
+      options?.signal
+    );
 
     if (!response.ok) {
-      throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+      throw new LlmHttpError(
+        response.status,
+        await this.#statusMessage(`${this.#endpointBase}${path}`, response)
+      );
     }
 
     if (response.body === null) {
@@ -259,9 +335,11 @@ export class LlmClient implements ILlmClient {
     return {
       exchange: {
         request,
-        response: this.#streamChunks(response.body.getReader() as import('node:stream/web').ReadableStreamDefaultReader<Uint8Array>)
+        response: this.#streamChunks(
+          response.body.getReader() as import('node:stream/web').ReadableStreamDefaultReader<Uint8Array>
+        ),
       },
-      data: messages
+      data: messages,
     };
   }
 
@@ -275,11 +353,16 @@ export class LlmClient implements ILlmClient {
     const request: ILlmEmbeddingsRequest = { model: embeddingModel, input };
 
     try {
-      const body = await this.#postJson<LlmEmbeddingsResponse>('/embeddings', request);
+      const body = await this.#postJson<LlmEmbeddingsResponse>(
+        '/embeddings',
+        request
+      );
       return this.#toEmbeddings(body)[0] ?? [];
     } catch (error) {
       this.#logger.error('Failed to request embeddings from the LLM:', error);
-      throw new Error('Failed to request embeddings from the LLM.', { cause: error });
+      throw new Error('Failed to request embeddings from the LLM.', {
+        cause: error,
+      });
     }
   }
 
@@ -294,48 +377,78 @@ export class LlmClient implements ILlmClient {
       throw new Error('No embedding model configured.');
     }
 
-    const request: ILlmEmbeddingsRequest = { model: embeddingModel, input: inputs };
+    const request: ILlmEmbeddingsRequest = {
+      model: embeddingModel,
+      input: inputs,
+    };
 
     try {
-      const body = await this.#postJson<LlmEmbeddingsResponse>('/embeddings', request);
+      const body = await this.#postJson<LlmEmbeddingsResponse>(
+        '/embeddings',
+        request
+      );
       return this.#toEmbeddings(body);
     } catch (error) {
       this.#logger.error('Failed to request embeddings from the LLM:', error);
-      throw new Error('Failed to request embeddings from the LLM.', { cause: error });
+      throw new Error('Failed to request embeddings from the LLM.', {
+        cause: error,
+      });
     }
   }
 
-  async interpretImages(images: string[], contextPrompt: string = ''): Promise<string> {
+  async interpretImages(
+    images: string[],
+    contextPrompt: string = ''
+  ): Promise<string> {
     if (images.length === 0) {
       return '';
     }
 
-    const prompt = 'You are a visual assistant. Describe what you see in the attached image(s)'
-      + ' concisely and factually, as plain text. Focus on subjects, scene, colors, and any visible text.'
-      + ' If multiple images are attached, describe each in order.'
-      + (contextPrompt.length > 0 ? `\n\nContext for these images:\n${contextPrompt}` : '');
+    const prompt =
+      'You are a visual assistant. Describe what you see in the attached image(s)' +
+      ' concisely and factually, as plain text. Focus on subjects, scene, colors, and any visible text.' +
+      ' If multiple images are attached, describe each in order.' +
+      (contextPrompt.length > 0
+        ? `\n\nContext for these images:\n${contextPrompt}`
+        : '');
 
-    const request: ILlmRequest = this.#buildChatRequest([this.#buildUserMessage(prompt, images)]);
+    const request: ILlmRequest = this.#buildChatRequest([
+      this.#buildUserMessage(prompt, images),
+    ]);
 
-    this.#logger.info(`Calling the LLM API to interpret ${images.length} image(s).`);
+    this.#logger.info(
+      `Calling the LLM API to interpret ${images.length} image(s).`
+    );
 
     try {
       const body = await this.#postChat(request);
       return (body.choices?.[0]?.message?.content ?? '').trim();
     } catch (error) {
       this.#logger.error('Failed to interpret image(s) via the LLM:', error);
-      throw new Error('Failed to interpret image(s) via the LLM.', { cause: error });
+      throw new Error('Failed to interpret image(s) via the LLM.', {
+        cause: error,
+      });
     }
   }
 
-  async interpretMedia(segments: ILlmMediaSegment[], prompt: string, options?: ILlmRequestOptions): Promise<string> {
+  async interpretMedia(
+    segments: ILlmMediaSegment[],
+    prompt: string,
+    options?: ILlmRequestOptions
+  ): Promise<string> {
     if (segments.length === 0) {
       return '';
     }
 
-    const request: ILlmRequest = this.#buildChatRequest([this.#buildMediaMessage(prompt, segments)], undefined, options);
+    const request: ILlmRequest = this.#buildChatRequest(
+      [this.#buildMediaMessage(prompt, segments)],
+      undefined,
+      options
+    );
 
-    this.#logger.info(`Calling the LLM API to interpret ${segments.length} media segment(s).`);
+    this.#logger.info(
+      `Calling the LLM API to interpret ${segments.length} media segment(s).`
+    );
 
     try {
       const body = await this.#postChat(request);
@@ -343,7 +456,9 @@ export class LlmClient implements ILlmClient {
       return (body.choices?.[0]?.message?.content ?? '').trim();
     } catch (error) {
       this.#logger.error('Failed to interpret media via the LLM:', error);
-      throw new Error('Failed to interpret media via the LLM.', { cause: error });
+      throw new Error('Failed to interpret media via the LLM.', {
+        cause: error,
+      });
     }
   }
 
@@ -361,9 +476,14 @@ export class LlmClient implements ILlmClient {
 
     try {
       const didUnload = await this.#lifecycleStrategy.freeModel(overrideModel);
-      this.#logger.debug(`Best-effort unload of the override model returned: ${didUnload}`);
+      this.#logger.debug(
+        `Best-effort unload of the override model returned: ${didUnload}`
+      );
     } catch (error) {
-      this.#logger.debug('Best-effort unload of the override model failed:', error);
+      this.#logger.debug(
+        'Best-effort unload of the override model failed:',
+        error
+      );
     }
   }
 
@@ -416,8 +536,13 @@ export class LlmClient implements ILlmClient {
     return await this.#lifecycleStrategy.getContextWindow();
   }
 
-  async hasInputModality(model: string, modality: LlmModality): Promise<boolean> {
-    const declared = this.#configurationService.llmModelConfigs.find(config => config.name === model);
+  async hasInputModality(
+    model: string,
+    modality: LlmModality
+  ): Promise<boolean> {
+    const declared = this.#configurationService.llmModelConfigs.find(
+      (config) => config.name === model
+    );
 
     if (declared !== undefined) {
       return declared.inputModalities.includes(modality);
@@ -439,21 +564,32 @@ export class LlmClient implements ILlmClient {
         method: 'POST',
         headers: this.#headers(),
         body: JSON.stringify(request),
-        dispatcher: this.#llmDispatcher
+        dispatcher: this.#llmDispatcher,
       });
 
       if (!response.ok) {
-        throw new LlmHttpError(response.status, await this.#statusMessage(showUrl.href, response));
+        throw new LlmHttpError(
+          response.status,
+          await this.#statusMessage(showUrl.href, response)
+        );
       }
 
-      return await response.json() as LlmShowResponse;
+      return (await response.json()) as LlmShowResponse;
     } catch (error) {
-      this.#logger.error(`Failed to query the LLM for model details for '${model}':`, error);
-      throw new Error(`Failed to query the LLM for model details for '${model}'.`, { cause: error });
+      this.#logger.error(
+        `Failed to query the LLM for model details for '${model}':`,
+        error
+      );
+      throw new Error(
+        `Failed to query the LLM for model details for '${model}'.`,
+        { cause: error }
+      );
     }
   }
 
-  async *#streamChunks(reader: import('node:stream/web').ReadableStreamDefaultReader<Uint8Array>): AsyncGenerator<LlmStreamChunk> {
+  async *#streamChunks(
+    reader: import('node:stream/web').ReadableStreamDefaultReader<Uint8Array>
+  ): AsyncGenerator<LlmStreamChunk> {
     const decoder = new TextDecoder();
     let buffer = '';
     let promptTokens: number | undefined;
@@ -502,8 +638,12 @@ export class LlmClient implements ILlmClient {
               return {
                 index: call.index ?? 0,
                 ...(call.id !== undefined ? { id: call.id } : {}),
-                ...(call.function?.name !== undefined ? { name: call.function.name } : {}),
-                ...(call.function?.arguments !== undefined ? { argumentsDelta: call.function.arguments } : {})
+                ...(call.function?.name !== undefined
+                  ? { name: call.function.name }
+                  : {}),
+                ...(call.function?.arguments !== undefined
+                  ? { argumentsDelta: call.function.arguments }
+                  : {}),
               };
             });
 
@@ -512,7 +652,11 @@ export class LlmClient implements ILlmClient {
               completionTokens = parsed.usage.completion_tokens;
             }
 
-            if (content.length === 0 && reasoning.length === 0 && toolCalls.length === 0) {
+            if (
+              content.length === 0 &&
+              reasoning.length === 0 &&
+              toolCalls.length === 0
+            ) {
               continue;
             }
 
@@ -522,10 +666,13 @@ export class LlmClient implements ILlmClient {
               promptTokens,
               completionTokens,
               ...(reasoning.length > 0 ? { reasoning } : {}),
-              ...(toolCalls.length > 0 ? { toolCalls } : {})
+              ...(toolCalls.length > 0 ? { toolCalls } : {}),
             };
           } catch (error) {
-            this.#logger.warn('Failed to parse an SSE chunk from the LLM stream:', error);
+            this.#logger.warn(
+              'Failed to parse an SSE chunk from the LLM stream:',
+              error
+            );
           }
         }
       }
@@ -556,42 +703,77 @@ export class LlmClient implements ILlmClient {
   }
 
   #toWireRequest(request: ILlmRequest): LlmWireChatCompletionRequest {
-    return { ...request, messages: this.#toWireMessages(this.#consolidateSystemMessages(request.messages)) };
+    return {
+      ...request,
+      messages: this.#toWireMessages(
+        this.#consolidateSystemMessages(request.messages)
+      ),
+    };
   }
 
   #consolidateSystemMessages(messages: LlmMessage[]): LlmMessage[] {
-    const systemMessages = messages.filter((message) => message.role === LlmRole.System);
+    const systemMessages = messages.filter(
+      (message) => message.role === LlmRole.System
+    );
 
-    if (systemMessages.length === 0 || (systemMessages.length === 1 && messages[0].role === LlmRole.System)) {
+    if (
+      systemMessages.length === 0 ||
+      (systemMessages.length === 1 && messages[0].role === LlmRole.System)
+    ) {
       return messages;
     }
 
-    const nonSystemMessages = messages.filter((message) => message.role !== LlmRole.System);
+    const nonSystemMessages = messages.filter(
+      (message) => message.role !== LlmRole.System
+    );
     const mergedContent = systemMessages
       .map((message) => message.content)
       .filter((content) => content.trim().length > 0)
       .join('\n\n');
 
     if (systemMessages.length > 1) {
-      this.#logger.debug(`Consolidated ${systemMessages.length} system messages into one leading system message.`);
+      this.#logger.debug(
+        `Consolidated ${systemMessages.length} system messages into one leading system message.`
+      );
     }
 
-    return [{ role: LlmRole.System, content: mergedContent }, ...nonSystemMessages];
+    return [
+      { role: LlmRole.System, content: mergedContent },
+      ...nonSystemMessages,
+    ];
   }
 
   #toWireMessages(messages: LlmMessage[]): LlmWireMessage[] {
     return messages.map((message): LlmWireMessage => {
-      if ((message.images !== undefined && message.images.length > 0)
-        || (message.audios !== undefined && message.audios.length > 0)
-        || (message.videos !== undefined && message.videos.length > 0)
+      const wire: LlmWireMessage = {
+        role: message.role,
+        content: message.content,
+      };
+
+      if (
+        (message.images !== undefined && message.images.length > 0) ||
+        (message.audios !== undefined && message.audios.length > 0) ||
+        (message.videos !== undefined && message.videos.length > 0)
       ) {
-        return {
-          role: message.role,
-          content: this.#buildContentParts(message)
-        };
+        wire.content = this.#buildContentParts(message);
       }
 
-      return { role: message.role, content: message.content };
+      if (message.toolCalls !== undefined && message.toolCalls.length > 0) {
+        wire.tool_calls = message.toolCalls.map((call) => ({
+          id: call.id,
+          type: 'function',
+          function: {
+            name: call.name,
+            arguments: JSON.stringify(call.arguments),
+          },
+        }));
+      }
+
+      if (message.toolCallId !== undefined) {
+        wire.tool_call_id = message.toolCallId;
+      }
+
+      return wire;
     });
   }
 
@@ -599,36 +781,59 @@ export class LlmClient implements ILlmClient {
   // videos (spec D2): models read the prompt first, then each media kind.
   #buildContentParts(message: LlmMessage): Array<LlmWireContentPart> {
     const parts: Array<LlmWireContentPart> = [
-      { type: 'text', text: message.content }
+      { type: 'text', text: message.content },
     ];
 
     for (const image of message.images ?? []) {
-      parts.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } });
+      parts.push({
+        type: 'image_url',
+        image_url: { url: `data:image/jpeg;base64,${image}` },
+      });
     }
 
     for (const audio of message.audios ?? []) {
-      parts.push({ type: 'input_audio', input_audio: { data: audio.data, format: audio.format } });
+      parts.push({
+        type: 'input_audio',
+        input_audio: { data: audio.data, format: audio.format },
+      });
     }
 
     for (const video of message.videos ?? []) {
-      parts.push({ type: 'video_url', video_url: { url: `data:${video.mediaType};base64,${video.data}` } });
+      parts.push({
+        type: 'video_url',
+        video_url: { url: `data:${video.mediaType};base64,${video.data}` },
+      });
     }
 
     return parts;
   }
 
-  async #postChat(request: ILlmRequest, signal?: AbortSignal): Promise<LlmChatCompletionResponse> {
-    return await this.#postJson<LlmChatCompletionResponse>('/chat/completions', this.#toWireRequest(request), signal);
+  async #postChat(
+    request: ILlmRequest,
+    signal?: AbortSignal
+  ): Promise<LlmChatCompletionResponse> {
+    return await this.#postJson<LlmChatCompletionResponse>(
+      '/chat/completions',
+      this.#toWireRequest(request),
+      signal
+    );
   }
 
-  async #postJson<TResponse>(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest, signal?: AbortSignal): Promise<TResponse> {
+  async #postJson<TResponse>(
+    path: string,
+    request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest,
+    signal?: AbortSignal
+  ): Promise<TResponse> {
     const response = await this.#fetchResponse(path, request, signal);
 
     if (!response.ok) {
-      throw new LlmHttpError(response.status, await this.#statusMessage(`${this.#endpointBase}${path}`, response));
+      throw new LlmHttpError(
+        response.status,
+        await this.#statusMessage(`${this.#endpointBase}${path}`, response)
+      );
     }
 
-    return await response.json() as TResponse;
+    return (await response.json()) as TResponse;
   }
 
   /**
@@ -642,14 +847,22 @@ export class LlmClient implements ILlmClient {
     try {
       body = (await response.text()).slice(0, 500);
     } catch (error) {
-      this.#logger.debug('The LLM response body could not be read for the error message:', error);
+      this.#logger.debug(
+        'The LLM response body could not be read for the error message:',
+        error
+      );
       body = '<response body unreadable>';
     }
 
     return `The LLM API at ${url} responded with status ${response.status}: ${body}`;
   }
 
-  async #fetchResponse(path: string, request: ILlmEmbeddingsRequest | LlmWireChatCompletionRequest | ILlmShowRequest, signal?: AbortSignal): Promise<UndiciResponse> {
+  async #fetchResponse(
+    path: string,
+    request:
+      ILlmEmbeddingsRequest | LlmWireChatCompletionRequest | ILlmShowRequest,
+    signal?: AbortSignal
+  ): Promise<UndiciResponse> {
     // Non-streamed completions produce no response headers until the entire
     // generation finishes (llama.cpp and similar hosts), which can take
     // arbitrarily long for reasoning models. undici's default ~300 s
@@ -662,7 +875,7 @@ export class LlmClient implements ILlmClient {
       headers: this.#headers(),
       body: JSON.stringify(request),
       dispatcher: this.#llmDispatcher,
-      ...(signal !== undefined ? { signal } : {})
+      ...(signal !== undefined ? { signal } : {}),
     });
   }
 
@@ -672,7 +885,7 @@ export class LlmClient implements ILlmClient {
   #buildLlmDispatcher(timeoutMinutes: number): UndiciAgent {
     return new UndiciAgent({
       headersTimeout: timeoutMinutes > 0 ? timeoutMinutes * 60 * 1000 : 0,
-      bodyTimeout: timeoutMinutes > 0 ? timeoutMinutes * 60 * 1000 : 0
+      bodyTimeout: timeoutMinutes > 0 ? timeoutMinutes * 60 * 1000 : 0,
     });
   }
 
@@ -683,7 +896,7 @@ export class LlmClient implements ILlmClient {
 
   #headers(): Record<string, string> {
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
     };
 
     if (this.#host.token !== null) {
@@ -693,11 +906,15 @@ export class LlmClient implements ILlmClient {
     return headers;
   }
 
-  #buildChatRequest(messages: LlmMessage[], temperature: number | undefined = undefined, options?: ILlmRequestOptions): ILlmRequest {
+  #buildChatRequest(
+    messages: LlmMessage[],
+    temperature: number | undefined = undefined,
+    options?: ILlmRequestOptions
+  ): ILlmRequest {
     // No override keeps the byte-for-byte pool-model body (spec D1).
     const request: ILlmRequest = {
       model: options?.model ?? this.#model,
-      messages
+      messages,
     };
 
     if (temperature !== undefined) {
@@ -721,7 +938,7 @@ export class LlmClient implements ILlmClient {
     return (body.data ?? [])
       .slice()
       .sort((left, right) => (left.index ?? 0) - (right.index ?? 0))
-      .map(entry => entry.embedding ?? []);
+      .map((entry) => entry.embedding ?? []);
   }
 
   #toGenerateResult(body: LlmChatCompletionResponse): LlmGenerateResult {
@@ -729,7 +946,7 @@ export class LlmClient implements ILlmClient {
       content: body.choices?.[0]?.message?.content ?? '',
       totalTokens: body.usage?.total_tokens,
       promptTokens: body.usage?.prompt_tokens,
-      completionTokens: body.usage?.completion_tokens
+      completionTokens: body.usage?.completion_tokens,
     };
   }
 
@@ -737,11 +954,11 @@ export class LlmClient implements ILlmClient {
     return {
       message: {
         role: LlmRole.Assistant,
-        content: body.choices?.[0]?.message?.content ?? ''
+        content: body.choices?.[0]?.message?.content ?? '',
       },
       totalTokens: body.usage?.total_tokens,
       promptTokens: body.usage?.prompt_tokens,
-      completionTokens: body.usage?.completion_tokens
+      completionTokens: body.usage?.completion_tokens,
     };
   }
 
@@ -753,7 +970,10 @@ export class LlmClient implements ILlmClient {
     return model;
   }
 
-  #selectStrategy(services: IBotServiceContainer, host: ILlmHost): ILlmLifecycleStrategy {
+  #selectStrategy(
+    services: IBotServiceContainer,
+    host: ILlmHost
+  ): ILlmLifecycleStrategy {
     const classification = services.llmHostFlavorRegistry.resolve(host);
 
     if (classification.isLocal === false) {
@@ -767,11 +987,20 @@ export class LlmClient implements ILlmClient {
           this.#model,
           this.#logger,
           this.#configurationService.taskRetryDelayMilliseconds,
-          this.#configurationService.llmTimeoutMinutes);
+          this.#configurationService.llmTimeoutMinutes
+        );
       case LlmHostFlavor.LlamaCppRouter:
-        return new LlamaCppRouterLifecycleStrategy(host, this.#model, this.#logger);
+        return new LlamaCppRouterLifecycleStrategy(
+          host,
+          this.#model,
+          this.#logger
+        );
       case LlmHostFlavor.LlamaCppSingle:
-        return new LlamaCppSingleLifecycleStrategy(host, this.#model, this.#logger);
+        return new LlamaCppSingleLifecycleStrategy(
+          host,
+          this.#model,
+          this.#logger
+        );
       default:
         return new NullLifecycleStrategy(host, this.#model, this.#logger);
     }

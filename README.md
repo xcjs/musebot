@@ -108,15 +108,15 @@ documentation.
       "mode": "chat",
       "chatApis": {
         "discord": {
-          "token": "YOUR_DISCORD_BOT_TOKEN"
-        }
+          "token": "YOUR_DISCORD_BOT_TOKEN",
+        },
       },
       "llm": {
         "hosts": [{ "url": "http://localhost:11434" }],
-        "models": ["gemma4:12b"]
-      }
-    }
-  ]
+        "models": ["gemma4:12b"],
+      },
+    },
+  ],
 }
 ```
 
@@ -130,30 +130,30 @@ documentation.
       "mode": "media",
       "chatApis": {
         "discord": {
-          "token": "YOUR_DISCORD_BOT_TOKEN"
-        }
+          "token": "YOUR_DISCORD_BOT_TOKEN",
+        },
       },
       "comfyUi": {
-        "hosts": ["http://localhost:8188"]
-      }
-    }
-  ]
+        "hosts": ["http://localhost:8188"],
+      },
+    },
+  ],
 }
 ```
 
 ### Key Settings
 
-| Setting | Description |
-| --- | --- |
-| `mode` | `"chat"` for LLM conversation, `"media"` for media generation |
-| `chatApis.discord.token` | Bot token from the [Discord Developer Portal](https://discord.com/developers/applications) |
-| `chatApis.discord.channels` | Allowed channel IDs (empty = all channels) |
-| `llm.hosts` | LLM host objects, e.g. `{ "url": "http://localhost:11434" }` (required for chat mode; optional per-host `token`) |
-| `llm.models` | LLM model names to use |
-| `llm.systemPrompt` | Custom system prompt (string or string array) |
-| `comfyUi.hosts` | ComfyUI/SwarmUI API URLs (required for media mode) |
-| `requiresMention` | Require @mention to respond (default: `true`) |
-| `taskQueue.strategy` | `"serial"` or `"parallel"` execution (default: `"serial"`) |
+| Setting                     | Description                                                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `mode`                      | `"chat"` for LLM conversation, `"media"` for media generation                                                    |
+| `chatApis.discord.token`    | Bot token from the [Discord Developer Portal](https://discord.com/developers/applications)                       |
+| `chatApis.discord.channels` | Allowed channel IDs (empty = all channels)                                                                       |
+| `llm.hosts`                 | LLM host objects, e.g. `{ "url": "http://localhost:11434" }` (required for chat mode; optional per-host `token`) |
+| `llm.models`                | LLM model names to use                                                                                           |
+| `llm.systemPrompt`          | Custom system prompt (string or string array)                                                                    |
+| `comfyUi.hosts`             | ComfyUI/SwarmUI API URLs (required for media mode)                                                               |
+| `requiresMention`           | Require @mention to respond (default: `true`)                                                                    |
+| `taskQueue.strategy`        | `"serial"` or `"parallel"` execution (default: `"serial"`)                                                       |
 
 For the full configuration reference, see
 [`config.example.jsonc`](config.example.jsonc) or the

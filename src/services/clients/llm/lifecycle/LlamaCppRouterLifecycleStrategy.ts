@@ -16,7 +16,10 @@ export class LlamaCppRouterLifecycleStrategy implements ILlmLifecycleStrategy {
     this.#host = host;
     this.#model = model;
     this.#logger = logger;
-    this.#modelsCatalog = new ModelsCatalog(new URL('/models', host.url).href, host.token);
+    this.#modelsCatalog = new ModelsCatalog(
+      new URL('/models', host.url).href,
+      host.token
+    );
   }
 
   #headers(json: boolean): Record<string, string> {
@@ -35,7 +38,7 @@ export class LlamaCppRouterLifecycleStrategy implements ILlmLifecycleStrategy {
       const response = await fetch(new URL('/models/unload', this.#host.url), {
         method: 'POST',
         headers: this.#headers(true),
-        body: JSON.stringify({ model: this.#model })
+        body: JSON.stringify({ model: this.#model }),
       });
 
       return response.ok;
@@ -48,17 +51,24 @@ export class LlamaCppRouterLifecycleStrategy implements ILlmLifecycleStrategy {
   async isModelLoaded(): Promise<boolean> {
     try {
       const response = await fetch(new URL('/models', this.#host.url), {
-        headers: this.#headers(false)
+        headers: this.#headers(false),
       });
       if (!response.ok) {
         return false;
       }
 
-      const payload = await response.json() as LlamaCppModelsResponse;
-      const entries = (payload.models ?? payload.data ?? []) as Array<{ model?: string; id?: string; status?: LlamaCppModelStatus }>;
+      const payload = (await response.json()) as LlamaCppModelsResponse;
+      const entries = (payload.models ?? payload.data ?? []) as Array<{
+        model?: string;
+        id?: string;
+        status?: LlamaCppModelStatus;
+      }>;
 
-      return entries.some(m => (m.model ?? m.id) === this.#model
-        && (m.status?.value === 'loaded' || m.status?.value === 'loading'));
+      return entries.some(
+        (m) =>
+          (m.model ?? m.id) === this.#model &&
+          (m.status?.value === 'loaded' || m.status?.value === 'loading')
+      );
     } catch {
       return false;
     }
@@ -74,13 +84,17 @@ export class LlamaCppRouterLifecycleStrategy implements ILlmLifecycleStrategy {
     while (true) {
       const loaded = await this.isModelLoaded();
       if (!loaded) {
-        this.#logger.info(`Model ${this.#model} unloaded after ${attempt + 1} check(s).`);
+        this.#logger.info(
+          `Model ${this.#model} unloaded after ${attempt + 1} check(s).`
+        );
         return true;
       }
 
       attempt++;
-      this.#logger.info(`Model ${this.#model} still loaded; waiting ${intervalMs}ms (attempt ${attempt}).`);
-      await new Promise(resolve => setTimeout(resolve, intervalMs));
+      this.#logger.info(
+        `Model ${this.#model} still loaded; waiting ${intervalMs}ms (attempt ${attempt}).`
+      );
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
     }
   }
 
@@ -88,12 +102,18 @@ export class LlamaCppRouterLifecycleStrategy implements ILlmLifecycleStrategy {
     try {
       return await this.#modelsCatalog.getContextWindow(this.#model);
     } catch (error) {
-      this.#logger.error('Failed to read the context window from the models catalog:', error);
+      this.#logger.error(
+        'Failed to read the context window from the models catalog:',
+        error
+      );
       return null;
     }
   }
 
-  async hasInputModality(model: string, modality: LlmModality): Promise<boolean> {
+  async hasInputModality(
+    model: string,
+    modality: LlmModality
+  ): Promise<boolean> {
     const modalities = await this.#readInputModalities(model);
 
     return modalities?.includes(modality) ?? false;
@@ -103,7 +123,10 @@ export class LlamaCppRouterLifecycleStrategy implements ILlmLifecycleStrategy {
     try {
       return await this.#modelsCatalog.inputModalities(model);
     } catch (error) {
-      this.#logger.error('Failed to read the input modalities from the models catalog:', error);
+      this.#logger.error(
+        'Failed to read the input modalities from the models catalog:',
+        error
+      );
       return null;
     }
   }

@@ -13,7 +13,11 @@ export class DiscordMemoryInputFilter implements IInputChatMessageFilter<Discord
     this.#memoryService = services.getMemoryService();
   }
 
-  async process(llmChatMessage: LlmChatMessage, chatMessage: DiscordMessage, context: LlmMessage[]): Promise<LlmMessage[]> {
+  async process(
+    llmChatMessage: LlmChatMessage,
+    chatMessage: DiscordMessage,
+    context: LlmMessage[]
+  ): Promise<LlmMessage[]> {
     if (!this.#memoryService.isEnabled) {
       return context;
     }

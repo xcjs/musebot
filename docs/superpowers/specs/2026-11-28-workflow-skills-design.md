@@ -40,10 +40,10 @@ The embedded ACE-Step prompt guidance leaves the source entirely.
    media task (`ComfyUiBaseTask.process()`), so skill text gets the same
    fresh-semantics as templates with an extra `fs.readFile` per workflow. The
    mutator needs no filesystem knowledge; one seam, no new services.
-2. *Dedicated WorkflowSkillService with lazy lookup* — a second service and
+2. _Dedicated WorkflowSkillService with lazy lookup_ — a second service and
    interface plus a divergent cache/staleness story for exactly one consumer.
    Over-built; rejected.
-3. *Mutator reads files directly* — scatters filesystem logic into the enrichment
+3. _Mutator reads files directly_ — scatters filesystem logic into the enrichment
    path and is only testable through fs mocks; rejected.
 
 ## Decisions

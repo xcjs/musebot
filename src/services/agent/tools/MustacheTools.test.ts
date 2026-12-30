@@ -1,7 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { IAgentMediaStoreHandle, IMediaRecord, IToolContext } from './IAgentTool.js';
-import { MustacheApplyTool, MustacheBuildTool, MustacheCheckTool } from './MustacheTools.js';
+import {
+  IAgentMediaStoreHandle,
+  IMediaRecord,
+  IToolContext,
+} from './IAgentTool.js';
+import {
+  MustacheApplyTool,
+  MustacheBuildTool,
+  MustacheCheckTool,
+} from './MustacheTools.js';
 
 function makeContext(): IToolContext {
   const record: IMediaRecord = {
@@ -10,7 +18,7 @@ function makeContext(): IToolContext {
     contentType: 'text/plain',
     bytes: Buffer.from('stored text'),
     sourceTool: 'media_import',
-    sourceDetail: {}
+    sourceDetail: {},
   };
   const map = new Map([['1', record]]);
   let nextId = 2;
@@ -22,7 +30,8 @@ function makeContext(): IToolContext {
       return null;
     },
     touch: (): void => undefined,
-    cleanupNudge: (): string => 'Cleanup check: 2 entries, 32 bytes held in this channel. Release unused entries with media_release.'
+    cleanupNudge: (): string =>
+      'Cleanup check: 2 entries, 32 bytes held in this channel. Release unused entries with media_release.',
   } as unknown as IAgentMediaStoreHandle;
   return {
     services: null as never,
@@ -34,11 +43,14 @@ function makeContext(): IToolContext {
     mediaRegistry: map,
     mediaStore: store,
     scratchpad: new Map([['draft', 'hello scratchpad']]),
-    comfyUiJobs: []
+    comfyUiJobs: [],
   };
 }
 
-function storedText(context: IToolContext, result: { media?: IMediaRecord[] }): string {
+function storedText(
+  context: IToolContext,
+  result: { media?: IMediaRecord[] }
+): string {
   const record = result.media?.[0];
   return context.mediaRegistry.get(record.id)?.bytes.toString('utf8') ?? '';
 }
@@ -54,7 +66,10 @@ describe('mustache tools', () => {
     expect(valid.content).toContain('Template syntax: valid');
     expect(valid.content).toContain('user.name, items, this');
 
-    const invalid = await new MustacheCheckTool().execute({ template: '{{#items}}unclosed' }, context);
+    const invalid = await new MustacheCheckTool().execute(
+      { template: '{{#items}}unclosed' },
+      context
+    );
     expect(invalid.ok).toBe(false);
     expect(invalid.content).toContain('Unclosed section');
 
@@ -68,7 +83,10 @@ describe('mustache tools', () => {
     const result = await new MustacheBuildTool().execute(
       {
         base: { name: 'Echo', keep: true },
-        entries: [{ key: 'name', value: 'Echo2' }, { key: 'count', value: 3 }]
+        entries: [
+          { key: 'name', value: 'Echo2' },
+          { key: 'count', value: 3 },
+        ],
       },
       context
     );
@@ -82,12 +100,20 @@ describe('mustache tools', () => {
     );
     expect(mapEntries.content).toContain('{"a":1,"b":"two"}');
 
-    const badKey = await new MustacheBuildTool().execute({ entries: { 'a.b': 1 } }, context);
+    const badKey = await new MustacheBuildTool().execute(
+      { entries: { 'a.b': 1 } },
+      context
+    );
     expect(badKey.ok).toBe(false);
     expect(badKey.content).toContain('must not contain dots');
 
     const proto = await new MustacheBuildTool().execute(
-      { entries: JSON.parse('{"__proto__":{"polluted":true}}') as Record<string, unknown> },
+      {
+        entries: JSON.parse('{"__proto__":{"polluted":true}}') as Record<
+          string,
+          unknown
+        >,
+      },
       context
     );
     expect(proto.ok).toBe(false);
@@ -105,13 +131,18 @@ describe('mustache tools', () => {
     const tool = new MustacheApplyTool();
 
     const rendered = await tool.execute(
-      { template: 'Hi {{ name }}! {{#items}}[{{ this }}]{{/items}}', context: { name: '<Echo>', items: ['a', 'b'], extra: true } },
+      {
+        template: 'Hi {{ name }}! {{#items}}[{{ this }}]{{/items}}',
+        context: { name: '<Echo>', items: ['a', 'b'], extra: true },
+      },
       context
     );
     const renderedRecord = rendered.media?.[0];
     expect(rendered.ok).toBe(true);
     expect(rendered.content).toContain(`media id: ${renderedRecord.id}`);
-    expect(rendered.content).toContain(`reference: {{ mediaStore.${renderedRecord.id}.text }}`);
+    expect(rendered.content).toContain(
+      `reference: {{ mediaStore.${renderedRecord.id}.text }}`
+    );
     expect(rendered.content).toContain('filename: mustache-output.txt');
     expect(rendered.content).toContain('contentType: text/plain');
     expect(rendered.content).toContain('unused: extra');
@@ -120,11 +151,18 @@ describe('mustache tools', () => {
     expect(renderedRecord.filename).toBe('mustache-output.txt');
     expect(renderedRecord.contentType).toBe('text/plain');
     expect(renderedRecord.sourceTool).toBe('mustache_apply');
-    expect(renderedRecord.requestedBy).toEqual({ userId: 'user-1', username: 'tester' });
+    expect(renderedRecord.requestedBy).toEqual({
+      userId: 'user-1',
+      username: 'tester',
+    });
     expect(storedText(context, rendered)).toBe('Hi <Echo>! [a][b]');
 
     const escaped = await tool.execute(
-      { template: '{{ name }}', context: { name: '<Echo>' }, escape_html: true },
+      {
+        template: '{{ name }}',
+        context: { name: '<Echo>' },
+        escape_html: true,
+      },
       context
     );
     expect(escaped.ok).toBe(true);
@@ -132,7 +170,11 @@ describe('mustache tools', () => {
     expect(storedText(context, escaped)).toBe('&lt;Echo&gt;');
 
     const jsonOutput = await tool.execute(
-      { template: '{"name":"{{ name }}"}', context: { name: 'Echo' }, filename: 'rendered.json' },
+      {
+        template: '{"name":"{{ name }}"}',
+        context: { name: 'Echo' },
+        filename: 'rendered.json',
+      },
       context
     );
     const jsonRecord = jsonOutput.media?.[0];
@@ -142,12 +184,18 @@ describe('mustache tools', () => {
     expect(jsonRecord.contentType).toBe('application/json');
     expect(storedText(context, jsonOutput)).toBe('{"name":"Echo"}');
 
-    const missing = await tool.execute({ template: '{{ nope }}', context: {} }, context);
+    const missing = await tool.execute(
+      { template: '{{ nope }}', context: {} },
+      context
+    );
     expect(missing.ok).toBe(true);
     expect(missing.content).toContain('Template notes: missing: nope');
     expect(storedText(context, missing)).toBe('');
 
-    const strict = await tool.execute({ template: '{{ nope }}', context: {}, strict: true }, context);
+    const strict = await tool.execute(
+      { template: '{{ nope }}', context: {}, strict: true },
+      context
+    );
     expect(strict.ok).toBe(false);
     expect(strict.content).toContain('Template variable not found: nope');
 
@@ -157,7 +205,10 @@ describe('mustache tools', () => {
     );
     expect(storedText(context, jsonContext)).toBe('Echo');
 
-    const badContext = await tool.execute({ template: '{{ x }}', context: 'not json' }, context);
+    const badContext = await tool.execute(
+      { template: '{{ x }}', context: 'not json' },
+      context
+    );
     expect(badContext.ok).toBe(false);
     expect(badContext.content).toContain('not valid JSON');
   });
@@ -167,19 +218,27 @@ describe('mustache tools', () => {
     const tool = new MustacheApplyTool();
 
     const media = await tool.execute(
-      { template: '{{ mediaStore.1.text }} / {{ mediaStore.1.filename }}', context: {} },
+      {
+        template: '{{ mediaStore.1.text }} / {{ mediaStore.1.filename }}',
+        context: {},
+      },
       context
     );
     expect(media.ok).toBe(true);
     expect(storedText(context, media)).toBe('stored text / note.txt');
 
-    const scratch = await tool.execute({ template: '{{ scratchpad.draft }}', context: {} }, context);
+    const scratch = await tool.execute(
+      { template: '{{ scratchpad.draft }}', context: {} },
+      context
+    );
     expect(storedText(context, scratch)).toBe('hello scratchpad');
 
     const rawTemplate = await tool.execute(
       { template: 'Value: \\{{ mediaStore.1.text }}', context: {} },
       context
     );
-    expect(storedText(context, rawTemplate)).toBe('Value: {{ mediaStore.1.text }}');
+    expect(storedText(context, rawTemplate)).toBe(
+      'Value: {{ mediaStore.1.text }}'
+    );
   });
 });

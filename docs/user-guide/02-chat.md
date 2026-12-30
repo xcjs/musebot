@@ -39,13 +39,13 @@ feedback on a response.
 
 Under the bot's last reply you'll find a row of buttons:
 
-| Button | What it does |
-| ------ | ------------ |
+| Button               | What it does                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🆑 **Clear Context** | Resets the bot's memory of the current conversation. The bot asks for confirmation first — choose ✅ to confirm or 🔙 to cancel. Once cleared, the bot forgets everything discussed in the channel up to that point. |
-| ❔ **Help** | Re-sends the button guide so you always have it handy. |
+| ❔ **Help**          | Re-sends the button guide so you always have it handy.                                                                                                                                                               |
 
 The context the bot uses is per-channel — clearing it doesn't affect other
-channels. If you'd like the bot to forget things it learned in *past*
+channels. If you'd like the bot to forget things it learned in _past_
 conversations, see [Memory & Privacy](./04-memory-and-privacy.md).
 
 ## Related Pages

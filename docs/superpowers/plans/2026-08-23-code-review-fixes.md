@@ -24,34 +24,36 @@
 
 This plan touches existing files only — no new source files are created. Test files are created or extended alongside their source.
 
-| File | Responsibility | Change Type |
-| --- | --- | --- |
-| `src/services/clients/llm/ollama/OllamaClient.ts` | Ollama API wrapper | Modify — error handling |
-| `src/services/clients/llm/ollama/OllamaClient.test.ts` | OllamaClient tests | Extend — error-cause assertions |
-| `src/services/tasks/models/BaseTask.ts` | Abstract task base | Modify — callback registry |
-| `src/services/IBotServiceContainer.ts` | Container interface | No change (consumers use existing `getLogger` etc.) |
-| `src/services/tasks/TaskQueue.ts` | Task dispatch | Modify — drop reflection, use accessor |
-| `src/services/tasks/TaskQueue.test.ts` | TaskQueue tests | Extend — services-accessor test |
-| `src/services/BotServiceContainer.ts` | Composition root | Modify — deterministic mutator selection |
-| `src/services/clients/media/comfy-ui/services/workflow-mutators/IWorkflowMutator.ts` | Mutator interface | No change |
-| `src/services/clients/llm/ollama/tasks/OllamaGenerateTask.ts` | LLM generate task | Modify — use registry, drop private fields |
-| `src/services/clients/llm/ollama/tasks/OllamaGenerateStructuredTask.ts` | LLM structured task | Modify — use registry, drop private fields |
-| `src/services/clients/llm/ollama/tasks/OllamaGenerateTask.test.ts` | Generate task tests | Verify still green after refactor |
-| `src/services/clients/llm/ollama/tasks/OllamaGenerateStructuredTask.test.ts` | Structured task tests | Verify still green after refactor |
-| `src/app.ts` | Entry point | Modify — fail loudly on feature load |
-| `src/services/clients/chat/discord/GenerativeChatClient.ts` | Chat client | Modify — arrow-function event binding |
-| `src/services/clients/chat/discord/GenerativeMediaChatClient.ts` | Media client | Modify — arrow-function event binding |
-| `AGENTS.md` | Repo docs | Modify — version bump to 9.4.0 |
+| File                                                                                 | Responsibility        | Change Type                                         |
+| ------------------------------------------------------------------------------------ | --------------------- | --------------------------------------------------- |
+| `src/services/clients/llm/ollama/OllamaClient.ts`                                    | Ollama API wrapper    | Modify — error handling                             |
+| `src/services/clients/llm/ollama/OllamaClient.test.ts`                               | OllamaClient tests    | Extend — error-cause assertions                     |
+| `src/services/tasks/models/BaseTask.ts`                                              | Abstract task base    | Modify — callback registry                          |
+| `src/services/IBotServiceContainer.ts`                                               | Container interface   | No change (consumers use existing `getLogger` etc.) |
+| `src/services/tasks/TaskQueue.ts`                                                    | Task dispatch         | Modify — drop reflection, use accessor              |
+| `src/services/tasks/TaskQueue.test.ts`                                               | TaskQueue tests       | Extend — services-accessor test                     |
+| `src/services/BotServiceContainer.ts`                                                | Composition root      | Modify — deterministic mutator selection            |
+| `src/services/clients/media/comfy-ui/services/workflow-mutators/IWorkflowMutator.ts` | Mutator interface     | No change                                           |
+| `src/services/clients/llm/ollama/tasks/OllamaGenerateTask.ts`                        | LLM generate task     | Modify — use registry, drop private fields          |
+| `src/services/clients/llm/ollama/tasks/OllamaGenerateStructuredTask.ts`              | LLM structured task   | Modify — use registry, drop private fields          |
+| `src/services/clients/llm/ollama/tasks/OllamaGenerateTask.test.ts`                   | Generate task tests   | Verify still green after refactor                   |
+| `src/services/clients/llm/ollama/tasks/OllamaGenerateStructuredTask.test.ts`         | Structured task tests | Verify still green after refactor                   |
+| `src/app.ts`                                                                         | Entry point           | Modify — fail loudly on feature load                |
+| `src/services/clients/chat/discord/GenerativeChatClient.ts`                          | Chat client           | Modify — arrow-function event binding               |
+| `src/services/clients/chat/discord/GenerativeMediaChatClient.ts`                     | Media client          | Modify — arrow-function event binding               |
+| `AGENTS.md`                                                                          | Repo docs             | Modify — version bump to 9.4.0                      |
 
 ---
 
 ## Task 1: Replace `throw new Error(error as string)` with `Error(cause)` in OllamaClient
 
 **Files:**
+
 - Modify: `src/services/clients/llm/ollama/OllamaClient.ts` (lines 69, 99, 161, 205, 248, 292)
 - Test: `src/services/clients/llm/ollama/OllamaClient.test.ts`
 
 **Interfaces:**
+
 - Consumes: nothing new
 - Produces: `OllamaClient` methods now throw `Error` instances whose `.cause` is the original error (preserves stack). No signature changes — callers unaffected.
 
@@ -62,82 +64,86 @@ The `OllamaClient` has six `throw new Error(error as string)` sites that coerce 
 Append to `src/services/clients/llm/ollama/OllamaClient.test.ts`, inside the existing `describe('OllamaClient', ...)` block (after the `waitForModelUnload` describe):
 
 ```typescript
-  describe('error handling', () => {
-    it('generate() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
-      const originalError = new Error('ollama down');
-      mockOllamaInstance.generate.mockRejectedValue(originalError);
+describe('error handling', () => {
+  it('generate() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
+    const originalError = new Error('ollama down');
+    mockOllamaInstance.generate.mockRejectedValue(originalError);
 
-      await expect(client.generate('prompt')).rejects.toThrow();
+    await expect(client.generate('prompt')).rejects.toThrow();
 
-      try {
-        await client.generate('prompt');
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).cause).toBe(originalError);
-        expect((error as Error).message).not.toContain('[object Object]');
-      }
-    });
-
-    it('generateStructured() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
-      const originalError = new Error('structured request failed');
-      mockOllamaInstance.generate.mockRejectedValue(originalError);
-
-      await expect(client.generateStructured('prompt', {
-        systemPrompt: '',
-        schema: {}
-      })).rejects.toThrow();
-
-      try {
-        await client.generateStructured('prompt', {
-          systemPrompt: '',
-          schema: {}
-        });
-      } catch (error) {
-        expect((error as Error).cause).toBe(originalError);
-      }
-    });
-
-    it('sendMessage() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
-      const originalError = new Error('chat endpoint gone');
-      mockOllamaInstance.chat.mockRejectedValue(originalError);
-
-      await expect(client.sendMessage('prompt', [])).rejects.toThrow();
-
-      try {
-        await client.sendMessage('prompt', []);
-      } catch (error) {
-        expect((error as Error).cause).toBe(originalError);
-      }
-    });
-
-    it('show() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
-      const originalError = new Error('show failed');
-      mockOllamaInstance.ps.mockResolvedValue({ models: [] });
-      mockOllamaInstance.generate.mockResolvedValue({});
-      (mockOllamaInstance as unknown as { show: jest.Mock }).show = jest.fn().mockRejectedValue(originalError);
-
-      await expect(client.show('test-model')).rejects.toThrow();
-
-      try {
-        await client.show('test-model');
-      } catch (error) {
-        expect((error as Error).cause).toBe(originalError);
-      }
-    });
-
-    it('interpretImages() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
-      const originalError = new Error('vision endpoint failed');
-      mockOllamaInstance.generate.mockRejectedValue(originalError);
-
-      await expect(client.interpretImages(['base64data'])).rejects.toThrow();
-
-      try {
-        await client.interpretImages(['base64data']);
-      } catch (error) {
-        expect((error as Error).cause).toBe(originalError);
-      }
-    });
+    try {
+      await client.generate('prompt');
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).cause).toBe(originalError);
+      expect((error as Error).message).not.toContain('[object Object]');
+    }
   });
+
+  it('generateStructured() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
+    const originalError = new Error('structured request failed');
+    mockOllamaInstance.generate.mockRejectedValue(originalError);
+
+    await expect(
+      client.generateStructured('prompt', {
+        systemPrompt: '',
+        schema: {},
+      })
+    ).rejects.toThrow();
+
+    try {
+      await client.generateStructured('prompt', {
+        systemPrompt: '',
+        schema: {},
+      });
+    } catch (error) {
+      expect((error as Error).cause).toBe(originalError);
+    }
+  });
+
+  it('sendMessage() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
+    const originalError = new Error('chat endpoint gone');
+    mockOllamaInstance.chat.mockRejectedValue(originalError);
+
+    await expect(client.sendMessage('prompt', [])).rejects.toThrow();
+
+    try {
+      await client.sendMessage('prompt', []);
+    } catch (error) {
+      expect((error as Error).cause).toBe(originalError);
+    }
+  });
+
+  it('show() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
+    const originalError = new Error('show failed');
+    mockOllamaInstance.ps.mockResolvedValue({ models: [] });
+    mockOllamaInstance.generate.mockResolvedValue({});
+    (mockOllamaInstance as unknown as { show: jest.Mock }).show = jest
+      .fn()
+      .mockRejectedValue(originalError);
+
+    await expect(client.show('test-model')).rejects.toThrow();
+
+    try {
+      await client.show('test-model');
+    } catch (error) {
+      expect((error as Error).cause).toBe(originalError);
+    }
+  });
+
+  it('interpretImages() should throw an Error with .cause preserving the original error', async (): Promise<void> => {
+    const originalError = new Error('vision endpoint failed');
+    mockOllamaInstance.generate.mockRejectedValue(originalError);
+
+    await expect(client.interpretImages(['base64data'])).rejects.toThrow();
+
+    try {
+      await client.interpretImages(['base64data']);
+    } catch (error) {
+      expect((error as Error).cause).toBe(originalError);
+    }
+  });
+});
 ```
 
 Also, the existing `jest.mock('ollama', ...)` factory at the top of the test file must expose a `show` mock. Update the factory to include it — replace the existing `jest.mock('ollama', ...)` block:
@@ -149,7 +155,7 @@ jest.mock('ollama', () => {
     ps: jest.fn(),
     chat: jest.fn(),
     show: jest.fn(),
-    embed: jest.fn()
+    embed: jest.fn(),
   }));
   return { Ollama: mockOllama, __esModule: true };
 });
@@ -158,13 +164,15 @@ jest.mock('ollama', () => {
 And add `show` and `embed` to the `mockOllamaInstance` declaration in `beforeEach`:
 
 ```typescript
-    mockOllamaInstance = {
-      generate: jest.fn<() => Promise<unknown>>(),
-      ps: jest.fn<() => Promise<{ models: Array<{ name: string; model: string }> }>>(),
-      chat: jest.fn<() => Promise<unknown>>(),
-      show: jest.fn<() => Promise<unknown>>(),
-      embed: jest.fn<() => Promise<{ embeddings: number[][] }>>()
-    };
+mockOllamaInstance = {
+  generate: jest.fn<() => Promise<unknown>>(),
+  ps: jest.fn<
+    () => Promise<{ models: Array<{ name: string; model: string }> }>
+  >(),
+  chat: jest.fn<() => Promise<unknown>>(),
+  show: jest.fn<() => Promise<unknown>>(),
+  embed: jest.fn<() => Promise<{ embeddings: number[][] }>>(),
+};
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
@@ -177,58 +185,83 @@ Expected: The five new `error handling` tests FAIL, because `error as string` pr
 In `src/services/clients/llm/ollama/OllamaClient.ts`, make these exact replacements:
 
 **Line 69** (in `generate()`):
+
 ```typescript
-      throw new Error(error as string);
+throw new Error(error as string);
 ```
+
 becomes
+
 ```typescript
-      throw new Error('Failed to generate a response from Ollama.', { cause: error });
+throw new Error('Failed to generate a response from Ollama.', { cause: error });
 ```
 
 **Line 99** (in `show()`):
+
 ```typescript
-      throw new Error(error as string);
+throw new Error(error as string);
 ```
+
 becomes
+
 ```typescript
-      throw new Error(`Failed to query Ollama for model details for '${model}'.`, { cause: error });
+throw new Error(`Failed to query Ollama for model details for '${model}'.`, {
+  cause: error,
+});
 ```
+
 Note: this also removes the duplicate log line above — keep the `this.#logger.error(...)` line as-is, just change the throw.
 
 **Line 161** (in `generateStructured()`):
+
 ```typescript
-      throw new Error(error as string);
+throw new Error(error as string);
 ```
+
 becomes
+
 ```typescript
-      throw new Error('Failed to send Ollama a structured request.', { cause: error });
+throw new Error('Failed to send Ollama a structured request.', {
+  cause: error,
+});
 ```
 
 **Line 205** (in `sendMessage()`):
+
 ```typescript
-      throw new Error(error as string);
+throw new Error(error as string);
 ```
+
 becomes
+
 ```typescript
-      throw new Error('Failed to send Ollama a message.', { cause: error });
+throw new Error('Failed to send Ollama a message.', { cause: error });
 ```
 
 **Line 248** (in `sendMessageAndGetStream()`):
+
 ```typescript
-      throw new Error(error as string);
+throw new Error(error as string);
 ```
+
 becomes
+
 ```typescript
-      throw new Error('Failed to send Ollama a message and retrieve a stream.', { cause: error });
+throw new Error('Failed to send Ollama a message and retrieve a stream.', {
+  cause: error,
+});
 ```
 
 **Line 292** (in `interpretImages()`):
+
 ```typescript
-      throw new Error(error as string);
+throw new Error(error as string);
 ```
+
 becomes
+
 ```typescript
-      throw new Error('Failed to interpret image(s) via Ollama.', { cause: error });
+throw new Error('Failed to interpret image(s) via Ollama.', { cause: error });
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**
@@ -253,6 +286,7 @@ git commit -m "fix(ollama): preserve original error via Error(cause) instead of 
 ## Task 2: Replace no-op `onSuccess`/`onFailure` setters with a real callback registry on `BaseTask`
 
 **Files:**
+
 - Modify: `src/services/tasks/models/BaseTask.ts`
 - Modify: `src/services/clients/llm/ollama/tasks/OllamaGenerateTask.ts`
 - Modify: `src/services/clients/llm/ollama/tasks/OllamaGenerateStructuredTask.ts`
@@ -260,6 +294,7 @@ git commit -m "fix(ollama): preserve original error via Error(cause) instead of 
 - Test: `src/services/clients/llm/ollama/tasks/OllamaGenerateStructuredTask.test.ts`
 
 **Interfaces:**
+
 - Consumes: nothing new
 - Produces: `BaseTask<T>` now exposes a protected `#onSuccess`/`#onFailure` registry accessed via `protected get onSuccessCallback()` / `protected get onFailureCallback()`. Subclasses no longer `override set onSuccess`; they call `this.onSuccessCallback(payload)` from `postProcess()`. The public `onSuccess = ...` / `onFailure = ...` assignment API is preserved for callers (`MessageToMusicMutator` etc.), so no consumer code changes.
 
@@ -270,7 +305,14 @@ The current design: `BaseTask` declares `set onSuccess(callback) { }` (a no-op).
 Create a new test file: `src/services/tasks/models/BaseTask.test.ts`:
 
 ```typescript
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import type { IConfigurationService } from '../../environment-settings/IConfigurationService.js';
 import type { IBotServiceContainer } from '../../IBotServiceContainer.js';
@@ -286,16 +328,20 @@ function createMockLogger(): jest.Mocked<ILogger> {
     success: jest.fn(),
     warn: jest.fn(),
     error: jest.fn(),
-    fatal: jest.fn()
+    fatal: jest.fn(),
   };
 }
 
 function createMockServices(): IBotServiceContainer {
   const logger = createMockLogger();
   return {
-    configurationService: { maxTaskAttempts: 3 } as unknown as IConfigurationService,
-    parallelizationStrategy: { getTaskChannel: jest.fn(() => 'test') } as unknown as IParallelizationStrategy,
-    getLogger: jest.fn(() => logger)
+    configurationService: {
+      maxTaskAttempts: 3,
+    } as unknown as IConfigurationService,
+    parallelizationStrategy: {
+      getTaskChannel: jest.fn(() => 'test'),
+    } as unknown as IParallelizationStrategy,
+    getLogger: jest.fn(() => logger),
   } as unknown as IBotServiceContainer;
 }
 
@@ -411,17 +457,24 @@ In `src/services/clients/llm/ollama/tasks/OllamaGenerateTask.ts`, replace the en
 import { GenerateRequest, GenerateResponse } from 'ollama';
 
 import { IHttpExchange } from '../../../../../models/IHttpExchange.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { TaskStatus } from '../../../../tasks/enums/TaskStatus.js';
 import { OllamaBaseTask } from './OllamaBaseTask.js';
 
-export class OllamaGenerateTask extends OllamaBaseTask<IHttpExchange<GenerateRequest, GenerateResponse>> {
+export class OllamaGenerateTask extends OllamaBaseTask<
+  IHttpExchange<GenerateRequest, GenerateResponse>
+> {
   readonly #prompt: string;
   readonly #temperature: number | undefined = undefined;
 
-  #ollamaExchange: IHttpExchange<GenerateRequest, GenerateResponse> | null = null;
+  #ollamaExchange: IHttpExchange<GenerateRequest, GenerateResponse> | null =
+    null;
 
-  constructor(services: IBotServiceContainer, prompt: string, temperature: number | undefined = undefined) {
+  constructor(
+    services: IBotServiceContainer,
+    prompt: string,
+    temperature: number | undefined = undefined
+  ) {
     super(services);
     this.logger = services.getLogger('OllamaGenerateTask');
 
@@ -431,7 +484,10 @@ export class OllamaGenerateTask extends OllamaBaseTask<IHttpExchange<GenerateReq
 
   override async process(): Promise<void> {
     this.logger.info('Starting task with prompt:', this.#prompt);
-    this.#ollamaExchange = await this.ollamaClient.generate(this.#prompt, this.#temperature);
+    this.#ollamaExchange = await this.ollamaClient.generate(
+      this.#prompt,
+      this.#temperature
+    );
   }
 
   override async postProcess(): Promise<void> {
@@ -439,9 +495,12 @@ export class OllamaGenerateTask extends OllamaBaseTask<IHttpExchange<GenerateReq
 
     switch (this.taskStatus) {
       case TaskStatus.Successful:
-        this.logger.success('Task successful - passing Ollama exchange to callback:', this.#ollamaExchange);
+        this.logger.success(
+          'Task successful - passing Ollama exchange to callback:',
+          this.#ollamaExchange
+        );
 
-        if(this.#ollamaExchange !== null) {
+        if (this.#ollamaExchange !== null) {
           this.invokeOnSuccess(this.#ollamaExchange);
         }
 
@@ -450,7 +509,9 @@ export class OllamaGenerateTask extends OllamaBaseTask<IHttpExchange<GenerateReq
       case TaskStatus.Dead:
         this.logger.error('Task dead - invoking onFailure callback.');
 
-        this.invokeOnFailure(this.lastError ?? new Error('Task died without a captured error.'));
+        this.invokeOnFailure(
+          this.lastError ?? new Error('Task died without a captured error.')
+        );
 
         break;
     }
@@ -466,18 +527,28 @@ In `src/services/clients/llm/ollama/tasks/OllamaGenerateStructuredTask.ts`, repl
 import { GenerateRequest, GenerateResponse } from 'ollama';
 
 import { IHttpExchangeWithAttachedData } from '../../../../../models/IHttpExchangeWithAttachedData.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { TaskStatus } from '../../../../tasks/enums/TaskStatus.js';
 import { IStructuredRequestData } from '../models/IStructuredRequestData.js';
 import { OllamaBaseTask } from './OllamaBaseTask.js';
 
-export class OllamaGenerateStructuredTask<T> extends OllamaBaseTask<IHttpExchangeWithAttachedData<GenerateRequest, GenerateResponse, T>> {
+export class OllamaGenerateStructuredTask<T> extends OllamaBaseTask<
+  IHttpExchangeWithAttachedData<GenerateRequest, GenerateResponse, T>
+> {
   readonly #prompt: string;
   readonly #structuredRequestData: IStructuredRequestData;
 
-  #ollamaExchange: IHttpExchangeWithAttachedData<GenerateRequest, GenerateResponse, T> | null = null;
+  #ollamaExchange: IHttpExchangeWithAttachedData<
+    GenerateRequest,
+    GenerateResponse,
+    T
+  > | null = null;
 
-  constructor(services: IBotServiceContainer, prompt: string, structuredRequestData: IStructuredRequestData) {
+  constructor(
+    services: IBotServiceContainer,
+    prompt: string,
+    structuredRequestData: IStructuredRequestData
+  ) {
     super(services);
     this.logger = services.getLogger('OllamaGenerateStructuredTask');
 
@@ -487,7 +558,10 @@ export class OllamaGenerateStructuredTask<T> extends OllamaBaseTask<IHttpExchang
 
   override async process(): Promise<void> {
     this.logger.info('Starting task with prompt:', this.#prompt);
-    this.#ollamaExchange = await this.ollamaClient.generateStructured<T>(this.#prompt, this.#structuredRequestData);
+    this.#ollamaExchange = await this.ollamaClient.generateStructured<T>(
+      this.#prompt,
+      this.#structuredRequestData
+    );
   }
 
   override async postProcess(): Promise<void> {
@@ -495,9 +569,12 @@ export class OllamaGenerateStructuredTask<T> extends OllamaBaseTask<IHttpExchang
 
     switch (this.taskStatus) {
       case TaskStatus.Successful:
-        this.logger.success('Task successful - passing Ollama exchange to callback:', this.#ollamaExchange);
+        this.logger.success(
+          'Task successful - passing Ollama exchange to callback:',
+          this.#ollamaExchange
+        );
 
-        if(this.#ollamaExchange !== null) {
+        if (this.#ollamaExchange !== null) {
           this.invokeOnSuccess(this.#ollamaExchange);
         }
 
@@ -506,7 +583,9 @@ export class OllamaGenerateStructuredTask<T> extends OllamaBaseTask<IHttpExchang
       case TaskStatus.Dead:
         this.logger.error('Task dead - invoking onFailure callback.');
 
-        this.invokeOnFailure(this.lastError ?? new Error('Task died without a captured error.'));
+        this.invokeOnFailure(
+          this.lastError ?? new Error('Task died without a captured error.')
+        );
 
         break;
     }
@@ -536,11 +615,13 @@ git commit -m "refactor(tasks): make BaseTask onSuccess/onFailure a real callbac
 ## Task 3: Remove private-state reflection from `TaskQueue` via a public `services` accessor on `BaseTask`
 
 **Files:**
+
 - Modify: `src/services/tasks/models/BaseTask.ts`
 - Modify: `src/services/tasks/TaskQueue.ts` (line 47-50)
 - Test: `src/services/tasks/TaskQueue.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2's `BaseTask` changes (same file)
 - Produces: `BaseTask` exposes a public readonly `services: IBotServiceContainer` (promoted from `protected`). `TaskQueue` reads `task.services` directly instead of `(task as unknown as { services }).services`.
 
@@ -551,16 +632,17 @@ git commit -m "refactor(tasks): make BaseTask onSuccess/onFailure a real callbac
 Append to `src/services/tasks/TaskQueue.test.ts`. First, read the existing file to see its current structure, then add this test inside the top-level `describe`:
 
 ```typescript
-  it('does not use private-state reflection to access task services (regression)', (): void => {
-    const task = createMockTask('reflection-channel');
-    const queue = new TaskQueue(createMockGlobalServices());
+it('does not use private-state reflection to access task services (regression)', (): void => {
+  const task = createMockTask('reflection-channel');
+  const queue = new TaskQueue(createMockGlobalServices());
 
-    queue.add(task);
+  queue.add(task);
 
-    const taskServicesField = (task as unknown as { services?: unknown }).services;
-    expect(taskServicesField).toBeDefined();
-    expect(taskServicesField).toBe(task.services);
-  });
+  const taskServicesField = (task as unknown as { services?: unknown })
+    .services;
+  expect(taskServicesField).toBeDefined();
+  expect(taskServicesField).toBe(task.services);
+});
 ```
 
 If `createMockTask` / `createMockGlobalServices` helper names differ in the existing test file, use the existing helper names instead — do not rename them. The intent: after `add()`, `task.services` is defined and equals the value the reflection hack would have read.
@@ -577,7 +659,9 @@ In `src/services/tasks/models/BaseTask.ts`, change:
 ```typescript
   protected services: IBotServiceContainer;
 ```
+
 to:
+
 ```typescript
   readonly services: IBotServiceContainer;
 ```
@@ -598,11 +682,13 @@ In `src/services/tasks/TaskQueue.ts`, delete the `#getTaskServices` method (line
 And change the call site in `add()` (line 25):
 
 ```typescript
-    const taskServices = this.#getTaskServices(task);
+const taskServices = this.#getTaskServices(task);
 ```
+
 to:
+
 ```typescript
-    const taskServices = task.services;
+const taskServices = task.services;
 ```
 
 - [ ] **Step 5: Run TaskQueue tests to verify they pass**
@@ -627,9 +713,11 @@ git commit -m "refactor(tasks): read task services via public accessor instead o
 ## Task 4: Make `getWorkflowMutator` selection deterministic (exactly-one-or-throw)
 
 **Files:**
+
 - Modify: `src/services/BotServiceContainer.ts` (lines 166-195)
 
 **Interfaces:**
+
 - Consumes: nothing new
 - Produces: `getWorkflowMutator` throws when zero OR multiple mutators match, instead of randomly picking among multiple. Callers (e.g. `ComfyUiInteractionTask`) already handle a thrown `Error` from this method.
 
@@ -654,7 +742,13 @@ import { GlobalServiceContainer } from './GlobalServiceContainer.js';
 import { BotServiceContainer } from './BotServiceContainer.js';
 import { SupportedFeature } from './features/enum/SupportedFeature.js';
 
-function createMockBotConfig(overrides: Partial<IConfigurationService['botFunction'] extends never ? never : Record<string, unknown>> = {}): unknown {
+function createMockBotConfig(
+  overrides: Partial<
+    IConfigurationService['botFunction'] extends never
+      ? never
+      : Record<string, unknown>
+  > = {}
+): unknown {
   return {
     botId: 'test-bot',
     mode: 'media',
@@ -672,23 +766,32 @@ function createMockBotConfig(overrides: Partial<IConfigurationService['botFuncti
     comfyUiHosts: [new URL('http://localhost:8188')],
     comfyUiGuidanceScaleInterval: 0.5,
     randomPrompts: [],
-    ...overrides
+    ...overrides,
   };
 }
 
 describe('BotServiceContainer.getWorkflowMutator', () => {
   it('throws when zero mutators match the interaction/type pair', (): void => {
     const globalConfig = {
-      taskQueue: { numAttempts: 3, retryDelayMs: 100, strategy: TaskQueueStrategy.Parallel }
+      taskQueue: {
+        numAttempts: 3,
+        retryDelayMs: 100,
+        strategy: TaskQueueStrategy.Parallel,
+      },
     };
     const global = {} as IGlobalServiceContainer;
     const botConfig = createMockBotConfig() as never;
-    const container = new BotServiceContainer(global as GlobalServiceContainer, botConfig as never);
+    const container = new BotServiceContainer(
+      global as GlobalServiceContainer,
+      botConfig as never
+    );
 
-    expect(() => container.getWorkflowMutator(
-      'NonExistentInteraction' as unknown as BotInteraction,
-      { type: SupportedFeature.Img2Img, name: 'workflow' } as never
-    )).toThrow(/not supported by your current configuration/);
+    expect(() =>
+      container.getWorkflowMutator(
+        'NonExistentInteraction' as unknown as BotInteraction,
+        { type: SupportedFeature.Img2Img, name: 'workflow' } as never
+      )
+    ).toThrow(/not supported by your current configuration/);
   });
 });
 ```
@@ -773,6 +876,7 @@ Now remove the now-unused `getRandomArrayEntry` import from the top of the file 
 ```typescript
 import { getRandomArrayEntry } from '../utilities/random-utilities.js';
 ```
+
 becomes (delete the line entirely — it was only used by `getWorkflowMutator`).
 
 - [ ] **Step 3: Run lint and typecheck**
@@ -797,9 +901,11 @@ git commit -m "refactor(container): throw on ambiguous workflow mutator selectio
 ## Task 5: Make `app.ts` fail loudly on feature-load failure
 
 **Files:**
+
 - Modify: `src/app.ts` (lines 24-29)
 
 **Interfaces:**
+
 - Consumes: nothing new
 - Produces: When `featureService.loadFeatures()` rejects for a bot, the process logs the error and exits non-zero instead of silently continuing (and the bot never logging in).
 
@@ -814,24 +920,36 @@ Currently the `.catch()` in `app.ts` logs and swallows the error, so a misconfig
 In `src/app.ts`, replace:
 
 ```typescript
-    featureService.loadFeatures().then(() => {
-      client.login();
-    }).catch((error) => {
-      logger.error(`Failed to load supported features for bot ${botConfig.botId}.`
-        + ` Check your workflows/workflow permissions and restart ${settings.applicationName}:`, error);
-    });
+featureService
+  .loadFeatures()
+  .then(() => {
+    client.login();
+  })
+  .catch((error) => {
+    logger.error(
+      `Failed to load supported features for bot ${botConfig.botId}.` +
+        ` Check your workflows/workflow permissions and restart ${settings.applicationName}:`,
+      error
+    );
+  });
 ```
 
 with:
 
 ```typescript
-    featureService.loadFeatures().then(() => {
-      client.login();
-    }).catch((error) => {
-      logger.error(`Failed to load supported features for bot ${botConfig.botId}.`
-        + ` Check your workflows/workflow permissions and restart ${settings.applicationName}:`, error);
-      process.exitCode = 1;
-    });
+featureService
+  .loadFeatures()
+  .then(() => {
+    client.login();
+  })
+  .catch((error) => {
+    logger.error(
+      `Failed to load supported features for bot ${botConfig.botId}.` +
+        ` Check your workflows/workflow permissions and restart ${settings.applicationName}:`,
+      error
+    );
+    process.exitCode = 1;
+  });
 ```
 
 Using `process.exitCode = 1` (not `process.exit(1)`) so the process exits after any pending I/O flushes — this is the Node-recommended pattern for graceful exit from async contexts, and it preserves the existing top-level-await-incompatible constraint noted in the file's comment.
@@ -853,10 +971,12 @@ git commit -m "fix(app): set exitCode on feature-load failure so misconfigured b
 ## Task 6: Replace `const self = this` event-binding with arrow functions
 
 **Files:**
+
 - Modify: `src/services/clients/chat/discord/GenerativeChatClient.ts` (lines 62-70)
 - Modify: `src/services/clients/chat/discord/GenerativeMediaChatClient.ts` (lines 41-48)
 
 **Interfaces:**
+
 - Consumes: nothing new
 - Produces: No behavior change. Event handlers are bound via arrow wrappers instead of `const self = this; fn.call(self, ...)`. Removes two `eslint-disable-next-line @typescript-eslint/no-this-alias` comments.
 
@@ -936,9 +1056,11 @@ git commit -m "refactor(discord): bind event handlers via arrow functions instea
 ## Task 7: Sync `AGENTS.md` version with `package.json`
 
 **Files:**
+
 - Modify: `AGENTS.md` (line 14)
 
 **Interfaces:**
+
 - None. Documentation-only.
 
 - [ ] **Step 1: Update the version line**
@@ -948,7 +1070,9 @@ In `AGENTS.md`, change:
 ```markdown
 - **Version:** 8.5.0
 ```
+
 to:
+
 ```markdown
 - **Version:** 9.4.0
 ```
@@ -965,6 +1089,7 @@ git commit -m "docs: sync AGENTS.md version with package.json (8.5.0 -> 9.4.0)"
 ## Self-Review
 
 **1. Spec coverage** — Mapping each review issue to a task:
+
 - (1) lossy `throw new Error(error as string)` → Task 1 ✓
 - (2) no-op `onSuccess`/`onFailure` contract → Task 2 ✓
 - (3) `TaskQueue.#getTaskServices` reflection → Task 3 ✓

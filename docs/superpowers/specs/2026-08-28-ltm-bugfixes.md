@@ -19,27 +19,28 @@
 
 ### 1. Backfill pagination O(n²) — `MemoryCommandHandler.#backfillChannel`
 
-**Bug:** The loop set `beforeId = lastMessage.id` where `lastMessage` was the *newest* message of the sorted batch. Since Discord's `fetch({ before })` returns messages newest-to-oldest, every page re-fetched nearly the same window, sliding back only one message per page — a full 250-message backfill issued ~15,000 fetches.
+**Bug:** The loop set `beforeId = lastMessage.id` where `lastMessage` was the _newest_ message of the sorted batch. Since Discord's `fetch({ before })` returns messages newest-to-oldest, every page re-fetched nearly the same window, sliding back only one message per page — a full 250-message backfill issued ~15,000 fetches.
 
-**Fix:** Paginate with `beforeId = sortedMessages[0].id` (the *oldest* message of the page), so each page advances a full page size.
+**Fix:** Paginate with `beforeId = sortedMessages[0].id` (the _oldest_ message of the page), so each page advances a full page size.
 
 **Test:** Backfill of a 250-message channel must process all 250 messages with a bounded number of `fetch` calls (one per page + initial), not one per message.
 
 ### 2. Catch-up pagination skips messages — `MemoryCommandHandler.#catchUpChannel`
 
-**Bug:** Catch-up used `after: afterId`, but Discord returns the *newest* 100 messages matching the filter. Setting `afterId = newest` each loop meant the 101st-from-newest and older pending messages were never fetched: catching up 250 messages processed only 100.
+**Bug:** Catch-up used `after: afterId`, but Discord returns the _newest_ 100 messages matching the filter. Setting `afterId = newest` each loop meant the 101st-from-newest and older pending messages were never fetched: catching up 250 messages processed only 100.
 
-**Fix:** Rewrite catch-up to walk *backward* with `before:` from the newest message, stopping when a batch's oldest `createdTimestamp` falls at or below the catch-up date (`reachedLowerBound`). Eligibility filter: `createdTimestamp > afterDate.getTime()`. A `Set` of processed message IDs dedupes overlap.
+**Fix:** Rewrite catch-up to walk _backward_ with `before:` from the newest message, stopping when a batch's oldest `createdTimestamp` falls at or below the catch-up date (`reachedLowerBound`). Eligibility filter: `createdTimestamp > afterDate.getTime()`. A `Set` of processed message IDs dedupes overlap.
 
 **Test:** Catch-up of 250 messages newer than the latest stored memory must process all 250.
 
 ### 3. KNN `k` applied before JOIN filters — `MemoryDatabase.queryMemories`
 
-**Bug:** sqlite-vec's `embedding MATCH ? AND k = ?` selects the k nearest neighbors across *all* servers/models first; the `serverId`/`embeddingModel` JOIN filters then discard rows. Other servers' memories consumed the top-K budget, so retrieval could return nothing despite a server having plenty of relevant memories.
+**Bug:** sqlite-vec's `embedding MATCH ? AND k = ?` selects the k nearest neighbors across _all_ servers/models first; the `serverId`/`embeddingModel` JOIN filters then discard rows. Other servers' memories consumed the top-K budget, so retrieval could return nothing despite a server having plenty of relevant memories.
 
 **Fix:** Over-fetch with `k = topK * 4`, apply the real filters, then `LIMIT topK` on the ordered results.
 
 **Test:** With memories spread across two servers, querying server B must return B's top matches rather than being starved by server A.
+
 ### 4. Non-atomic multi-statement writes — `MemoryDatabase`
 
 **Bug:** `storeMemory` (relational insert + vec insert), `updateMemoryEmbeddingModel` (vec delete + vec insert + model update), and `removeConsent` (memories delete + consent delete) were non-atomic. A failed vec insert left a relational row without a vector; worse, the unique index on `discordMessageId` then permanently blocked re-storing that message.
@@ -47,6 +48,7 @@
 **Fix:** Wrap all three operations in `this.#db.transaction(...)`, so any failure rolls back the whole write.
 
 **Tests:**
+
 - `storeMemory` with a dimension-mismatched embedding throws, leaves no relational row (`hasMessage` false, count 0), and a retry with a valid embedding succeeds.
 - `updateMemoryEmbeddingModel` with a mismatched dimension rolls back: old vec row survives, no row is labeled with the new model.
 
@@ -54,7 +56,7 @@
 
 **Bug:** Vector deletion used `DELETE ... WHERE rowid IN (?, ?, ...)` with one placeholder per memory. SQLite's variable limit (32,766) is crossed by any sizeable history, throwing "too many SQL variables" and breaking `/memory forget` entirely for long-time users.
 
-**Fix:** `DELETE FROM <vec> WHERE rowid IN (SELECT id FROM LlmChatMessage WHERE userId = ?)` — a single bound parameter. (Subselects are allowed for `DELETE` on vec0 even though bound *parameters* on `rowid` are not.)
+**Fix:** `DELETE FROM <vec> WHERE rowid IN (SELECT id FROM LlmChatMessage WHERE userId = ?)` — a single bound parameter. (Subselects are allowed for `DELETE` on vec0 even though bound _parameters_ on `rowid` are not.)
 
 **Test:** With 33,000 seeded rows, `removeConsent` deletes every row (vec + relational + consent) without error.
 
@@ -70,7 +72,7 @@
 
 **Bug:** Migration re-embedded only rows with `embeddingModel = ''`, the legacy marker. Switching directly from model A to model B silently stranded every memory stored under A: it was excluded by both the old migration query and by `queryMemories`' model filter.
 
-**Fix:** New `MemoryDatabase.getMemoriesNotUsingModel(currentModel)` (`WHERE embeddingModel != ?`) drives migration, so *any* outdated row (empty or a previous named model) gets re-embedded into the current model.
+**Fix:** New `MemoryDatabase.getMemoriesNotUsingModel(currentModel)` (`WHERE embeddingModel != ?`) drives migration, so _any_ outdated row (empty or a previous named model) gets re-embedded into the current model.
 
 **Test:** Seed a memory under `model-a`, open a `MemoryService` for `model-b`, then `retrieve()` must find it.
 

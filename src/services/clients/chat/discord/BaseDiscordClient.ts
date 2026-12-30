@@ -51,7 +51,10 @@ export class BaseDiscordClient implements IGenerativeChatClient {
     this.#name = discordClient.user.displayName;
 
     this.logger.info(`${this.#configurationService.applicationName} is ready.`);
-    discordClient.user.setPresence({ activities: [], status: DiscordPresenceStatus.Online });
+    discordClient.user.setPresence({
+      activities: [],
+      status: DiscordPresenceStatus.Online,
+    });
 
     const registrar = new DiscordSlashCommandRegistrar(this.#services);
     void registrar.registerCommands(this.#id);

@@ -106,7 +106,7 @@ the summarization call itself never overflows the context window.
 ### `ContextMessage` — add `isSummary`
 
 ```ts
-isSummary: boolean  // true only for generated compression summaries
+isSummary: boolean; // true only for generated compression summaries
 ```
 
 - Default `false` on all existing factory methods (`fromSystemPrompt`,
@@ -182,43 +182,43 @@ Three new cases in `#onButtonInteraction` switch:
 
 ### New files
 
-| File | Purpose |
-|------|---------|
-| `src/services/clients/llm/services/IContextCompressionService.ts` | Interface |
-| `src/services/clients/llm/services/ContextCompressionService.ts` | Implementation |
-| `src/services/clients/llm/services/ContextCompressionService.test.ts` | Unit tests |
-| `src/services/clients/chat/discord/components/buttons/text/CompressContextButton.ts` | Discord button |
-| `src/services/clients/chat/discord/components/buttons/text/CompressContextConfirmButton.ts` | Confirm button |
-| `src/services/clients/chat/discord/components/buttons/text/CompressContextCancelButton.ts` | Cancel button |
-| `src/services/clients/chat/discord/components/buttonRows/ChatConfirmCompressActionRow.ts` | Confirm/cancel row |
+| File                                                                                        | Purpose            |
+| ------------------------------------------------------------------------------------------- | ------------------ |
+| `src/services/clients/llm/services/IContextCompressionService.ts`                           | Interface          |
+| `src/services/clients/llm/services/ContextCompressionService.ts`                            | Implementation     |
+| `src/services/clients/llm/services/ContextCompressionService.test.ts`                       | Unit tests         |
+| `src/services/clients/chat/discord/components/buttons/text/CompressContextButton.ts`        | Discord button     |
+| `src/services/clients/chat/discord/components/buttons/text/CompressContextConfirmButton.ts` | Confirm button     |
+| `src/services/clients/chat/discord/components/buttons/text/CompressContextCancelButton.ts`  | Cancel button      |
+| `src/services/clients/chat/discord/components/buttonRows/ChatConfirmCompressActionRow.ts`   | Confirm/cancel row |
 
 ### Modified files
 
-| File | Change |
-|------|--------|
-| `src/enums/BotInteraction.ts` | Add `CompressContext`, `CompressContextCancel`, `CompressContextConfirm` |
-| `src/services/clients/llm/ollama/models/ContextMessage.ts` | Add `isSummary: boolean` |
-| `src/services/clients/llm/services/IContextService.ts` | Add `getConversationMessages`, `replaceChannelContext` |
-| `src/services/clients/llm/services/ContextService.ts` | Implement new methods |
-| `src/services/clients/llm/services/IContextMessageFactory.ts` | Add `fromSummary()` |
-| `src/services/clients/chat/discord/components/.../DiscordOllamaContextMessageFactory.ts` | Implement `fromSummary()`; set `isSummary: false` on existing |
-| `src/services/environment-settings/IConfigurationService.ts` | Add `ollamaContextWindow`, `ollamaContextCompressionThreshold` |
-| `src/services/environment-settings/ConfigurationService.ts` | Implement getters |
-| `src/models/IBotConfig.ts` | Add `contextWindow?`, `contextCompressionThreshold?` |
-| `src/services/IBotServiceContainer.ts` | Add `contextCompressionService` getter |
-| `src/services/BotServiceContainer.ts` | Register lazy singleton + factory |
-| `src/services/clients/llm/ollama/tasks/OllamaMessageTask.ts` | Call `compressIfNeeded` after `addContext` |
-| `src/services/clients/chat/discord/components/buttonRows/ChatActionRow.ts` | Add `CompressContextButton` |
-| `src/services/clients/chat/discord/GenerativeChatClient.ts` | Handle `CompressContext*` interactions |
+| File                                                                                     | Change                                                                   |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `src/enums/BotInteraction.ts`                                                            | Add `CompressContext`, `CompressContextCancel`, `CompressContextConfirm` |
+| `src/services/clients/llm/ollama/models/ContextMessage.ts`                               | Add `isSummary: boolean`                                                 |
+| `src/services/clients/llm/services/IContextService.ts`                                   | Add `getConversationMessages`, `replaceChannelContext`                   |
+| `src/services/clients/llm/services/ContextService.ts`                                    | Implement new methods                                                    |
+| `src/services/clients/llm/services/IContextMessageFactory.ts`                            | Add `fromSummary()`                                                      |
+| `src/services/clients/chat/discord/components/.../DiscordOllamaContextMessageFactory.ts` | Implement `fromSummary()`; set `isSummary: false` on existing            |
+| `src/services/environment-settings/IConfigurationService.ts`                             | Add `ollamaContextWindow`, `ollamaContextCompressionThreshold`           |
+| `src/services/environment-settings/ConfigurationService.ts`                              | Implement getters                                                        |
+| `src/models/IBotConfig.ts`                                                               | Add `contextWindow?`, `contextCompressionThreshold?`                     |
+| `src/services/IBotServiceContainer.ts`                                                   | Add `contextCompressionService` getter                                   |
+| `src/services/BotServiceContainer.ts`                                                    | Register lazy singleton + factory                                        |
+| `src/services/clients/llm/ollama/tasks/OllamaMessageTask.ts`                             | Call `compressIfNeeded` after `addContext`                               |
+| `src/services/clients/chat/discord/components/buttonRows/ChatActionRow.ts`               | Add `CompressContextButton`                                              |
+| `src/services/clients/chat/discord/GenerativeChatClient.ts`                              | Handle `CompressContext*` interactions                                   |
 
 ## Error Handling
 
-| Failure                              | Behavior                                      |
-| ------------------------------------ | --------------------------------------------- |
-| Tokenize request fails               | Log error, no-op (chat continues unaffected)  |
-| Summarize (LLM) call fails           | Log error, no-op, context left as-is          |
-| `show()` fails & no config window    | Log warning, fall back to 4096                 |
-| Manual compress with empty context  | Log info, reply "nothing to compress"          |
+| Failure                            | Behavior                                     |
+| ---------------------------------- | -------------------------------------------- |
+| Tokenize request fails             | Log error, no-op (chat continues unaffected) |
+| Summarize (LLM) call fails         | Log error, no-op, context left as-is         |
+| `show()` fails & no config window  | Log warning, fall back to 4096               |
+| Manual compress with empty context | Log info, reply "nothing to compress"        |
 
 All compression is best-effort — it never breaks chat.
 

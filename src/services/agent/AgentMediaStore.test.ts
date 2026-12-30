@@ -13,14 +13,16 @@ interface IStoreLimits {
   agentMediaStoreIdleTtlMinutes: number;
 }
 
-function makeConfig(overrides: Partial<IStoreLimits> = {}): IConfigurationService {
+function makeConfig(
+  overrides: Partial<IStoreLimits> = {}
+): IConfigurationService {
   const limits: IStoreLimits = {
     agentMediaStoreMaxObjectBytes: 100,
     agentMediaStoreMaxChannelBytes: 1000,
     agentMediaStoreMaxEntriesPerChannel: 10,
     agentMediaStoreMaxTotalBytes: 5000,
     agentMediaStoreIdleTtlMinutes: 0,
-    ...overrides
+    ...overrides,
   };
   return limits as unknown as IConfigurationService;
 }
@@ -33,11 +35,14 @@ function makeRecord(overrides: Partial<IMediaRecord> = {}): IMediaRecord {
     bytes: Buffer.alloc(1),
     sourceTool: 'test-tool',
     sourceDetail: {},
-    ...overrides
+    ...overrides,
   };
 }
 
-function recordWithBytes(bytes: number, overrides: Partial<IMediaRecord> = {}): IMediaRecord {
+function recordWithBytes(
+  bytes: number,
+  overrides: Partial<IMediaRecord> = {}
+): IMediaRecord {
   return makeRecord({ bytes: Buffer.alloc(bytes), ...overrides });
 }
 
@@ -110,7 +115,10 @@ describe('AgentMediaStore register', (): void => {
     jest.setSystemTime(new Date('2026-01-02T03:04:05.000Z'));
     const store = new AgentMediaStore(makeConfig());
     const handle = store.getChannelHandle('channel-1');
-    const record = recordWithBytes(2, { id: '1', createdAt: '2025-05-06T00:00:00.000Z' });
+    const record = recordWithBytes(2, {
+      id: '1',
+      createdAt: '2025-05-06T00:00:00.000Z',
+    });
 
     expect(handle.register(record)).toBeNull();
     expect(record.createdAt).toBe('2025-05-06T00:00:00.000Z');
@@ -118,23 +126,29 @@ describe('AgentMediaStore register', (): void => {
   });
 
   it('rejects an object over the per-object cap', (): void => {
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreMaxObjectBytes: 5 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreMaxObjectBytes: 5 })
+    );
     const handle = store.getChannelHandle('channel-1');
 
-    expect(handle.register(recordWithBytes(6, { id: '1' })))
-      .toBe('The stored object is 6 bytes, over the 5 byte per-object cap.');
+    expect(handle.register(recordWithBytes(6, { id: '1' }))).toBe(
+      'The stored object is 6 bytes, over the 5 byte per-object cap.'
+    );
     expect(handle.map.size).toBe(0);
     expect(store.totalBytes).toBe(0);
   });
 
   it('rejects a new entry when the channel entry cap is reached but allows replacing an existing id', (): void => {
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreMaxEntriesPerChannel: 2 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreMaxEntriesPerChannel: 2 })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.register(recordWithBytes(1, { id: '1' }))).toBeNull();
     expect(handle.register(recordWithBytes(1, { id: '2' }))).toBeNull();
-    expect(handle.register(recordWithBytes(1, { id: '3' })))
-      .toBe('The channel media store already holds 2 entries; release unused entries with media_release first.');
+    expect(handle.register(recordWithBytes(1, { id: '3' }))).toBe(
+      'The channel media store already holds 2 entries; release unused entries with media_release first.'
+    );
     expect(handle.map.size).toBe(2);
 
     // Replacing an existing id is not a new entry and does not trip the cap.
@@ -144,7 +158,9 @@ describe('AgentMediaStore register', (): void => {
   });
 
   it('treats zero entries per channel as an unlimited entry cap', (): void => {
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreMaxEntriesPerChannel: 0 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreMaxEntriesPerChannel: 0 })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.register(recordWithBytes(1, { id: '1' }))).toBeNull();
@@ -154,16 +170,19 @@ describe('AgentMediaStore register', (): void => {
   });
 
   it('rejects a record that would exceed the per-channel byte cap', (): void => {
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxChannelBytes: 10,
-      agentMediaStoreMaxTotalBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxChannelBytes: 10,
+        agentMediaStoreMaxTotalBytes: 100,
+      })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.register(recordWithBytes(6, { id: '1' }))).toBeNull();
-    expect(handle.register(recordWithBytes(5, { id: '2' })))
-      .toBe('The channel media store would exceed its 10 byte budget (holding 6, adding 5). '
-        + 'Release entries with media_release first.');
+    expect(handle.register(recordWithBytes(5, { id: '2' }))).toBe(
+      'The channel media store would exceed its 10 byte budget (holding 6, adding 5). ' +
+        'Release entries with media_release first.'
+    );
     expect(Array.from(handle.map.keys())).toEqual(['1']);
     expect(store.totalBytes).toBe(6);
   });
@@ -171,10 +190,12 @@ describe('AgentMediaStore register', (): void => {
   it('evicts least-recently-used entries in another channel to satisfy the global total cap', (): void => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxTotalBytes: 10,
-      agentMediaStoreMaxChannelBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxTotalBytes: 10,
+        agentMediaStoreMaxChannelBytes: 100,
+      })
+    );
     const handleA = store.getChannelHandle('channel-a');
     const handleB = store.getChannelHandle('channel-b');
 
@@ -188,19 +209,22 @@ describe('AgentMediaStore register', (): void => {
   });
 
   it('rejects a record when the global total cap cannot be met due to pinned entries', (): void => {
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxTotalBytes: 10,
-      agentMediaStoreMaxChannelBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxTotalBytes: 10,
+        agentMediaStoreMaxChannelBytes: 100,
+      })
+    );
     const handleA = store.getChannelHandle('channel-a');
     const handleB = store.getChannelHandle('channel-b');
 
     expect(handleA.register(recordWithBytes(6, { id: '1' }))).toBeNull();
     expect(handleA.pin('1', 'job-1')).toBeNull();
 
-    expect(handleB.register(recordWithBytes(6, { id: '1' })))
-      .toBe('The bot media store would exceed its 10 byte total across channels; '
-        + 'release entries with media_release first.');
+    expect(handleB.register(recordWithBytes(6, { id: '1' }))).toBe(
+      'The bot media store would exceed its 10 byte total across channels; ' +
+        'release entries with media_release first.'
+    );
     expect(handleB.map.size).toBe(0);
     expect(handleA.map.size).toBe(1);
     expect(store.totalBytes).toBe(6);
@@ -225,7 +249,7 @@ describe('AgentMediaStore registerBatch', (): void => {
 
     const result = handle.registerBatch([
       recordWithBytes(2, { filename: 'one.bin' }),
-      recordWithBytes(3, { filename: 'two.bin' })
+      recordWithBytes(3, { filename: 'two.bin' }),
     ]);
 
     expect('records' in result).toBe(true);
@@ -233,8 +257,11 @@ describe('AgentMediaStore registerBatch', (): void => {
       return;
     }
     expect(result.records).toHaveLength(2);
-    expect(result.records.map(record => record.id)).toEqual(['1', '2']);
-    expect(result.records.map(record => record.filename)).toEqual(['one.bin', 'two.bin']);
+    expect(result.records.map((record) => record.id)).toEqual(['1', '2']);
+    expect(result.records.map((record) => record.filename)).toEqual([
+      'one.bin',
+      'two.bin',
+    ]);
     for (const record of result.records) {
       expect(record.createdAt).toBe('2026-01-01T00:00:00.000Z');
       expect(record.lastAccessedAt).toBe('2026-01-01T00:00:00.000Z');
@@ -245,42 +272,61 @@ describe('AgentMediaStore registerBatch', (): void => {
   });
 
   it('is atomic when one record exceeds the per-object cap', (): void => {
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreMaxObjectBytes: 5 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreMaxObjectBytes: 5 })
+    );
     const handle = store.getChannelHandle('channel-1');
 
-    const result = handle.registerBatch([recordWithBytes(2), recordWithBytes(6)]);
+    const result = handle.registerBatch([
+      recordWithBytes(2),
+      recordWithBytes(6),
+    ]);
 
-    expect(result).toEqual({ error: 'One output is 6 bytes, over the 5 byte per-object cap.' });
+    expect(result).toEqual({
+      error: 'One output is 6 bytes, over the 5 byte per-object cap.',
+    });
     expect(handle.map.size).toBe(0);
     expect(store.totalBytes).toBe(0);
     expect(handle.allocateId()).toBe('1');
   });
 
   it('is atomic when the channel entry cap would be exceeded', (): void => {
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreMaxEntriesPerChannel: 2 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreMaxEntriesPerChannel: 2 })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.register(recordWithBytes(1, { id: '1' }))).toBeNull();
-    const result = handle.registerBatch([recordWithBytes(1), recordWithBytes(1)]);
+    const result = handle.registerBatch([
+      recordWithBytes(1),
+      recordWithBytes(1),
+    ]);
 
     expect(result).toEqual({
-      error: 'The channel media store would exceed 2 entries; release unused entries with media_release first.'
+      error:
+        'The channel media store would exceed 2 entries; release unused entries with media_release first.',
     });
     expect(Array.from(handle.map.keys())).toEqual(['1']);
     expect(handle.allocateId()).toBe('2');
   });
 
   it('is atomic when the channel byte cap would be exceeded', (): void => {
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxChannelBytes: 10,
-      agentMediaStoreMaxTotalBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxChannelBytes: 10,
+        agentMediaStoreMaxTotalBytes: 100,
+      })
+    );
     const handle = store.getChannelHandle('channel-1');
 
-    const result = handle.registerBatch([recordWithBytes(6), recordWithBytes(5)]);
+    const result = handle.registerBatch([
+      recordWithBytes(6),
+      recordWithBytes(5),
+    ]);
 
     expect(result).toEqual({
-      error: 'The channel media store would exceed its 10 byte budget; release entries with media_release first.'
+      error:
+        'The channel media store would exceed its 10 byte budget; release entries with media_release first.',
     });
     expect(handle.map.size).toBe(0);
     expect(store.totalBytes).toBe(0);
@@ -289,16 +335,21 @@ describe('AgentMediaStore registerBatch', (): void => {
   it('evicts LRU entries from other channels to satisfy the global total cap', (): void => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxTotalBytes: 10,
-      agentMediaStoreMaxChannelBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxTotalBytes: 10,
+        agentMediaStoreMaxChannelBytes: 100,
+      })
+    );
     const handleA = store.getChannelHandle('channel-a');
     const handleB = store.getChannelHandle('channel-b');
 
     expect(handleA.register(recordWithBytes(6, { id: '1' }))).toBeNull();
     jest.setSystemTime(new Date('2026-01-01T00:01:00.000Z'));
-    const result = handleB.registerBatch([recordWithBytes(2), recordWithBytes(3)]);
+    const result = handleB.registerBatch([
+      recordWithBytes(2),
+      recordWithBytes(3),
+    ]);
 
     expect('records' in result).toBe(true);
     expect(handleA.map.size).toBe(0);
@@ -307,10 +358,12 @@ describe('AgentMediaStore registerBatch', (): void => {
   });
 
   it('fails atomically when the global total cap cannot be met due to pinned entries', (): void => {
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxTotalBytes: 10,
-      agentMediaStoreMaxChannelBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxTotalBytes: 10,
+        agentMediaStoreMaxChannelBytes: 100,
+      })
+    );
     const handleA = store.getChannelHandle('channel-a');
     const handleB = store.getChannelHandle('channel-b');
 
@@ -320,8 +373,9 @@ describe('AgentMediaStore registerBatch', (): void => {
     const result = handleB.registerBatch([recordWithBytes(6)]);
 
     expect(result).toEqual({
-      error: 'The bot media store would exceed its 10 byte total across channels; '
-        + 'release entries with media_release first.'
+      error:
+        'The bot media store would exceed its 10 byte total across channels; ' +
+        'release entries with media_release first.',
     });
     expect(handleB.map.size).toBe(0);
     expect(handleB.allocateId()).toBe('1');
@@ -365,7 +419,8 @@ describe('AgentMediaStore pinning and release', (): void => {
     expect(handle.isPinned('1')).toBe(true);
     expect(handle.release('1')).toEqual({
       ok: false,
-      error: 'Media id 1 is pinned by job(s) job-2; wait for them to settle or cancel them with taskqueue_remove first.'
+      error:
+        'Media id 1 is pinned by job(s) job-2; wait for them to settle or cancel them with taskqueue_remove first.',
     });
 
     handle.unpinByJob('job-2');
@@ -378,7 +433,9 @@ describe('AgentMediaStore pinning and release', (): void => {
     const store = new AgentMediaStore(makeConfig());
     const handle = store.getChannelHandle('channel-1');
 
-    expect(handle.pin('missing', 'job-1')).toBe('Media id missing is not held in memory (see media_list).');
+    expect(handle.pin('missing', 'job-1')).toBe(
+      'Media id missing is not held in memory (see media_list).'
+    );
     expect(handle.isPinned('missing')).toBe(false);
   });
 
@@ -390,15 +447,16 @@ describe('AgentMediaStore pinning and release', (): void => {
 
     expect(handle.release('missing')).toEqual({
       ok: false,
-      error: 'Media id missing is not held in memory (see media_list).'
+      error: 'Media id missing is not held in memory (see media_list).',
     });
 
     expect(handle.pin('1', 'job-a')).toBeNull();
     expect(handle.pin('1', 'job-b')).toBeNull();
     expect(handle.release('1')).toEqual({
       ok: false,
-      error: 'Media id 1 is pinned by job(s) job-a, job-b; '
-        + 'wait for them to settle or cancel them with taskqueue_remove first.'
+      error:
+        'Media id 1 is pinned by job(s) job-a, job-b; ' +
+        'wait for them to settle or cancel them with taskqueue_remove first.',
     });
     expect(handle.release('2')).toEqual({ ok: true });
     expect(Array.from(handle.map.keys())).toEqual(['1']);
@@ -450,12 +508,20 @@ describe('AgentMediaStore pinning and release', (): void => {
     expect(handle.pin('3', 'job-b')).toBeNull();
     expect(handle.pin('3', 'job-c')).toBeNull();
 
-    expect(handle.releaseAll()).toEqual({ released: 1, freed: 3, blocked: ['2', '3'] });
+    expect(handle.releaseAll()).toEqual({
+      released: 1,
+      freed: 3,
+      blocked: ['2', '3'],
+    });
     expect(Array.from(handle.map.keys())).toEqual(['2', '3']);
     expect(store.totalBytes).toBe(7);
 
     handle.unpinByJob('job-a');
-    expect(handle.releaseAll()).toEqual({ released: 1, freed: 5, blocked: ['3'] });
+    expect(handle.releaseAll()).toEqual({
+      released: 1,
+      freed: 5,
+      blocked: ['3'],
+    });
     expect(handle.map.has('2')).toBe(false);
     expect(handle.map.has('3')).toBe(true);
     expect(store.totalBytes).toBe(2);
@@ -464,71 +530,90 @@ describe('AgentMediaStore pinning and release', (): void => {
 
 describe('AgentMediaStore cleanupNudge and limitsDescription', (): void => {
   it('describes configured limits', (): void => {
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxObjectBytes: 100,
-      agentMediaStoreMaxChannelBytes: 1000,
-      agentMediaStoreMaxEntriesPerChannel: 10
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxObjectBytes: 100,
+        agentMediaStoreMaxChannelBytes: 1000,
+        agentMediaStoreMaxEntriesPerChannel: 10,
+      })
+    );
     const handle = store.getChannelHandle('channel-1');
 
-    expect(handle.limitsDescription())
-      .toBe('per-object cap 100 bytes, channel cap 1000 bytes, max 10 entries');
+    expect(handle.limitsDescription()).toBe(
+      'per-object cap 100 bytes, channel cap 1000 bytes, max 10 entries'
+    );
   });
 
   it('reports an empty channel', (): void => {
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxObjectBytes: 100,
-      agentMediaStoreMaxChannelBytes: 1000,
-      agentMediaStoreMaxEntriesPerChannel: 10
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxObjectBytes: 100,
+        agentMediaStoreMaxChannelBytes: 1000,
+        agentMediaStoreMaxEntriesPerChannel: 10,
+      })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.cleanupNudge()).toBe(
-      'Cleanup check: 0 entries, 0 bytes held in this channel '
-      + '(per-object cap 100 bytes, channel cap 1000 bytes, max 10 entries).'
+      'Cleanup check: 0 entries, 0 bytes held in this channel ' +
+        '(per-object cap 100 bytes, channel cap 1000 bytes, max 10 entries).'
     );
   });
 
   it('uses singular entry wording for one record and lists it as oldest, largest, and undelivered', (): void => {
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxObjectBytes: 100,
-      agentMediaStoreMaxChannelBytes: 1000,
-      agentMediaStoreMaxEntriesPerChannel: 10
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxObjectBytes: 100,
+        agentMediaStoreMaxChannelBytes: 1000,
+        agentMediaStoreMaxEntriesPerChannel: 10,
+      })
+    );
     const handle = store.getChannelHandle('channel-1');
     expect(handle.register(recordWithBytes(4, { id: '1' }))).toBeNull();
 
     expect(handle.cleanupNudge()).toBe(
-      'Cleanup check: 1 entry, 4 bytes held in this channel '
-      + '(per-object cap 100 bytes, channel cap 1000 bytes, max 10 entries). '
-      + 'Candidates: #1 (oldest, 4 bytes), #1 (largest, 4 bytes), #1 (undelivered). '
-      + 'Release unused entries with media_release.'
+      'Cleanup check: 1 entry, 4 bytes held in this channel ' +
+        '(per-object cap 100 bytes, channel cap 1000 bytes, max 10 entries). ' +
+        'Candidates: #1 (oldest, 4 bytes), #1 (largest, 4 bytes), #1 (undelivered). ' +
+        'Release unused entries with media_release.'
     );
   });
 
   it('identifies distinct oldest, largest, and undelivered candidates', (): void => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxObjectBytes: 100,
-      agentMediaStoreMaxChannelBytes: 1000,
-      agentMediaStoreMaxEntriesPerChannel: 10
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxObjectBytes: 100,
+        agentMediaStoreMaxChannelBytes: 1000,
+        agentMediaStoreMaxEntriesPerChannel: 10,
+      })
+    );
     const handle = store.getChannelHandle('channel-1');
 
-    expect(handle.register(recordWithBytes(2, { id: '1', delivered: true }))).toBeNull();
+    expect(
+      handle.register(recordWithBytes(2, { id: '1', delivered: true }))
+    ).toBeNull();
     jest.setSystemTime(new Date('2026-01-01T00:01:00.000Z'));
-    expect(handle.register(recordWithBytes(5, { id: '2', delivered: true }))).toBeNull();
+    expect(
+      handle.register(recordWithBytes(5, { id: '2', delivered: true }))
+    ).toBeNull();
     jest.setSystemTime(new Date('2026-01-01T00:02:00.000Z'));
-    expect(handle.register(recordWithBytes(1, { id: '3', delivered: false }))).toBeNull();
+    expect(
+      handle.register(recordWithBytes(1, { id: '3', delivered: false }))
+    ).toBeNull();
 
     const nudge = handle.cleanupNudge();
 
-    expect(nudge).toContain('Cleanup check: 3 entries, 8 bytes held in this channel');
+    expect(nudge).toContain(
+      'Cleanup check: 3 entries, 8 bytes held in this channel'
+    );
     expect(nudge).toContain(
       'Candidates: #1 (oldest, 2 bytes), #2 (largest, 5 bytes), #3 (undelivered).'
     );
-    expect(nudge.endsWith('Release unused entries with media_release.')).toBe(true);
+    expect(nudge.endsWith('Release unused entries with media_release.')).toBe(
+      true
+    );
   });
 
   it('omits the undelivered candidate when every record is delivered', (): void => {
@@ -537,13 +622,19 @@ describe('AgentMediaStore cleanupNudge and limitsDescription', (): void => {
     const store = new AgentMediaStore(makeConfig());
     const handle = store.getChannelHandle('channel-1');
 
-    expect(handle.register(recordWithBytes(2, { id: '1', delivered: true }))).toBeNull();
+    expect(
+      handle.register(recordWithBytes(2, { id: '1', delivered: true }))
+    ).toBeNull();
     jest.setSystemTime(new Date('2026-01-01T00:01:00.000Z'));
-    expect(handle.register(recordWithBytes(4, { id: '2', delivered: true }))).toBeNull();
+    expect(
+      handle.register(recordWithBytes(4, { id: '2', delivered: true }))
+    ).toBeNull();
 
     const nudge = handle.cleanupNudge();
 
-    expect(nudge).toContain('Candidates: #1 (oldest, 2 bytes), #2 (largest, 4 bytes).');
+    expect(nudge).toContain(
+      'Candidates: #1 (oldest, 2 bytes), #2 (largest, 4 bytes).'
+    );
     expect(nudge).not.toContain('(undelivered)');
   });
 });
@@ -553,7 +644,9 @@ describe('AgentMediaStore evictIdle', (): void => {
     jest.useFakeTimers();
     const t0 = new Date('2026-01-01T00:00:00.000Z').getTime();
     jest.setSystemTime(t0);
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreIdleTtlMinutes: 10 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreIdleTtlMinutes: 10 })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.register(recordWithBytes(4, { id: '1' }))).toBeNull();
@@ -580,7 +673,9 @@ describe('AgentMediaStore evictIdle', (): void => {
     jest.useFakeTimers();
     const t0 = new Date('2026-01-01T00:00:00.000Z').getTime();
     jest.setSystemTime(t0);
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreIdleTtlMinutes: 0 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreIdleTtlMinutes: 0 })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.register(recordWithBytes(4, { id: '1' }))).toBeNull();
@@ -594,7 +689,9 @@ describe('AgentMediaStore evictIdle', (): void => {
     jest.useFakeTimers();
     const t0 = new Date('2026-01-01T00:00:00.000Z').getTime();
     jest.setSystemTime(t0);
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreIdleTtlMinutes: 10 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreIdleTtlMinutes: 10 })
+    );
     const handleA = store.getChannelHandle('channel-a');
     const handleB = store.getChannelHandle('channel-b');
 
@@ -611,11 +708,13 @@ describe('AgentMediaStore evictIdle', (): void => {
     jest.useFakeTimers();
     const t0 = new Date('2026-01-01T00:00:00.000Z').getTime();
     jest.setSystemTime(t0);
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreIdleTtlMinutes: 10,
-      agentMediaStoreMaxChannelBytes: 10,
-      agentMediaStoreMaxEntriesPerChannel: 1
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreIdleTtlMinutes: 10,
+        agentMediaStoreMaxChannelBytes: 10,
+        agentMediaStoreMaxEntriesPerChannel: 1,
+      })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.register(recordWithBytes(6, { id: '1' }))).toBeNull();
@@ -632,10 +731,12 @@ describe('AgentMediaStore evictLruFor', (): void => {
     jest.useFakeTimers();
     const t0 = new Date('2026-01-01T00:00:00.000Z').getTime();
     jest.setSystemTime(t0);
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxTotalBytes: 10,
-      agentMediaStoreMaxChannelBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxTotalBytes: 10,
+        agentMediaStoreMaxChannelBytes: 100,
+      })
+    );
     const handleA = store.getChannelHandle('channel-a');
     const handleB = store.getChannelHandle('channel-b');
 
@@ -657,7 +758,9 @@ describe('AgentMediaStore evictLruFor', (): void => {
   });
 
   it('does nothing when the needed bytes already fit under the total cap', (): void => {
-    const store = new AgentMediaStore(makeConfig({ agentMediaStoreMaxTotalBytes: 10 }));
+    const store = new AgentMediaStore(
+      makeConfig({ agentMediaStoreMaxTotalBytes: 10 })
+    );
     const handle = store.getChannelHandle('channel-1');
     expect(handle.register(recordWithBytes(4, { id: '1' }))).toBeNull();
 
@@ -671,10 +774,12 @@ describe('AgentMediaStore evictLruFor', (): void => {
     jest.useFakeTimers();
     const t0 = new Date('2026-01-01T00:00:00.000Z').getTime();
     jest.setSystemTime(t0);
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxTotalBytes: 10,
-      agentMediaStoreMaxChannelBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxTotalBytes: 10,
+        agentMediaStoreMaxChannelBytes: 100,
+      })
+    );
     const handleA = store.getChannelHandle('channel-a');
     const handleB = store.getChannelHandle('channel-b');
 
@@ -694,10 +799,12 @@ describe('AgentMediaStore evictLruFor', (): void => {
     jest.useFakeTimers();
     const t0 = new Date('2026-01-01T00:00:00.000Z').getTime();
     jest.setSystemTime(t0);
-    const store = new AgentMediaStore(makeConfig({
-      agentMediaStoreMaxTotalBytes: 10,
-      agentMediaStoreMaxChannelBytes: 100
-    }));
+    const store = new AgentMediaStore(
+      makeConfig({
+        agentMediaStoreMaxTotalBytes: 10,
+        agentMediaStoreMaxChannelBytes: 100,
+      })
+    );
     const handle = store.getChannelHandle('channel-1');
 
     expect(handle.register(recordWithBytes(5, { id: '1' }))).toBeNull();
@@ -729,7 +836,11 @@ describe('AgentMediaStore totalBytes', (): void => {
     expect(handleA.release('1')).toEqual({ ok: true });
     expect(store.totalBytes).toBe(7);
 
-    expect(handleB.releaseAll()).toEqual({ released: 1, freed: 7, blocked: [] });
+    expect(handleB.releaseAll()).toEqual({
+      released: 1,
+      freed: 7,
+      blocked: [],
+    });
     expect(store.totalBytes).toBe(0);
   });
 });
@@ -744,7 +855,7 @@ describe('AgentMediaStore job event inbox', (): void => {
       jobId: 'job-1',
       kind: 'image',
       status: 'completed',
-      resultStoreIds: ['1']
+      resultStoreIds: ['1'],
     });
     jest.setSystemTime(new Date('2026-01-01T00:01:00.000Z'));
     const second = store.appendJobEvent('channel-b', {
@@ -753,7 +864,12 @@ describe('AgentMediaStore job event inbox', (): void => {
       status: 'failed',
       resultStoreIds: [],
       error: 'boom',
-      requester: { botId: 'bot-1', channelId: 'channel-b', userId: 'user-1', username: 'tester' }
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-b',
+        userId: 'user-1',
+        username: 'tester',
+      },
     });
 
     expect(first).toEqual({
@@ -762,7 +878,7 @@ describe('AgentMediaStore job event inbox', (): void => {
       kind: 'image',
       status: 'completed',
       resultStoreIds: ['1'],
-      createdAt: '2026-01-01T00:00:00.000Z'
+      createdAt: '2026-01-01T00:00:00.000Z',
     });
     expect(second).toEqual({
       id: 'event-2',
@@ -771,8 +887,13 @@ describe('AgentMediaStore job event inbox', (): void => {
       status: 'failed',
       resultStoreIds: [],
       error: 'boom',
-      requester: { botId: 'bot-1', channelId: 'channel-b', userId: 'user-1', username: 'tester' },
-      createdAt: '2026-01-01T00:01:00.000Z'
+      requester: {
+        botId: 'bot-1',
+        channelId: 'channel-b',
+        userId: 'user-1',
+        username: 'tester',
+      },
+      createdAt: '2026-01-01T00:01:00.000Z',
     });
   });
 
@@ -782,7 +903,7 @@ describe('AgentMediaStore job event inbox', (): void => {
       jobId: 'job-1',
       kind: 'image',
       status: 'completed',
-      resultStoreIds: ['1']
+      resultStoreIds: ['1'],
     });
 
     const peeked = store.peekJobEvents('channel-a');
@@ -793,7 +914,7 @@ describe('AgentMediaStore job event inbox', (): void => {
       kind: 'image',
       status: 'failed',
       resultStoreIds: [],
-      createdAt: '2026-01-01T00:00:00.000Z'
+      createdAt: '2026-01-01T00:00:00.000Z',
     });
 
     expect(store.peekJobEvents('channel-a')).toHaveLength(1);
@@ -806,17 +927,17 @@ describe('AgentMediaStore job event inbox', (): void => {
       jobId: 'job-1',
       kind: 'image',
       status: 'completed',
-      resultStoreIds: []
+      resultStoreIds: [],
     });
     store.appendJobEvent('channel-a', {
       jobId: 'job-2',
       kind: 'image',
       status: 'failed',
-      resultStoreIds: []
+      resultStoreIds: [],
     });
 
     const drained = store.drainJobEvents('channel-a');
-    expect(drained.map(event => event.jobId)).toEqual(['job-1', 'job-2']);
+    expect(drained.map((event) => event.jobId)).toEqual(['job-1', 'job-2']);
     expect(store.peekJobEvents('channel-a')).toEqual([]);
     expect(store.drainJobEvents('channel-a')).toEqual([]);
   });
@@ -827,20 +948,28 @@ describe('AgentMediaStore job event inbox', (): void => {
       jobId: 'job-a',
       kind: 'image',
       status: 'completed',
-      resultStoreIds: []
+      resultStoreIds: [],
     });
     store.appendJobEvent('channel-b', {
       jobId: 'job-b',
       kind: 'image',
       status: 'completed',
-      resultStoreIds: []
+      resultStoreIds: [],
     });
 
-    expect(store.peekJobEvents('channel-a').map(event => event.jobId)).toEqual(['job-a']);
-    expect(store.peekJobEvents('channel-b').map(event => event.jobId)).toEqual(['job-b']);
-    expect(store.drainJobEvents('channel-a').map(event => event.jobId)).toEqual(['job-a']);
+    expect(
+      store.peekJobEvents('channel-a').map((event) => event.jobId)
+    ).toEqual(['job-a']);
+    expect(
+      store.peekJobEvents('channel-b').map((event) => event.jobId)
+    ).toEqual(['job-b']);
+    expect(
+      store.drainJobEvents('channel-a').map((event) => event.jobId)
+    ).toEqual(['job-a']);
     expect(store.peekJobEvents('channel-a')).toEqual([]);
-    expect(store.peekJobEvents('channel-b').map(event => event.jobId)).toEqual(['job-b']);
+    expect(
+      store.peekJobEvents('channel-b').map((event) => event.jobId)
+    ).toEqual(['job-b']);
   });
 
   it('keeps every pending event without an upper bound', (): void => {
@@ -851,7 +980,7 @@ describe('AgentMediaStore job event inbox', (): void => {
         jobId: `job-${index}`,
         kind: 'image',
         status: 'completed',
-        resultStoreIds: []
+        resultStoreIds: [],
       });
     }
 

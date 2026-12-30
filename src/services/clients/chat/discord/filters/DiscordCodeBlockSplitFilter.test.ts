@@ -62,7 +62,10 @@ describe('DiscordCodeBlockSplitFilter', (): void => {
     // and trim through splitText when the budget is already full.
     const filter = new DiscordCodeBlockSplitFilter();
     const messages: IChatMessage[] = [
-      { content: '```yaml\n' + ('c'.repeat(15) + '\n').repeat(125), attachments: [] },
+      {
+        content: '```yaml\n' + ('c'.repeat(15) + '\n').repeat(125),
+        attachments: [],
+      },
       { content: 'body', attachments: [] },
     ];
 

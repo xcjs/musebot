@@ -10,17 +10,17 @@ single-model modes) and hosted OpenAI-compatible APIs now work too.
 
 ## What Changed
 
-* The `ollama` config block is now the **`llm`** config block.
-* `llm.hosts` entries are now **objects** (`{ "url": ... }`) instead of bare
+- The `ollama` config block is now the **`llm`** config block.
+- `llm.hosts` entries are now **objects** (`{ "url": ... }`) instead of bare
   strings, with optional `token` and `isLocal` fields.
-* Vision capability is declared per model via `inputModalities` on
+- Vision capability is declared per model via `inputModalities` on
   `llm.models` entries, or auto-detected from the host (Ollama via
   `/api/show`; llama.cpp router and most hosted providers via their
   `/models` catalog).
-* Internal accessors were renamed (e.g., `ollamaHosts` → `llmHosts`,
+- Internal accessors were renamed (e.g., `ollamaHosts` → `llmHosts`,
   `OllamaClient` → `LlmClient`). If you only configure via `config.jsonc`
   this is invisible to you.
-* The bot now probes each host at startup to detect its platform (Ollama,
+- The bot now probes each host at startup to detect its platform (Ollama,
   llama.cpp router, llama.cpp single-model, or generic) and picks the right
   model lifecycle behavior automatically.
 
@@ -76,10 +76,10 @@ route in the URL: `{ "url": "http://localhost:11434/v1" }`.
 
 ## Tokens (Authentication)
 
-* The optional `token` field is configured **per host**: `{ "url": "...", "token": "sk-..." }`.
-* The token is sent as an `Authorization: Bearer <token>` header on every
+- The optional `token` field is configured **per host**: `{ "url": "...", "token": "sk-..." }`.
+- The token is sent as an `Authorization: Bearer <token>` header on every
   request to that host, and only when a token is set.
-* Credentials live only in `config.jsonc` — never commit that file. As per
+- Credentials live only in `config.jsonc` — never commit that file. As per
   [ADR 003](../adr/003-drop-env-support.md), `MUSEBOT_*` environment variables
   hard-fail at startup; there is no env-based alternative.
 
@@ -89,14 +89,14 @@ Musebot only manages model lifecycle (loading/unloading) on **local** hosts;
 non-local hosts get a no-op strategy and their models are never touched.
 A host is considered local when:
 
-* The hostname is `localhost`, starts with `127.`, or is `::1`; **or**
-* A DNS lookup resolves the hostname to a private address:
-  * RFC 1918: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`
-  * Tailscale CGNAT: `100.64.0.0/10`
-  * Link-local: `169.254.0.0/16`
-  * IPv6 unique-local: `fc00::/7`
-  * IPv6 link-local: `fe80::/10`
-* A hostname that cannot be resolved is conservatively treated as local.
+- The hostname is `localhost`, starts with `127.`, or is `::1`; **or**
+- A DNS lookup resolves the hostname to a private address:
+  - RFC 1918: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`
+  - Tailscale CGNAT: `100.64.0.0/10`
+  - Link-local: `169.254.0.0/16`
+  - IPv6 unique-local: `fc00::/7`
+  - IPv6 link-local: `fe80::/10`
+- A hostname that cannot be resolved is conservatively treated as local.
 
 The explicit `"isLocal": true` / `"isLocal": false` flag on a host object
 **always wins** over the automatic detection. Set it when a reverse proxy or
@@ -114,13 +114,13 @@ Launch **without** `-m` and point `--models-dir` at a directory of GGUFs:
 llama-server --models-dir ./models --models-max 4 --api-key sk-your-key
 ```
 
-* Musebot unloads models on demand via `POST /models/unload` with
+- Musebot unloads models on demand via `POST /models/unload` with
   `{"model": "<name>"}` and verifies the unload via `GET /models`
   (per-model status).
-* Instances inherit the router's API key — set `--api-key` and configure the
+- Instances inherit the router's API key — set `--api-key` and configure the
   same key as the host's `token`.
-* `--models-max` (default `4`) bounds how many models stay resident.
-* Context window and vision come from the `/models` catalog
+- `--models-max` (default `4`) bounds how many models stay resident.
+- Context window and vision come from the `/models` catalog
   (`context_length`, `architecture.input_modalities`); declare
   `inputModalities` in `llm.models` to override.
 
@@ -143,5 +143,5 @@ manually and declare vision via per-model `inputModalities` in `llm.models`.
 
 ## Where to Go Next
 
-* Full LLM configuration reference: [Configuration](./02-configuration.md)
-* Provider capabilities matrix and details: [LLM Providers](../chat/01-llm.md)
+- Full LLM configuration reference: [Configuration](./02-configuration.md)
+- Provider capabilities matrix and details: [LLM Providers](../chat/01-llm.md)

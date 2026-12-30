@@ -35,6 +35,7 @@
 ### Task 1: `renders` array replaces the flat fields in ComfyUiExecuteWorkflowTool
 
 **Files:**
+
 - Modify: `src/services/agent/tools/ComfyUiTools.ts:810-953` (ComfyUiExecuteWorkflowTool: `description`, `parameters`, `execute`; `#collectMutators`/`#applyMutator`/`#enqueueRender` stay as-is per render)
 - Test: `src/services/agent/tools/ComfyUiTools.test.ts` (new `describe('ComfyUiExecuteWorkflowTool')`)
 - Modify: `docs/superpowers/specs/2026-12-07-comfyui-multi-render-design.md` (status line → `approved (implemented...)`)
@@ -44,6 +45,7 @@
 - Commit (includes): `src/services/agent/tools/ComfyUiTools.ts`, `src/services/agent/tools/ComfyUiTools.test.ts`, `docs/superpowers/specs/2026-12-07-comfyui-multi-render-design.md`, `docs/superpowers/plans/2026-12-07-comfyui-multi-render.md` (this plan file, per repo convention), `docs/superpowers/specs/2026-11-18-agent-mode-design.md`, `docs/agent/01-agent-mode.md`
 
 **Interfaces:**
+
 - Consumes: unchanged per-render pipeline — `#enqueueRender(context, prompt, workflowName, renderRequest)` (mocked via `services.taskQueue.add` in tests), `#collectMutators`/`#applyMutator` (get the ENTRY as `input`), `#renderAdhocGraph`, `WorkflowService.getWorkflowDefaults`/`renderWorkflow`/`workflows`, `tryRegisterMedia`.
 - Produces: `comfyui_execute_workflow` parameters schema `{ renders: { type: 'array', items: { ...per-render set: workflow, graph, prompt, seed, width, height, steps, cfgScale, randomize_prompt, expand_prompt, adjust_guidance, media_id }, minItems: 1, maxItems: 4 }, additionalProperties: false, required: ['renders'] }`; result content format pinned by tests below. No other tool, task, or service changes.
 
@@ -91,16 +93,19 @@ Expected: exit 0 — all tests in the file pass (old describes included).
 - [ ] **Step 5: Full validation, then docs, then commit**
 
 Run in order (each must be exit 0):
+
 1. `npx jest src/services/agent --silent 2>&1 | Out-File -FilePath C:\Users\Zack\AppData\Local\Temp\opencode\multirender-suite.log; $LASTEXITCODE`
 2. `npm run build`
 3. `npm run lint`
 
 Docs edits while validation is green:
+
 - Flip the design doc's status line to `approved (implemented; see docs/superpowers/plans/2026-12-07-comfyui-multi-render.md)`.
 - Append decision rows to the 2026-11-18 spec after its last row (verify the table tail first): one row per D1–D6 (array shape + cap; per-entry self-contained sets; per-render failure lines with 1-based indices; ≥1-success ok + all-failed false; blocking `Promise.allSettled` single call; entry-level failures stay per-render) plus update the tool-inventory `comfyui_execute_workflow` row to the array shape.
 - Agent doc bullet + TODO.md watch item per Files list (TODO.md never committed).
 
 Commit (single commit; TODO.md excluded):
+
 ```powershell
 git add src/services/agent/tools/ComfyUiTools.ts src/services/agent/tools/ComfyUiTools.test.ts docs/superpowers/specs/2026-12-07-comfyui-multi-render-design.md docs/superpowers/plans/2026-12-07-comfyui-multi-render.md docs/superpowers/specs/2026-11-18-agent-mode-design.md docs/agent/01-agent-mode.md
 git commit -m "feat(agent): fan out comfyui_execute_workflow over per-render parameter sets"

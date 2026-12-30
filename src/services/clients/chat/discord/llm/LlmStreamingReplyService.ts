@@ -27,13 +27,16 @@ export class LlmStreamingReplyService {
   async reply(
     message: IReplyTarget,
     responseBatch: string,
-    done: boolean): Promise<IReplyTarget[]> {
+    done: boolean
+  ): Promise<IReplyTarget[]> {
     this.#accumulatedContent += responseBatch;
 
-    let chatMessages: IChatMessage[] = [{
-      content: this.#accumulatedContent,
-      attachments: []
-    }];
+    let chatMessages: IChatMessage[] = [
+      {
+        content: this.#accumulatedContent,
+        attachments: [],
+      },
+    ];
 
     for (const filter of this.#filters) {
       chatMessages = await filter.processStreaming(chatMessages, done);
@@ -41,7 +44,11 @@ export class LlmStreamingReplyService {
 
     this.#logger.info(`Processing ${chatMessages.length} messages.`);
 
-    this.#replies = await this.#factory.updateMessages(message, this.#replies, chatMessages);
+    this.#replies = await this.#factory.updateMessages(
+      message,
+      this.#replies,
+      chatMessages
+    );
 
     return this.#replies;
   }
@@ -51,10 +58,15 @@ export class LlmStreamingReplyService {
   // from consecutive tool-call turns does not run together (e.g. a preamble
   // sentence followed directly by the final answer).
   beginTurn(): void {
-    if (this.#accumulatedContent.length === 0 || this.#accumulatedContent.endsWith('\n\n')) {
+    if (
+      this.#accumulatedContent.length === 0 ||
+      this.#accumulatedContent.endsWith('\n\n')
+    ) {
       return;
     }
-    this.#accumulatedContent += this.#accumulatedContent.endsWith('\n') ? '\n' : '\n\n';
+    this.#accumulatedContent += this.#accumulatedContent.endsWith('\n')
+      ? '\n'
+      : '\n\n';
   }
 
   // Reasoning-capable models stream their thinking before the answer. The
@@ -68,9 +80,15 @@ export class LlmStreamingReplyService {
     // instead of relying on the factory's safety clamp, which would silently
     // drop text. Only the split filter runs — table/code-block rendering
     // would corrupt a display view.
-    const chatMessages = await this.#splitFilter.process([{ content: view, attachments: [] }]);
+    const chatMessages = await this.#splitFilter.process([
+      { content: view, attachments: [] },
+    ]);
 
-    this.#replies = await this.#factory.updateMessages(message, this.#replies, chatMessages);
+    this.#replies = await this.#factory.updateMessages(
+      message,
+      this.#replies,
+      chatMessages
+    );
   }
 
   // Display-only status for agent streaming (Decision 83): reasoning
@@ -83,17 +101,48 @@ export class LlmStreamingReplyService {
   async showStatus(message: IReplyTarget, view: string): Promise<void> {
     // Status views are transient tail indicators; they never split into new
     // messages, so oversized views are clamped rather than split.
-    const chatMessages: IChatMessage[] = [{
-      content: view.slice(0, DiscordConstants.ContentMaxLength),
-      attachments: []
-    }];
+    const chatMessages: IChatMessage[] = [
+      {
+        content: view.slice(0, DiscordConstants.ContentMaxLength),
+        attachments: [],
+      },
+    ];
 
     if (this.#replies.length > 0) {
-      await this.#factory.updateMessages(message, [this.#replies[this.#replies.length - 1]], chatMessages);
+      await this.#factory.updateMessages(
+        message,
+        [this.#replies[this.#replies.length - 1]],
+        chatMessages
+      );
       return;
     }
 
-    this.#replies = await this.#factory.updateMessages(message, this.#replies, chatMessages);
+    this.#replies = await this.#factory.updateMessages(
+      message,
+      this.#replies,
+      chatMessages
+    );
+  }
+
+  // Clear or restore a transient status message (Thinking/Running) when the
+  // task finishes without streaming answer content into the tail. If answer
+  // content was already displayed, restore it into the tail; otherwise delete
+  // the status-only reply target(s).
+  async clearStatus(message: IReplyTarget): Promise<void> {
+    if (this.#replies.length === 0) {
+      return;
+    }
+
+    if (this.#accumulatedContent.length > 0) {
+      await this.reply(message, '', true);
+      return;
+    }
+
+    this.#replies = await this.#factory.updateMessages(
+      message,
+      this.#replies,
+      []
+    );
   }
 
   // A retried attempt re-renders into the same Discord messages. Clear the

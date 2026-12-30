@@ -6,7 +6,11 @@ import { HttpHeader } from '../../../../../enums/HttpHeader.js';
 import { HttpMethod } from '../../../../../enums/HttpMethod.js';
 import { IFreeMemoryRequest } from '../models/requests/IFreeMemoryRequest.js';
 import { ComfyUiMessage, ComfyUiMessageType } from './ComfyUiMessage.js';
-import { MediaCollectionResponse, MediaContainer, OutputMedia } from './MediaResponse.js';
+import {
+  MediaCollectionResponse,
+  MediaContainer,
+  OutputMedia,
+} from './MediaResponse.js';
 import { SupportedNode } from './SupportedNode.js';
 
 export const COMFY_HISTORY_POLL_INTERVAL_MS = 5000;
@@ -14,12 +18,15 @@ export const COMFY_HISTORY_POLL_INTERVAL_MS = 5000;
 export class ExtendedComfyUIClient extends ComfyUIClient {
   readonly #baseUrl = `http://${this.serverAddress}/`;
 
-  async getMultiMedia(prompt: Prompt, onPromptId?: (promptId: string) => void): Promise<MediaCollectionResponse> {
+  async getMultiMedia(
+    prompt: Prompt,
+    onPromptId?: (promptId: string) => void
+  ): Promise<MediaCollectionResponse> {
     const socket = this.ws;
 
     if (!socket) {
       throw new Error(
-        'WebSocket client is not connected. Please call connect() before interacting.',
+        'WebSocket client is not connected. Please call connect() before interacting.'
       );
     }
 
@@ -55,81 +62,99 @@ export class ExtendedComfyUIClient extends ComfyUIClient {
         }
         settled = true;
         cleanup();
-        reject(error instanceof Error ? error : new Error(typeof error === 'string' ? error : 'ComfyUI prompt failed.'));
+        reject(
+          error instanceof Error
+            ? error
+            : new Error(
+                typeof error === 'string' ? error : 'ComfyUI prompt failed.'
+              )
+        );
       };
 
-      const collectOutputs = async (): Promise<MediaCollectionResponse | null> => {
-        const currentPromptId = promptId;
+      const collectOutputs =
+        async (): Promise<MediaCollectionResponse | null> => {
+          const currentPromptId = promptId;
 
-        if (currentPromptId === null || checkingHistory || settled) {
-          return null;
-        }
-
-        checkingHistory = true;
-
-        try {
-          const historyRes = await this.getHistory(currentPromptId);
-          const history = historyRes[currentPromptId];
-
-          if (history === undefined || history.outputs === null || typeof history.outputs !== 'object') {
+          if (currentPromptId === null || checkingHistory || settled) {
             return null;
           }
 
-          const outputNodes = history.outputs as Record<string, unknown>;
+          checkingHistory = true;
 
-          if (Object.keys(outputNodes).length === 0) {
-            return null;
-          }
+          try {
+            const historyRes = await this.getHistory(currentPromptId);
+            const history = historyRes[currentPromptId];
 
-          const multiMediaResponse: MediaCollectionResponse = {};
-
-          for (const nodeId of Object.keys(outputNodes)) {
-            const mediaContainer = outputNodes[nodeId];
-
-            if (mediaContainer === null || typeof mediaContainer !== 'object') {
-              continue;
+            if (
+              history === undefined ||
+              history.outputs === null ||
+              typeof history.outputs !== 'object'
+            ) {
+              return null;
             }
 
-            for (const supportedNode of Object.values(SupportedNode)) {
-              const outputMedia = (mediaContainer as Record<string, unknown>)[supportedNode.toString()] as OutputMedia[] | undefined;
+            const outputNodes = history.outputs as Record<string, unknown>;
 
-              if (!Array.isArray(outputMedia)) {
+            if (Object.keys(outputNodes).length === 0) {
+              return null;
+            }
+
+            const multiMediaResponse: MediaCollectionResponse = {};
+
+            for (const nodeId of Object.keys(outputNodes)) {
+              const mediaContainer = outputNodes[nodeId];
+
+              if (
+                mediaContainer === null ||
+                typeof mediaContainer !== 'object'
+              ) {
                 continue;
               }
 
-              const mediaContainers: MediaContainer[] = [];
+              for (const supportedNode of Object.values(SupportedNode)) {
+                const outputMedia = (mediaContainer as Record<string, unknown>)[
+                  supportedNode.toString()
+                ] as OutputMedia[] | undefined;
 
-              for (const media of outputMedia) {
-                const blob = await this.getMedia(
-                  media.filename,
-                  media.subfolder,
-                  media.type,
-                );
+                if (!Array.isArray(outputMedia)) {
+                  continue;
+                }
 
-                mediaContainers.push({
-                  blob,
-                  media: media,
-                });
+                const mediaContainers: MediaContainer[] = [];
+
+                for (const media of outputMedia) {
+                  const blob = await this.getMedia(
+                    media.filename,
+                    media.subfolder,
+                    media.type
+                  );
+
+                  mediaContainers.push({
+                    blob,
+                    media: media,
+                  });
+                }
+
+                multiMediaResponse[nodeId] = mediaContainers;
               }
-
-              multiMediaResponse[nodeId] = mediaContainers;
             }
-          }
 
-          return multiMediaResponse;
-        } finally {
-          checkingHistory = false;
-        }
-      };
+            return multiMediaResponse;
+          } finally {
+            checkingHistory = false;
+          }
+        };
 
       const completeFromEvent = (): void => {
-        void collectOutputs().then((response) => {
-          if (response !== null) {
-            finish(response);
-          }
-        }).catch((error: unknown) => {
-          fail(error);
-        });
+        void collectOutputs()
+          .then((response) => {
+            if (response !== null) {
+              finish(response);
+            }
+          })
+          .catch((error: unknown) => {
+            fail(error);
+          });
       };
 
       const handleMessage = (message: ComfyUiMessage): void => {
@@ -140,11 +165,18 @@ export class ExtendedComfyUIClient extends ComfyUIClient {
 
         const messageData = message.data;
 
-        if (messageData === undefined || messageData === null || messageData.prompt_id !== promptId) {
+        if (
+          messageData === undefined ||
+          messageData === null ||
+          messageData.prompt_id !== promptId
+        ) {
           return;
         }
 
-        if (message.type === ComfyUiMessageType.Executing && messageData.node === null) {
+        if (
+          message.type === ComfyUiMessageType.Executing &&
+          messageData.node === null
+        ) {
           completeFromEvent();
           return;
         }
@@ -155,12 +187,21 @@ export class ExtendedComfyUIClient extends ComfyUIClient {
         }
 
         if (message.type === ComfyUiMessageType.ExecutionError) {
-          fail(new Error(messageData.exception_message ?? `ComfyUI execution failed for prompt ${promptId}.`));
+          fail(
+            new Error(
+              messageData.exception_message ??
+                `ComfyUI execution failed for prompt ${promptId}.`
+            )
+          );
           return;
         }
 
         if (message.type === ComfyUiMessageType.ExecutionInterrupted) {
-          fail(new Error(`ComfyUI execution was interrupted for prompt ${promptId}.`));
+          fail(
+            new Error(
+              `ComfyUI execution was interrupted for prompt ${promptId}.`
+            )
+          );
         }
       };
 
@@ -171,7 +212,9 @@ export class ExtendedComfyUIClient extends ComfyUIClient {
         }
 
         try {
-          const message = JSON.parse((data as Buffer).toString()) as ComfyUiMessage;
+          const message = JSON.parse(
+            (data as Buffer).toString()
+          ) as ComfyUiMessage;
           handleMessage(message);
         } catch (error) {
           fail(error);
@@ -179,7 +222,11 @@ export class ExtendedComfyUIClient extends ComfyUIClient {
       };
 
       const onClose = (): void => {
-        fail(new Error('ComfyUI WebSocket connection closed before the prompt completed.'));
+        fail(
+          new Error(
+            'ComfyUI WebSocket connection closed before the prompt completed.'
+          )
+        );
       };
 
       const onError = (error: Error): void => {
@@ -191,51 +238,57 @@ export class ExtendedComfyUIClient extends ComfyUIClient {
       socket.on('close', onClose);
       socket.on('error', onError);
 
-      void this.queuePrompt(prompt).then((queue) => {
-        promptId = queue.prompt_id;
-        onPromptId?.(promptId);
+      void this.queuePrompt(prompt)
+        .then((queue) => {
+          promptId = queue.prompt_id;
+          onPromptId?.(promptId);
 
-        pollTimer = setInterval(() => {
-          if (settled || promptId === null) {
-            return;
-          }
-          void collectOutputs().then((response) => {
-            if (response !== null) {
-              finish(response);
+          pollTimer = setInterval(() => {
+            if (settled || promptId === null) {
+              return;
             }
-          }).catch(() => undefined);
-        }, COMFY_HISTORY_POLL_INTERVAL_MS);
+            void collectOutputs()
+              .then((response) => {
+                if (response !== null) {
+                  finish(response);
+                }
+              })
+              .catch(() => undefined);
+          }, COMFY_HISTORY_POLL_INTERVAL_MS);
 
-        const pendingMessages = bufferedMessages.splice(0);
+          const pendingMessages = bufferedMessages.splice(0);
 
-        for (const message of pendingMessages) {
-          if (settled) {
-            break;
+          for (const message of pendingMessages) {
+            if (settled) {
+              break;
+            }
+            handleMessage(message);
           }
-          handleMessage(message);
-        }
-      }).catch((error: unknown) => {
-        fail(error);
-      });
+        })
+        .catch((error: unknown) => {
+          fail(error);
+        });
     });
   }
 
   async getMedia(
     filename: string,
     subfolder: string,
-    type: string,
+    type: string
   ): Promise<Blob> {
     const res = await fetch(
       `${this.#baseUrl}view?` +
-      new URLSearchParams({
-        filename,
-        subfolder,
-        type,
-      }).toString(),
+        new URLSearchParams({
+          filename,
+          subfolder,
+          type,
+        }).toString()
     );
 
     if (!res.ok) {
-      throw new Error(`Failed to fetch ComfyUI media ${filename}: ${res.status} ${res.statusText}.`);
+      throw new Error(
+        `Failed to fetch ComfyUI media ${filename}: ${res.status} ${res.statusText}.`
+      );
     }
 
     const blob = await res.blob();
@@ -245,16 +298,16 @@ export class ExtendedComfyUIClient extends ComfyUIClient {
   async free(): Promise<boolean> {
     const requestBody: IFreeMemoryRequest = {
       unload_models: true,
-      free_memory: true
+      free_memory: true,
     };
 
     try {
       await fetch(`${this.#baseUrl}free`, {
         method: HttpMethod.Post,
         headers: {
-          [HttpHeader.ContentType]: ContentType.Json
+          [HttpHeader.ContentType]: ContentType.Json,
         },
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody),
       });
       return true;
     } catch {

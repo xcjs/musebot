@@ -1,7 +1,7 @@
 ﻿import { Client as DiscordClient } from 'discord.js';
 
 import { IConfigurationService } from '../../../../environment-settings/IConfigurationService.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { IParallelizationStrategy } from '../../../../parallelization/IParallelizationStrategy.js';
 import { ResourceType } from '../../../../parallelization/ResourceType.js';
 import { TaskStatus } from '../../../../tasks/enums/TaskStatus.js';
@@ -10,7 +10,11 @@ import { BaseTask } from '../../../../tasks/models/BaseTask.js';
 
 export class LoginTask extends BaseTask<void> {
   get taskChannel(): string {
-    return this.#parallelizationStrategy.getTaskChannel(ResourceType.Chat, this.isChild, null);
+    return this.#parallelizationStrategy.getTaskChannel(
+      ResourceType.Chat,
+      this.isChild,
+      null
+    );
   }
 
   readonly #services: IBotServiceContainer;
@@ -38,8 +42,10 @@ export class LoginTask extends BaseTask<void> {
   }
 
   override async postProcess(): Promise<void> {
-    if(this.taskStatus === TaskStatus.Dead) {
-      this.logger.warn('Exhausted the maximum attempts for the login task. Adding a new login task to the queue as the application cannot continue otherwise.');
+    if (this.taskStatus === TaskStatus.Dead) {
+      this.logger.warn(
+        'Exhausted the maximum attempts for the login task. Adding a new login task to the queue as the application cannot continue otherwise.'
+      );
       this.#taskQueue.add(new LoginTask(this.#services) as BaseTask<unknown>);
     }
 

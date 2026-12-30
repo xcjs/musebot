@@ -1,11 +1,21 @@
 import { LlmRole } from '../enums/LlmRole.js';
 
+export interface LlmToolCall {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
 export interface LlmMessage {
   role: LlmRole;
   content: string;
   images?: string[];
   audios?: LlmAudioSegment[];
   videos?: LlmVideoSegment[];
+  // Assistant tool-call turns carry structured calls; tool results reply with
+  // role Tool and the matching toolCallId (OpenAI chat-completions shape).
+  toolCalls?: LlmToolCall[];
+  toolCallId?: string;
 }
 
 // Audio segments on a message ride OpenAI-compatible `input_audio` content

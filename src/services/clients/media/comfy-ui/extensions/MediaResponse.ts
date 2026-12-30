@@ -24,4 +24,4 @@ export interface VideoContainer extends ImageContainer {
   workflow: string;
 }
 
-export type OutputMedia = OutputImage
+export type OutputMedia = OutputImage;

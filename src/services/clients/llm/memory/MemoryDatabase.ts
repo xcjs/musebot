@@ -24,7 +24,11 @@ export class MemoryDatabase {
   readonly #logger: ILogger;
   readonly #embeddingDimensions: number;
 
-  constructor(databasePath: string, embeddingDimensions: number, logger: ILogger) {
+  constructor(
+    databasePath: string,
+    embeddingDimensions: number,
+    logger: ILogger
+  ) {
     this.#logger = logger;
     this.#embeddingDimensions = embeddingDimensions;
 
@@ -37,7 +41,9 @@ export class MemoryDatabase {
     this.#db = new Database(databasePath);
     this.#loadVecExtension();
 
-    this.#drizzle = drizzle(this.#db, { schema: { UserConsent, LlmChatMessageRecord } });
+    this.#drizzle = drizzle(this.#db, {
+      schema: { UserConsent, LlmChatMessageRecord },
+    });
 
     this.#initialize();
   }
@@ -58,11 +64,16 @@ export class MemoryDatabase {
 
       vecExtensionTempPath = join(tempDir, `vec0${extname(loadablePath)}`);
       writeFileSync(vecExtensionTempPath, readFileSync(loadablePath));
-      this.#logger.info(`Wrote sqlite-vec extension to '${vecExtensionTempPath}'.`);
+      this.#logger.info(
+        `Wrote sqlite-vec extension to '${vecExtensionTempPath}'.`
+      );
     }
 
-    (this.#db as unknown as { loadExtension(path: string, entryPoint: string): void })
-      .loadExtension(vecExtensionTempPath, 'sqlite3_vec_init');
+    (
+      this.#db as unknown as {
+        loadExtension(path: string, entryPoint: string): void;
+      }
+    ).loadExtension(vecExtensionTempPath, 'sqlite3_vec_init');
   }
 
   #initialize(): void {
@@ -99,94 +110,137 @@ export class MemoryDatabase {
   }
 
   #migrateExistingDb(): void {
-    const msgColumns = this.#db.prepare('PRAGMA table_info(LlmChatMessage)').all() as Array<{ name: string }>;
-    const hasEmbeddingModel = msgColumns.some(c => c.name === 'embeddingModel');
-    const hasDiscordMessageId = msgColumns.some(c => c.name === 'discordMessageId');
-    const hasEmbeddingSource = msgColumns.some(c => c.name === 'embeddingSource');
+    const msgColumns = this.#db
+      .prepare('PRAGMA table_info(LlmChatMessage)')
+      .all() as Array<{ name: string }>;
+    const hasEmbeddingModel = msgColumns.some(
+      (c) => c.name === 'embeddingModel'
+    );
+    const hasDiscordMessageId = msgColumns.some(
+      (c) => c.name === 'discordMessageId'
+    );
+    const hasEmbeddingSource = msgColumns.some(
+      (c) => c.name === 'embeddingSource'
+    );
 
     if (!hasEmbeddingModel) {
-      this.#db.exec('ALTER TABLE LlmChatMessage ADD COLUMN embeddingModel TEXT NOT NULL DEFAULT \'\'');
+      this.#db.exec(
+        "ALTER TABLE LlmChatMessage ADD COLUMN embeddingModel TEXT NOT NULL DEFAULT ''"
+      );
       this.#logger.info('Added embeddingModel column to LlmChatMessage table.');
     }
 
     if (!hasDiscordMessageId) {
-      this.#db.exec('ALTER TABLE LlmChatMessage ADD COLUMN discordMessageId TEXT');
-      this.#logger.info('Added discordMessageId column to LlmChatMessage table.');
+      this.#db.exec(
+        'ALTER TABLE LlmChatMessage ADD COLUMN discordMessageId TEXT'
+      );
+      this.#logger.info(
+        'Added discordMessageId column to LlmChatMessage table.'
+      );
     }
 
     if (!hasEmbeddingSource) {
       // 'message' marks rows embedded from raw message text (pre-JSON era);
       // migration re-embeds them from the stored JSON serialization.
-      this.#db.exec('ALTER TABLE LlmChatMessage ADD COLUMN embeddingSource TEXT NOT NULL DEFAULT \'message\'');
-      this.#logger.info('Added embeddingSource column to LlmChatMessage table.');
+      this.#db.exec(
+        "ALTER TABLE LlmChatMessage ADD COLUMN embeddingSource TEXT NOT NULL DEFAULT 'message'"
+      );
+      this.#logger.info(
+        'Added embeddingSource column to LlmChatMessage table.'
+      );
     }
 
     // The original global unique index on discordMessageId misattributed bot
     // replies stored on behalf of multiple users; the dedupe scope is per user.
     this.#db.exec('DROP INDEX IF EXISTS idx_LlmChatMessage_discordMessageId');
-    this.#db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_LlmChatMessage_userId_discordMessageId ON LlmChatMessage(userId, discordMessageId) WHERE discordMessageId IS NOT NULL');
+    this.#db.exec(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_LlmChatMessage_userId_discordMessageId ON LlmChatMessage(userId, discordMessageId) WHERE discordMessageId IS NOT NULL'
+    );
 
-    const consentColumns = this.#db.prepare('PRAGMA table_info(UserConsent)').all() as Array<{ name: string }>;
-    const hasBackfillCompleted = consentColumns.some(c => c.name === 'backfillCompleted');
+    const consentColumns = this.#db
+      .prepare('PRAGMA table_info(UserConsent)')
+      .all() as Array<{ name: string }>;
+    const hasBackfillCompleted = consentColumns.some(
+      (c) => c.name === 'backfillCompleted'
+    );
 
     if (!hasBackfillCompleted) {
-      this.#db.exec('ALTER TABLE UserConsent ADD COLUMN backfillCompleted INTEGER NOT NULL DEFAULT 0');
+      this.#db.exec(
+        'ALTER TABLE UserConsent ADD COLUMN backfillCompleted INTEGER NOT NULL DEFAULT 0'
+      );
       this.#logger.info('Added backfillCompleted column to UserConsent table.');
     }
   }
 
   hasMessage(discordMessageId: string): boolean {
-    const existing = this.#db.prepare(
-      'SELECT id FROM LlmChatMessage WHERE discordMessageId = ?'
-    ).get(discordMessageId) as { id: number } | undefined;
+    const existing = this.#db
+      .prepare('SELECT id FROM LlmChatMessage WHERE discordMessageId = ?')
+      .get(discordMessageId) as { id: number } | undefined;
     return existing !== undefined;
   }
 
   hasConsent(userId: string): boolean {
-    const row = this.#drizzle.select().from(UserConsent).where(eq(UserConsent.userId, userId)).get();
+    const row = this.#drizzle
+      .select()
+      .from(UserConsent)
+      .where(eq(UserConsent.userId, userId))
+      .get();
     return row !== undefined;
   }
 
   setConsent(userId: string): void {
     const consentedAt = new Date().toISOString();
-    this.#drizzle.insert(UserConsent)
+    this.#drizzle
+      .insert(UserConsent)
       .values({ userId, consentedAt, backfillCompleted: false })
-      .onConflictDoUpdate({ target: UserConsent.userId, set: { consentedAt, backfillCompleted: false } })
+      .onConflictDoUpdate({
+        target: UserConsent.userId,
+        set: { consentedAt, backfillCompleted: false },
+      })
       .run();
   }
 
   isBackfillComplete(userId: string): boolean {
-    const row = this.#drizzle.select().from(UserConsent).where(eq(UserConsent.userId, userId)).get();
+    const row = this.#drizzle
+      .select()
+      .from(UserConsent)
+      .where(eq(UserConsent.userId, userId))
+      .get();
     return row?.backfillCompleted ?? false;
   }
 
   markBackfillComplete(userId: string): void {
-    this.#drizzle.update(UserConsent)
+    this.#drizzle
+      .update(UserConsent)
       .set({ backfillCompleted: true })
       .where(eq(UserConsent.userId, userId))
       .run();
   }
 
   getIncompleteBackfillUserIds(): string[] {
-    const rows = this.#drizzle.select({ userId: UserConsent.userId })
+    const rows = this.#drizzle
+      .select({ userId: UserConsent.userId })
       .from(UserConsent)
       .where(eq(UserConsent.backfillCompleted, false))
       .all();
-    return rows.map(r => r.userId);
+    return rows.map((r) => r.userId);
   }
 
   getLatestMemoryTimestamp(userId: string): string | null {
-    const row = this.#db.prepare(
-      'SELECT createdAt FROM LlmChatMessage WHERE userId = ? ORDER BY createdAt DESC LIMIT 1'
-    ).get(userId) as { createdAt: string } | undefined;
+    const row = this.#db
+      .prepare(
+        'SELECT createdAt FROM LlmChatMessage WHERE userId = ? ORDER BY createdAt DESC LIMIT 1'
+      )
+      .get(userId) as { createdAt: string } | undefined;
     return row?.createdAt ?? null;
   }
 
   getAllConsentingUserIds(): string[] {
-    const rows = this.#drizzle.select({ userId: UserConsent.userId })
+    const rows = this.#drizzle
+      .select({ userId: UserConsent.userId })
       .from(UserConsent)
       .all();
-    return rows.map(r => r.userId);
+    return rows.map((r) => r.userId);
   }
 
   removeConsent(userId: string): void {
@@ -206,24 +260,32 @@ export class MemoryDatabase {
     embeddingModel: string,
     discordMessageId: string | null,
     embedding: number[],
-    options: { createdAt?: string; embeddingSource?: string } = {}): number | null {
-    this.#logger.debug(`storeMemory() called: discordMessageId=${discordMessageId}, userId=${userId}, isBot=${isBot}.`);
+    options: { createdAt?: string; embeddingSource?: string } = {}
+  ): number | null {
+    this.#logger.debug(
+      `storeMemory() called: discordMessageId=${discordMessageId}, userId=${userId}, isBot=${isBot}.`
+    );
 
     const store = this.#db.transaction(() => {
       if (discordMessageId !== null) {
-        const existing = this.#db.prepare(
-          'SELECT id FROM LlmChatMessage WHERE userId = ? AND discordMessageId = ?'
-        ).get(userId, discordMessageId) as { id: number } | undefined;
+        const existing = this.#db
+          .prepare(
+            'SELECT id FROM LlmChatMessage WHERE userId = ? AND discordMessageId = ?'
+          )
+          .get(userId, discordMessageId) as { id: number } | undefined;
 
         if (existing !== undefined) {
-          this.#logger.debug(`storeMemory() deduped: discordMessageId=${discordMessageId} matched existing row id=${existing.id}.`);
+          this.#logger.debug(
+            `storeMemory() deduped: discordMessageId=${discordMessageId} matched existing row id=${existing.id}.`
+          );
           return null;
         }
       }
 
       const createdAt = options.createdAt ?? new Date().toISOString();
       const embeddingSource = options.embeddingSource ?? 'json';
-      this.#drizzle.insert(LlmChatMessageRecord)
+      this.#drizzle
+        .insert(LlmChatMessageRecord)
         .values({
           userId,
           serverId,
@@ -233,18 +295,25 @@ export class MemoryDatabase {
           embeddingModel,
           embeddingSource,
           discordMessageId,
-          createdAt
+          createdAt,
         })
         .run();
 
-      const rowidRow = this.#db.prepare('SELECT last_insert_rowid() AS rowid').get() as { rowid: number };
+      const rowidRow = this.#db
+        .prepare('SELECT last_insert_rowid() AS rowid')
+        .get() as { rowid: number };
       const rowid = rowidRow.rowid;
 
       const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
-      this.#db.prepare(`INSERT INTO ${vecTable}(rowid, embedding) VALUES ((SELECT last_insert_rowid()), ?)`)
+      this.#db
+        .prepare(
+          `INSERT INTO ${vecTable}(rowid, embedding) VALUES ((SELECT last_insert_rowid()), ?)`
+        )
         .run(JSON.stringify(embedding));
 
-      this.#logger.debug(`storeMemory() inserted row id=${rowid} for discordMessageId=${discordMessageId}.`);
+      this.#logger.debug(
+        `storeMemory() inserted row id=${rowid} for discordMessageId=${discordMessageId}.`
+      );
 
       return rowid;
     });
@@ -252,7 +321,12 @@ export class MemoryDatabase {
     return store();
   }
 
-  queryMemories(embedding: number[], serverId: string, embeddingModel: string, topK: number): MemoryRecord[] {
+  queryMemories(
+    embedding: number[],
+    serverId: string,
+    embeddingModel: string,
+    topK: number
+  ): MemoryRecord[] {
     const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
 
     // vec0 applies its KNN limit before the JOIN filters below, so vectors from
@@ -271,48 +345,116 @@ export class MemoryDatabase {
       LIMIT ?
     `);
 
-    return (stmt.all(JSON.stringify(embedding), fetchK, serverId, embeddingModel, topK) as MemoryRecord[]);
+    return stmt.all(
+      JSON.stringify(embedding),
+      fetchK,
+      serverId,
+      embeddingModel,
+      topK
+    ) as MemoryRecord[];
   }
 
   #deleteMemoriesByUser(userId: string): void {
     const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
     // Subselect instead of an IN (…) parameter list: users with long histories
     // exceed SQLite's 32,766 bound-parameter limit otherwise.
-    this.#db.prepare(`DELETE FROM ${vecTable} WHERE rowid IN (SELECT id FROM LlmChatMessage WHERE userId = ?)`)
+    this.#db
+      .prepare(
+        `DELETE FROM ${vecTable} WHERE rowid IN (SELECT id FROM LlmChatMessage WHERE userId = ?)`
+      )
       .run(userId);
 
-    this.#drizzle.delete(LlmChatMessageRecord).where(eq(LlmChatMessageRecord.userId, userId)).run();
+    this.#drizzle
+      .delete(LlmChatMessageRecord)
+      .where(eq(LlmChatMessageRecord.userId, userId))
+      .run();
   }
 
   getMemoryCountByModel(embeddingModel: string): number {
-    const row = this.#db.prepare(
-      'SELECT COUNT(*) AS count FROM LlmChatMessage WHERE embeddingModel = ?'
-    ).get(embeddingModel) as { count: number };
+    const row = this.#db
+      .prepare(
+        'SELECT COUNT(*) AS count FROM LlmChatMessage WHERE embeddingModel = ?'
+      )
+      .get(embeddingModel) as { count: number };
     return row.count;
   }
 
   getTotalMemoryCount(): number {
-    const row = this.#db.prepare('SELECT COUNT(*) AS count FROM LlmChatMessage').get() as { count: number };
+    const row = this.#db
+      .prepare('SELECT COUNT(*) AS count FROM LlmChatMessage')
+      .get() as { count: number };
     return row.count;
   }
 
-  getMemoriesByModel(embeddingModel: string): Array<{ id: number; messageText: string; llmChatMessageJson: string; userId: string; serverId: string | null; isBot: number }> {
-    return this.#db.prepare(
-      'SELECT id, messageText, content AS llmChatMessageJson, userId, serverId, isBot FROM LlmChatMessage WHERE embeddingModel = ?'
-    ).all(embeddingModel) as Array<{ id: number; messageText: string; llmChatMessageJson: string; userId: string; serverId: string | null; isBot: number }>;
+  getMemoriesByModel(embeddingModel: string): Array<{
+    id: number;
+    messageText: string;
+    llmChatMessageJson: string;
+    userId: string;
+    serverId: string | null;
+    isBot: number;
+  }> {
+    return this.#db
+      .prepare(
+        'SELECT id, messageText, content AS llmChatMessageJson, userId, serverId, isBot FROM LlmChatMessage WHERE embeddingModel = ?'
+      )
+      .all(embeddingModel) as Array<{
+      id: number;
+      messageText: string;
+      llmChatMessageJson: string;
+      userId: string;
+      serverId: string | null;
+      isBot: number;
+    }>;
   }
 
-  getMemoriesNotUsingModel(embeddingModel: string): Array<{ id: number; messageText: string; llmChatMessageJson: string; userId: string; serverId: string | null; isBot: number }> {
-    return this.#db.prepare(
-      'SELECT id, messageText, content AS llmChatMessageJson, userId, serverId, isBot FROM LlmChatMessage WHERE embeddingModel != ?'
-    ).all(embeddingModel) as Array<{ id: number; messageText: string; llmChatMessageJson: string; userId: string; serverId: string | null; isBot: number }>;
+  getMemoriesNotUsingModel(embeddingModel: string): Array<{
+    id: number;
+    messageText: string;
+    llmChatMessageJson: string;
+    userId: string;
+    serverId: string | null;
+    isBot: number;
+  }> {
+    return this.#db
+      .prepare(
+        'SELECT id, messageText, content AS llmChatMessageJson, userId, serverId, isBot FROM LlmChatMessage WHERE embeddingModel != ?'
+      )
+      .all(embeddingModel) as Array<{
+      id: number;
+      messageText: string;
+      llmChatMessageJson: string;
+      userId: string;
+      serverId: string | null;
+      isBot: number;
+    }>;
   }
 
-  getMemoriesNeedingReembed(embeddingModel: string, afterId: number, limit: number): Array<{ id: number; userId: string; serverId: string | null; isBot: number; llmChatMessageJson: string; createdAt: string }> {
-    return this.#db.prepare(
-      'SELECT id, userId, serverId, isBot, content AS llmChatMessageJson, createdAt FROM LlmChatMessage'
-      + ' WHERE (embeddingModel != ? OR embeddingSource != ?) AND id > ? ORDER BY id LIMIT ?'
-    ).all(embeddingModel, 'json', afterId, limit) as Array<{ id: number; userId: string; serverId: string | null; isBot: number; llmChatMessageJson: string; createdAt: string }>;
+  getMemoriesNeedingReembed(
+    embeddingModel: string,
+    afterId: number,
+    limit: number
+  ): Array<{
+    id: number;
+    userId: string;
+    serverId: string | null;
+    isBot: number;
+    llmChatMessageJson: string;
+    createdAt: string;
+  }> {
+    return this.#db
+      .prepare(
+        'SELECT id, userId, serverId, isBot, content AS llmChatMessageJson, createdAt FROM LlmChatMessage' +
+          ' WHERE (embeddingModel != ? OR embeddingSource != ?) AND id > ? ORDER BY id LIMIT ?'
+      )
+      .all(embeddingModel, 'json', afterId, limit) as Array<{
+      id: number;
+      userId: string;
+      serverId: string | null;
+      isBot: number;
+      llmChatMessageJson: string;
+      createdAt: string;
+    }>;
   }
 
   deleteVectorsByRowids(rowids: number[]): void {
@@ -322,23 +464,36 @@ export class MemoryDatabase {
 
     const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
     const placeholders = rowids.map(() => '?').join(',');
-    this.#db.prepare(`DELETE FROM ${vecTable} WHERE rowid IN (${placeholders})`)
+    this.#db
+      .prepare(`DELETE FROM ${vecTable} WHERE rowid IN (${placeholders})`)
       .run(...rowids);
   }
 
-  updateMemoryEmbedding(id: number, embeddingModel: string, embedding: number[], createdAt: string | null): void {
+  updateMemoryEmbedding(
+    id: number,
+    embeddingModel: string,
+    embedding: number[],
+    createdAt: string | null
+  ): void {
     const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
     const update = this.#db.transaction(() => {
       this.#db.prepare(`DELETE FROM ${vecTable} WHERE rowid = ?`).run(id);
       // vec0 rejects bound parameters for the rowid column; id is an internal
       // integer primary key, so inline it.
-      this.#db.prepare(`INSERT INTO ${vecTable}(rowid, embedding) VALUES (${id}, ?)`)
+      this.#db
+        .prepare(`INSERT INTO ${vecTable}(rowid, embedding) VALUES (${id}, ?)`)
         .run(JSON.stringify(embedding));
       if (createdAt !== null) {
-        this.#db.prepare('UPDATE LlmChatMessage SET embeddingModel = ?, embeddingSource = ?, createdAt = ? WHERE id = ?')
+        this.#db
+          .prepare(
+            'UPDATE LlmChatMessage SET embeddingModel = ?, embeddingSource = ?, createdAt = ? WHERE id = ?'
+          )
           .run(embeddingModel, 'json', createdAt, id);
       } else {
-        this.#db.prepare('UPDATE LlmChatMessage SET embeddingModel = ?, embeddingSource = ? WHERE id = ?')
+        this.#db
+          .prepare(
+            'UPDATE LlmChatMessage SET embeddingModel = ?, embeddingSource = ? WHERE id = ?'
+          )
           .run(embeddingModel, 'json', id);
       }
     });
@@ -355,7 +510,13 @@ export class MemoryDatabase {
   // User-scoped similarity query (agent memory_search): the over-fetch /
   // re-rank pattern with an author filter so foreign users' vectors cannot
   // consume top-K slots.
-  queryUserMemories(embedding: number[], serverId: string, userId: string, embeddingModel: string, topK: number): MemoryRecord[] {
+  queryUserMemories(
+    embedding: number[],
+    serverId: string,
+    userId: string,
+    embeddingModel: string,
+    topK: number
+  ): MemoryRecord[] {
     const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
     const fetchK = topK * 4;
 
@@ -372,13 +533,25 @@ export class MemoryDatabase {
       LIMIT ?
     `);
 
-    return (stmt.all(JSON.stringify(embedding), fetchK, serverId, userId, embeddingModel, topK) as MemoryRecord[]);
+    return stmt.all(
+      JSON.stringify(embedding),
+      fetchK,
+      serverId,
+      userId,
+      embeddingModel,
+      topK
+    ) as MemoryRecord[];
   }
 
   // Server-agnostic user-scoped query: the KNN limit plus an author filter
   // (serverId unconstrained so DMs and any server's rows are searchable,
   // always scoped to the asker).
-  queryUserMemoriesAcrossServers(embedding: number[], userId: string, embeddingModel: string, topK: number): MemoryRecord[] {
+  queryUserMemoriesAcrossServers(
+    embedding: number[],
+    userId: string,
+    embeddingModel: string,
+    topK: number
+  ): MemoryRecord[] {
     const vecTable = `LlmChatMessage_vec_${this.#embeddingDimensions}`;
     const fetchK = topK * 4;
 
@@ -394,7 +567,13 @@ export class MemoryDatabase {
       LIMIT ?
     `);
 
-    return (stmt.all(JSON.stringify(embedding), fetchK, userId, embeddingModel, topK) as MemoryRecord[]);
+    return stmt.all(
+      JSON.stringify(embedding),
+      fetchK,
+      userId,
+      embeddingModel,
+      topK
+    ) as MemoryRecord[];
   }
 
   // Agent CRUD entry store (Decision 40): a dedicated table alongside the
@@ -412,52 +591,88 @@ export class MemoryDatabase {
     `);
   }
 
-  createMemoryEntry(userId: string, serverId: string | null, text: string): number {
+  createMemoryEntry(
+    userId: string,
+    serverId: string | null,
+    text: string
+  ): number {
     this.#ensureEntryTable();
 
     const createdAt = new Date().toISOString();
-    const result = this.#db.prepare(
-      'INSERT INTO AgentMemoryEntry (userId, serverId, text, createdAt) VALUES (?, ?, ?, ?)'
-    ).run(userId, serverId, text, createdAt);
+    const result = this.#db
+      .prepare(
+        'INSERT INTO AgentMemoryEntry (userId, serverId, text, createdAt) VALUES (?, ?, ?, ?)'
+      )
+      .run(userId, serverId, text, createdAt);
 
     return Number(result.lastInsertRowid);
   }
 
-  getMemoryEntriesById(ids: number[], userId: string): Array<{ id: number; text: string; createdAt: string }> {
+  getMemoryEntriesById(
+    ids: number[],
+    userId: string
+  ): Array<{ id: number; text: string; createdAt: string }> {
     this.#ensureEntryTable();
 
     const placeholders = ids.map(() => '?').join(',');
-    return this.#db.prepare(
-      `SELECT id, text, createdAt FROM AgentMemoryEntry WHERE id IN (${placeholders}) AND userId = ?`
-    ).all(...ids, userId) as Array<{ id: number; text: string; createdAt: string }>;
+    return this.#db
+      .prepare(
+        `SELECT id, text, createdAt FROM AgentMemoryEntry WHERE id IN (${placeholders}) AND userId = ?`
+      )
+      .all(...ids, userId) as Array<{
+      id: number;
+      text: string;
+      createdAt: string;
+    }>;
   }
 
-  searchMemoryEntries(userId: string, query: string, limit: number): Array<{ id: number; text: string; createdAt: string }> {
+  searchMemoryEntries(
+    userId: string,
+    query: string,
+    limit: number
+  ): Array<{ id: number; text: string; createdAt: string }> {
     this.#ensureEntryTable();
 
-    return this.#db.prepare(
-      `SELECT id, text, createdAt FROM AgentMemoryEntry
+    return this.#db
+      .prepare(
+        `SELECT id, text, createdAt FROM AgentMemoryEntry
        WHERE userId = ? AND text LIKE ? COLLATE NOCASE
        ORDER BY createdAt DESC LIMIT ?`
-    ).all(userId, `%${query.replaceAll('%', '\\%').replaceAll('_', '\\_')}%`, limit) as Array<{ id: number; text: string; createdAt: string }>;
+      )
+      .all(
+        userId,
+        `%${query.replaceAll('%', '\\%').replaceAll('_', '\\_')}%`,
+        limit
+      ) as Array<{ id: number; text: string; createdAt: string }>;
   }
 
-  listMemoryEntries(userId: string, limit: number): Array<{ id: number; text: string; createdAt: string }> {
+  listMemoryEntries(
+    userId: string,
+    limit: number
+  ): Array<{ id: number; text: string; createdAt: string }> {
     this.#ensureEntryTable();
 
-    return this.#db.prepare(
-      `SELECT id, text, createdAt FROM AgentMemoryEntry
+    return this.#db
+      .prepare(
+        `SELECT id, text, createdAt FROM AgentMemoryEntry
        WHERE userId = ?
        ORDER BY createdAt DESC, id DESC LIMIT ?`
-    ).all(userId, limit) as Array<{ id: number; text: string; createdAt: string }>;
+      )
+      .all(userId, limit) as Array<{
+      id: number;
+      text: string;
+      createdAt: string;
+    }>;
   }
 
   updateMemoryEntry(id: number, userId: string, text: string): boolean {
     this.#ensureEntryTable();
 
-    const result = this.#db.prepare(
-      'UPDATE AgentMemoryEntry SET text = ? WHERE id = ? AND userId = ?'
-    ).run(text, id, userId);
+    const result = this.#db
+      .prepare(
+        'UPDATE AgentMemoryEntry SET text = ? WHERE id = ? AND userId = ?'
+      )
+      .run(text, id, userId);
 
     return result.changes > 0;
   }
@@ -465,9 +680,9 @@ export class MemoryDatabase {
   deleteMemoryEntry(id: number, userId: string): boolean {
     this.#ensureEntryTable();
 
-    const result = this.#db.prepare(
-      'DELETE FROM AgentMemoryEntry WHERE id = ? AND userId = ?'
-    ).run(id, userId);
+    const result = this.#db
+      .prepare('DELETE FROM AgentMemoryEntry WHERE id = ? AND userId = ?')
+      .run(id, userId);
 
     return result.changes > 0;
   }

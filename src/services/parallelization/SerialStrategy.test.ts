@@ -24,7 +24,11 @@ describe('SerialStrategy', () => {
 
     it('should NOT include hostname for LargeLanguageModel when URL is provided', () => {
       const url = new URL('http://localhost:11434');
-      const result = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, url);
+      const result = strategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        url
+      );
       expect(result).toBe('GenerativeAI');
     });
 
@@ -35,7 +39,11 @@ describe('SerialStrategy', () => {
     });
 
     it('should convert LargeLanguageModel to GenerativeAI', () => {
-      const result = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, null);
+      const result = strategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        null
+      );
       expect(result).toBe('GenerativeAI');
     });
 
@@ -56,7 +64,11 @@ describe('SerialStrategy', () => {
 
     it('should convert LargeLanguageModel with URL to GenerativeAI (no hostname included)', () => {
       const url = new URL('http://localhost:11434');
-      const result = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, url);
+      const result = strategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        url
+      );
       expect(result).toBe('GenerativeAI');
     });
 
@@ -67,8 +79,16 @@ describe('SerialStrategy', () => {
     });
 
     it('should merge LLM and Media into same channel when no URL', () => {
-      const llmResult = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, null);
-      const mediaResult = strategy.getTaskChannel(ResourceType.Media, false, null);
+      const llmResult = strategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        null
+      );
+      const mediaResult = strategy.getTaskChannel(
+        ResourceType.Media,
+        false,
+        null
+      );
 
       expect(llmResult).toBe(mediaResult);
       expect(llmResult).toBe('GenerativeAI');
@@ -77,20 +97,36 @@ describe('SerialStrategy', () => {
     it('should create SAME channel for different URLs', () => {
       const url1 = new URL('http://localhost:11434');
       const url2 = new URL('http://otherhost:11435');
-      const result1 = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, url1);
-      const result2 = strategy.getTaskChannel(ResourceType.LargeLanguageModel, false, url2);
+      const result1 = strategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        url1
+      );
+      const result2 = strategy.getTaskChannel(
+        ResourceType.LargeLanguageModel,
+        false,
+        url2
+      );
 
       expect(result1).toBe(result2);
     });
 
     it('should handle GenerativeAI resource type without conversion', () => {
-      const result = strategy.getTaskChannel(ResourceType.GenerativeAI, false, null);
+      const result = strategy.getTaskChannel(
+        ResourceType.GenerativeAI,
+        false,
+        null
+      );
       expect(result).toBe('GenerativeAI');
     });
 
     it('should NOT include URL for GenerativeAI when provided', () => {
       const url = new URL('http://localhost:3000');
-      const result = strategy.getTaskChannel(ResourceType.GenerativeAI, false, url);
+      const result = strategy.getTaskChannel(
+        ResourceType.GenerativeAI,
+        false,
+        url
+      );
       expect(result).toBe('GenerativeAI');
     });
   });

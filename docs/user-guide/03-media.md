@@ -20,15 +20,15 @@ Every generation comes with buttons. Which buttons you see depends on the type
 of media generated and whether the generation is stateful (can be re-rendered
 with tweaks):
 
-| Button | What it does |
-| ------ | ------------ |
-| 🔄️ **Retry** | Re-renders with the same prompt for a different result. |
-| ➖ **Decrease Guidance Scale** | Loosens how strictly the render follows your prompt. |
-| ➕ **Increase Guidance Scale** | Makes the render follow your prompt more strictly. |
-| **{ }** **Show Source** | Reveals the render's source JSON. You can paste it back as a prompt to customize the render. |
-| ❔ **Help** | Explains the buttons on that message. |
-| 📃 **Expand Prompt** | An LLM enriches your prompt first, then the render uses the expanded version. |
-| 🎲 **Randomize** | An LLM invents a fresh, unrelated prompt and renders that instead. |
+| Button                         | What it does                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| 🔄️ **Retry**                   | Re-renders with the same prompt for a different result.                                      |
+| ➖ **Decrease Guidance Scale** | Loosens how strictly the render follows your prompt.                                         |
+| ➕ **Increase Guidance Scale** | Makes the render follow your prompt more strictly.                                           |
+| **{ }** **Show Source**        | Reveals the render's source JSON. You can paste it back as a prompt to customize the render. |
+| ❔ **Help**                    | Explains the buttons on that message.                                                        |
+| 📃 **Expand Prompt**           | An LLM enriches your prompt first, then the render uses the expanded version.                |
+| 🎲 **Randomize**               | An LLM invents a fresh, unrelated prompt and renders that instead.                           |
 
 Depending on the generation type you may see fewer buttons:
 

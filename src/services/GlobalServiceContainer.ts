@@ -11,7 +11,10 @@ import { IParallelizationStrategy } from './parallelization/IParallelizationStra
 import { ITaskChannelPostProcessor } from './parallelization/ITaskChannelPostProcessor.js';
 import { NoOpTaskChannelPostProcessor } from './parallelization/NoOpTaskChannelPostProcessor.js';
 import { ParallelStrategy } from './parallelization/ParallelStrategy.js';
-import { CHILD_TASK_CHANNEL_SUFFIX, ResourceType } from './parallelization/ResourceType.js';
+import {
+  CHILD_TASK_CHANNEL_SUFFIX,
+  ResourceType,
+} from './parallelization/ResourceType.js';
 import { SerialStrategy } from './parallelization/SerialStrategy.js';
 import { ITaskQueue } from './tasks/ITaskQueue.js';
 import { TaskQueue } from './tasks/TaskQueue.js';
@@ -36,13 +39,19 @@ export class GlobalServiceContainer implements IGlobalServiceContainer {
     return new Logger(prefix);
   }
 
-  getTaskChannelPostProcessor(services: IBotServiceContainer, channelName: string): ITaskChannelPostProcessor {
-    if(channelName.startsWith(ResourceType.LargeLanguageModel)) {
+  getTaskChannelPostProcessor(
+    services: IBotServiceContainer,
+    channelName: string
+  ): ITaskChannelPostProcessor {
+    if (channelName.startsWith(ResourceType.LargeLanguageModel)) {
       return new LlmTaskChannelPostProcessor(services);
-    } else if(channelName.startsWith(ResourceType.Media)) {
+    } else if (channelName.startsWith(ResourceType.Media)) {
       return new ComfyUiTaskChannelPostProcessor(services);
-    } else if(channelName.startsWith(ResourceType.GenerativeAI)) {
-      return new GenerativeAiChannelPostProcessor(services, this.#getChannelHostname(channelName));
+    } else if (channelName.startsWith(ResourceType.GenerativeAI)) {
+      return new GenerativeAiChannelPostProcessor(
+        services,
+        this.#getChannelHostname(channelName)
+      );
     } else {
       return new NoOpTaskChannelPostProcessor();
     }
@@ -52,7 +61,7 @@ export class GlobalServiceContainer implements IGlobalServiceContainer {
     const parts: string[] = channelName.split('_');
     const lastPart: string = parts[parts.length - 1];
 
-    if(parts.length < 2 || lastPart === CHILD_TASK_CHANNEL_SUFFIX) {
+    if (parts.length < 2 || lastPart === CHILD_TASK_CHANNEL_SUFFIX) {
       return null;
     }
 
@@ -62,12 +71,14 @@ export class GlobalServiceContainer implements IGlobalServiceContainer {
   constructor(globalConfiguration: IGlobalConfiguration) {
     this.#globalConfiguration = globalConfiguration;
 
-    switch(this.#globalConfiguration.taskQueue.strategy) {
+    switch (this.#globalConfiguration.taskQueue.strategy) {
       case TaskQueueStrategy.Parallel:
         this.#parallelizationStrategy = new ParallelStrategy();
         break;
       default:
-        this.#parallelizationStrategy = new SerialStrategy(!this.#globalConfiguration.taskQueue.forceSerialAcrossHosts);
+        this.#parallelizationStrategy = new SerialStrategy(
+          !this.#globalConfiguration.taskQueue.forceSerialAcrossHosts
+        );
         break;
     }
 

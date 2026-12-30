@@ -1,16 +1,27 @@
 ﻿import { Prompt } from 'comfy-ui-client';
-import { Attachment, AttachmentBuilder, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+import {
+  Attachment,
+  AttachmentBuilder,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 
 import { BotInteraction } from '../../../../../enums/BotInteraction.js';
 import { IHttpExchange } from '../../../../../models/IHttpExchange.js';
 import { getRandomArrayEntry } from '../../../../../utilities/random-utilities.js';
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { TaskStatus } from '../../../../tasks/enums/TaskStatus.js';
 import { DiscordConstants } from '../../../chat/discord/enums/DiscordConstants.js';
 import { IReplyService } from '../../../chat/IReplyService.js';
 
-type DiscordReplyService = IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+>;
 
 import { MediaCollectionResponse } from '../extensions/MediaResponse.js';
 import { SerializableRenderRequest } from '../models/SerializableRenderRequest.js';
@@ -41,23 +52,31 @@ export class ComfyUiInteractionTask extends ComfyUiBaseTask {
     const inputRenderRequests = await this.#readRenderRequests();
     const outputRenderRequests: SerializableRenderRequest[] = [];
 
-    const workflows = inputRenderRequests.map(renderRequest => this.workflowService.workflows
-      .find(workflow => workflow.name === renderRequest.workflow))
-      .filter(workflow => workflow !== undefined);
+    const workflows = inputRenderRequests
+      .map((renderRequest) =>
+        this.workflowService.workflows.find(
+          (workflow) => workflow.name === renderRequest.workflow
+        )
+      )
+      .filter((workflow) => workflow !== undefined);
 
-    if(workflows.length === 0) {
+    if (workflows.length === 0) {
       // Some interactions do not require an existing SerializableRenderRequest.
       // If we've made it this far, assume the interaction creates a novel
       // piece of media and provide it a workflow and render request to work from.
-      const newMediaWorkflow = getRandomArrayEntry(this.workflowService.workflows.filter(x =>
-        x.type.startsWith('txt2')
-        && x.type !== SupportedFeature.Txt2Txt));
+      const newMediaWorkflow = getRandomArrayEntry(
+        this.workflowService.workflows.filter(
+          (x) =>
+            x.type.startsWith('txt2') && x.type !== SupportedFeature.Txt2Txt
+        )
+      );
 
-      if(newMediaWorkflow === null) {
+      if (newMediaWorkflow === null) {
         throw WorkflowNotFoundError;
       }
 
-      const newMediaRenderRequest = this.workflowService.getWorkflowDefaults(newMediaWorkflow);
+      const newMediaRenderRequest =
+        this.workflowService.getWorkflowDefaults(newMediaWorkflow);
       newMediaRenderRequest.workflow = newMediaWorkflow.name;
 
       workflows.push(newMediaWorkflow);
@@ -74,9 +93,16 @@ export class ComfyUiInteractionTask extends ComfyUiBaseTask {
         break;
       }
 
-      const mutator = this.#services.getWorkflowMutator(this.#interaction.customId as BotInteraction, workflow);
+      const mutator = this.#services.getWorkflowMutator(
+        this.#interaction.customId as BotInteraction,
+        workflow
+      );
 
-      const renderRequest = await mutator.mutate(inputRenderRequests[i], this.#interaction, workflow);
+      const renderRequest = await mutator.mutate(
+        inputRenderRequests[i],
+        this.#interaction,
+        workflow
+      );
 
       if (renderRequest === null) {
         continue;
@@ -86,7 +112,9 @@ export class ComfyUiInteractionTask extends ComfyUiBaseTask {
 
       // Some mutators can select a new workflow. TODO: This should probably be handled within the mutator.
       if (renderRequest.workflow !== workflow.name) {
-        const potentialWorkflow = this.workflowService.workflows.find(x => x.name === renderRequest.workflow);
+        const potentialWorkflow = this.workflowService.workflows.find(
+          (x) => x.name === renderRequest.workflow
+        );
 
         if (potentialWorkflow === undefined) {
           throw WorkflowNotFoundError;
@@ -98,14 +126,19 @@ export class ComfyUiInteractionTask extends ComfyUiBaseTask {
       // A state file written by an older bug can carry a base64 image for a
       // txt2 workflow, where it does nothing but bloat the state. Drop it so
       // it cannot propagate into new results.
-      if(mutatedWorkflow.type.startsWith('txt2')) {
+      if (mutatedWorkflow.type.startsWith('txt2')) {
         renderRequest.image = undefined;
       }
 
-      const prompt = this.workflowService.renderWorkflow(mutatedWorkflow, renderRequest);
+      const prompt = this.workflowService.renderWorkflow(
+        mutatedWorkflow,
+        renderRequest
+      );
 
       content = mutator.contentMessage;
-      additionalAttachments = additionalAttachments.concat(mutator.additionalAttachments);
+      additionalAttachments = additionalAttachments.concat(
+        mutator.additionalAttachments
+      );
 
       prompts.push(prompt);
       outputRenderRequests.push(renderRequest);
@@ -113,28 +146,45 @@ export class ComfyUiInteractionTask extends ComfyUiBaseTask {
     }
 
     const mediaCollectionResponse = await this.comfyUiClient.render(prompts);
-    const exchange: IHttpExchange<SerializableRenderRequest[], MediaCollectionResponse> = {
+    const exchange: IHttpExchange<
+      SerializableRenderRequest[],
+      MediaCollectionResponse
+    > = {
       request: outputRenderRequests,
-      response: mediaCollectionResponse
+      response: mediaCollectionResponse,
     };
 
-    if (additionalAttachments.length > DiscordConstants.MaxMediaAttachmentsPerMessage - 1) {
-      this.logger.warn('The maximum media attachment count has been exceeded:',
+    if (
+      additionalAttachments.length >
+      DiscordConstants.MaxMediaAttachmentsPerMessage - 1
+    ) {
+      this.logger.warn(
+        'The maximum media attachment count has been exceeded:',
         additionalAttachments.length,
-        DiscordConstants.MaxMediaAttachmentsPerMessage - 1);
+        DiscordConstants.MaxMediaAttachmentsPerMessage - 1
+      );
 
-      additionalAttachments.length = DiscordConstants.MaxMediaAttachmentsPerMessage - 1;
+      additionalAttachments.length =
+        DiscordConstants.MaxMediaAttachmentsPerMessage - 1;
     }
 
-    await this.comfyUiReplyService.reply(this.#interaction, {
-      content,
-      files: additionalAttachments
-    }, false, exchange);
+    await this.comfyUiReplyService.reply(
+      this.#interaction,
+      {
+        content,
+        files: additionalAttachments,
+      },
+      false,
+      exchange
+    );
   }
 
   async #readRenderRequests(): Promise<SerializableRenderRequest[]> {
     // Prefer the dedicated state JSON file attachment.
-    const stateAttachments = this.#replyService.getAttachmentsByName(this.#interaction, DiscordConstants.StateFileName);
+    const stateAttachments = this.#replyService.getAttachmentsByName(
+      this.#interaction,
+      DiscordConstants.StateFileName
+    );
 
     if (stateAttachments.length > 0) {
       const stateAttachment = stateAttachments[0];
@@ -143,15 +193,19 @@ export class ComfyUiInteractionTask extends ComfyUiBaseTask {
       const json = buffer.toString('utf-8');
       const parsed = JSON.parse(json) as SerializableRenderRequest[];
 
-      return parsed.map(item => SerializableRenderRequest.fromSerializableRenderRequest(item));
+      return parsed.map((item) =>
+        SerializableRenderRequest.fromSerializableRenderRequest(item)
+      );
     }
 
     // Legacy fallback: read SerializableRenderRequest from attachment descriptions.
-    const attachmentsWithRenderRequests = this.#replyService.getAttachments(this.#interaction)
-      .filter(attachment => attachment.description?.length || 0 > 0);
+    const attachmentsWithRenderRequests = this.#replyService
+      .getAttachments(this.#interaction)
+      .filter((attachment) => attachment.description?.length || 0 > 0);
 
-    return attachmentsWithRenderRequests
-      .map(attachment => SerializableRenderRequest.fromJson(attachment.description || ''));
+    return attachmentsWithRenderRequests.map((attachment) =>
+      SerializableRenderRequest.fromJson(attachment.description || '')
+    );
   }
 
   override async postProcess(): Promise<void> {

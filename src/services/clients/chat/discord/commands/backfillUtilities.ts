@@ -1,4 +1,8 @@
-import { Client as DiscordClient, GuildTextBasedChannel, Message as DiscordMessage } from 'discord.js';
+import {
+  Client as DiscordClient,
+  GuildTextBasedChannel,
+  Message as DiscordMessage,
+} from 'discord.js';
 
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
 import { IFeatureService } from '../../../../features/IFeatureService.js';
@@ -6,7 +10,10 @@ import { DiscordAttachmentService } from '../services/DiscordAttachmentService.j
 
 const attachmentService = new DiscordAttachmentService();
 
-export function collectBackfillChannels(client: DiscordClient, disallowedChannelIds: string[]): GuildTextBasedChannel[] {
+export function collectBackfillChannels(
+  client: DiscordClient,
+  disallowedChannelIds: string[]
+): GuildTextBasedChannel[] {
   const channels: GuildTextBasedChannel[] = [];
 
   for (const guild of client.guilds.cache.values()) {
@@ -30,7 +37,11 @@ export function collectBackfillChannels(client: DiscordClient, disallowedChannel
   return channels;
 }
 
-export function isBackfillParticipant(message: DiscordMessage, userId: string, botId: string): boolean {
+export function isBackfillParticipant(
+  message: DiscordMessage,
+  userId: string,
+  botId: string
+): boolean {
   if (message.author.id !== userId && message.author.id !== botId) {
     return false;
   }
@@ -42,10 +53,14 @@ export function isBackfillParticipant(message: DiscordMessage, userId: string, b
   return true;
 }
 
-export function isStorableMessage(message: DiscordMessage, featureService: IFeatureService): boolean {
+export function isStorableMessage(
+  message: DiscordMessage,
+  featureService: IFeatureService
+): boolean {
   const hasText = message.content.trim().length > 0;
-  const hasImages = featureService.hasFeature(SupportedFeature.Vision)
-    && attachmentService.getImageAttachments(message).length > 0;
+  const hasImages =
+    featureService.hasFeature(SupportedFeature.Vision) &&
+    attachmentService.getImageAttachments(message).length > 0;
 
   return hasText || hasImages;
 }

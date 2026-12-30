@@ -31,17 +31,14 @@ export class SerializableRenderRequest {
   keyScale: string | undefined;
   timeSignature: number | undefined;
 
-  constructor() {
-
-  }
+  constructor() {}
 
   refreshSeed(): void {
     this.seed = getRandomInt(0, maxSeed);
   }
 
   refreshDuration(): void {
-    if (this.durationMin !== undefined
-      && this.durationMax !== undefined) {
+    if (this.durationMin !== undefined && this.durationMax !== undefined) {
       this.duration = getRandomInt(this.durationMin, this.durationMax);
     }
   }
@@ -51,13 +48,18 @@ export class SerializableRenderRequest {
   }
 
   static fromJson(renderRequestJson: string): SerializableRenderRequest {
-    const requestObj = JSON.parse(renderRequestJson) as SerializableRenderRequest;
-    const request = SerializableRenderRequest.fromSerializableRenderRequest(requestObj);
+    const requestObj = JSON.parse(
+      renderRequestJson
+    ) as SerializableRenderRequest;
+    const request =
+      SerializableRenderRequest.fromSerializableRenderRequest(requestObj);
 
     return Object.assign(request, requestObj);
   }
 
-  static fromSerializableRenderRequest(request: SerializableRenderRequest): SerializableRenderRequest {
+  static fromSerializableRenderRequest(
+    request: SerializableRenderRequest
+  ): SerializableRenderRequest {
     const instancedRequest = new SerializableRenderRequest();
 
     instancedRequest.prompt = request.prompt;

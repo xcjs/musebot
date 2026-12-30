@@ -11,52 +11,78 @@
 // math_roll: roll dice notation (2d6+3, d20, ...).
 
 import { getRandomInt } from '../../../utilities/random-utilities.js';
-import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+import {
+  IAgentTool,
+  IToolContext,
+  IToolParameters,
+  IToolResult,
+} from './IAgentTool.js';
 
 // Draws a random number within a range provided by the model.
 export class MathRandomNumberTool implements IAgentTool {
   readonly name = 'math_random_number';
   readonly parallelSafe = true;
-  readonly description = 'Draw a random number between min and max. Returns an integer within the inclusive bounds by default; pass integer: false for a fractional value (bounds then cover [min, max)). Bounds may be given in either order.';
+  readonly description =
+    'Draw a random number between min and max. Returns an integer within the inclusive bounds by default; pass integer: false for a fractional value (bounds then cover [min, max)). Bounds may be given in either order.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       min: { type: 'number', description: 'One end of the range.' },
       max: { type: 'number', description: 'The other end of the range.' },
-      integer: { type: 'boolean', description: 'Optional. When true (the default) the result is an integer inclusive of both bounds; when false the result is fractional.' }
+      integer: {
+        type: 'boolean',
+        description:
+          'Optional. When true (the default) the result is an integer inclusive of both bounds; when false the result is fractional.',
+      },
     },
     required: ['min', 'max'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const min = this.#parseBound(input['min']);
     const max = this.#parseBound(input['max']);
 
     if (!Number.isFinite(min) || !Number.isFinite(max)) {
-      return Promise.resolve({ ok: false, content: 'The min and max parameters are required and must be finite numbers.' });
+      return Promise.resolve({
+        ok: false,
+        content:
+          'The min and max parameters are required and must be finite numbers.',
+      });
     }
 
     const low = Math.min(min, max);
     const high = Math.max(min, max);
 
     if (!Number.isFinite(high - low)) {
-      return Promise.resolve({ ok: false, content: `The range between ${low} and ${high} is too large to draw from; use closer bounds.` });
+      return Promise.resolve({
+        ok: false,
+        content: `The range between ${low} and ${high} is too large to draw from; use closer bounds.`,
+      });
     }
 
-    const integer = typeof input['integer'] === 'boolean' ? input['integer'] : true;
+    const integer =
+      typeof input['integer'] === 'boolean' ? input['integer'] : true;
 
     if (integer && Math.ceil(low) > Math.floor(high)) {
-      return Promise.resolve({ ok: false, content: `No integer exists between ${low} and ${high}; widen the bounds or pass integer: false for a fractional value.` });
+      return Promise.resolve({
+        ok: false,
+        content: `No integer exists between ${low} and ${high}; widen the bounds or pass integer: false for a fractional value.`,
+      });
     }
 
     const value = integer
       ? getRandomInt(low, high)
-      : (low === high ? low : low + Math.random() * (high - low));
+      : low === high
+        ? low
+        : low + Math.random() * (high - low);
 
     return Promise.resolve({
       ok: true,
-      content: `${integer ? 'Random integer' : 'Random number'} between ${low} and ${high}${integer ? ' (inclusive)' : ''}: ${value}`
+      content: `${integer ? 'Random integer' : 'Random number'} between ${low} and ${high}${integer ? ' (inclusive)' : ''}: ${value}`,
     });
   }
 
@@ -99,7 +125,7 @@ const MATH_FUNCTIONS: Record<string, (arg: number) => number> = {
     }
     return Math.sqrt(arg);
   },
-  tan: Math.tan
+  tan: Math.tan,
 };
 
 // Recursive-descent arithmetic parser: + - * / % ^, unary signs, parentheses,
@@ -117,7 +143,9 @@ class ExpressionParser {
     const value = this.#parseExpression();
     this.#skipSpaces();
     if (this.#pos < this.#text.length) {
-      throw new Error(`Unexpected character '${this.#text[this.#pos]}' at position ${this.#pos}.`);
+      throw new Error(
+        `Unexpected character '${this.#text[this.#pos]}' at position ${this.#pos}.`
+      );
     }
     return value;
   }
@@ -242,7 +270,9 @@ class ExpressionParser {
       this.#pos++;
       const arg = this.#parseExpression();
       if (this.#peek() !== ')') {
-        throw new Error(`Expected ')' after the argument to '${nameMatch[0]}'.`);
+        throw new Error(
+          `Expected ')' after the argument to '${nameMatch[0]}'.`
+        );
       }
       this.#pos++;
       return fn(arg);
@@ -266,33 +296,58 @@ const MAX_CALCULATE_LENGTH = 500;
 export class MathCalculateTool implements IAgentTool {
   readonly name = 'math_calculate';
   readonly parallelSafe = true;
-  readonly description = 'Evaluate an arithmetic expression safely. Supports + - * / % ^, parentheses, decimals, constants pi and e, and functions sqrt, abs, round, floor, ceil, sin, cos, tan, log (base 10), ln, exp.';
+  readonly description =
+    'Evaluate an arithmetic expression safely. Supports + - * / % ^, parentheses, decimals, constants pi and e, and functions sqrt, abs, round, floor, ceil, sin, cos, tan, log (base 10), ln, exp.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      expression: { type: 'string', description: 'The arithmetic expression to evaluate, e.g. "(2 + 3) * 4 / 2" or "sqrt(16) + 2^3".' }
+      expression: {
+        type: 'string',
+        description:
+          'The arithmetic expression to evaluate, e.g. "(2 + 3) * 4 / 2" or "sqrt(16) + 2^3".',
+      },
     },
     required: ['expression'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
-    const expression = (typeof input['expression'] === 'string' ? input['expression'] : '').trim();
+  execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
+    const expression = (
+      typeof input['expression'] === 'string' ? input['expression'] : ''
+    ).trim();
     if (expression.length === 0) {
-      return Promise.resolve({ ok: false, content: 'The expression parameter is required.' });
+      return Promise.resolve({
+        ok: false,
+        content: 'The expression parameter is required.',
+      });
     }
     if (expression.length > MAX_CALCULATE_LENGTH) {
-      return Promise.resolve({ ok: false, content: `The expression is too long (max ${MAX_CALCULATE_LENGTH} characters).` });
+      return Promise.resolve({
+        ok: false,
+        content: `The expression is too long (max ${MAX_CALCULATE_LENGTH} characters).`,
+      });
     }
 
     try {
       const value = new ExpressionParser(expression).parse();
       if (!Number.isFinite(value)) {
-        return Promise.resolve({ ok: false, content: 'The expression did not produce a finite number.' });
+        return Promise.resolve({
+          ok: false,
+          content: 'The expression did not produce a finite number.',
+        });
       }
-      return Promise.resolve({ ok: true, content: `${expression} = ${formatMathNumber(value)}` });
+      return Promise.resolve({
+        ok: true,
+        content: `${expression} = ${formatMathNumber(value)}`,
+      });
     } catch (error) {
-      return Promise.resolve({ ok: false, content: `Could not evaluate the expression: ${(error as Error).message}` });
+      return Promise.resolve({
+        ok: false,
+        content: `Could not evaluate the expression: ${(error as Error).message}`,
+      });
     }
   }
 }
@@ -300,7 +355,10 @@ export class MathCalculateTool implements IAgentTool {
 // Shared list parsing for math_random_choice and math_shuffle.
 function parseItemList(raw: unknown): { items: string[] } | { error: string } {
   if (!Array.isArray(raw)) {
-    return { error: 'The items parameter is required and must be an array of 1-100 strings.' };
+    return {
+      error:
+        'The items parameter is required and must be an array of 1-100 strings.',
+    };
   }
   if (raw.length === 0) {
     return { error: 'Provide at least one item.' };
@@ -311,11 +369,16 @@ function parseItemList(raw: unknown): { items: string[] } | { error: string } {
 
   const items: string[] = [];
   for (const entry of raw as unknown[]) {
-    const text = typeof entry === 'string'
-      ? entry.trim()
-      : (typeof entry === 'number' && Number.isFinite(entry) ? String(entry) : '');
+    const text =
+      typeof entry === 'string'
+        ? entry.trim()
+        : typeof entry === 'number' && Number.isFinite(entry)
+          ? String(entry)
+          : '';
     if (text.length === 0) {
-      return { error: 'Every item must be a non-empty string (or finite number).' };
+      return {
+        error: 'Every item must be a non-empty string (or finite number).',
+      };
     }
     items.push(text);
   }
@@ -338,43 +401,57 @@ function shuffledCopy(items: string[]): string[] {
 export class MathRandomChoiceTool implements IAgentTool {
   readonly name = 'math_random_choice';
   readonly parallelSafe = true;
-  readonly description = 'Pick one or more random items from a list (without replacement). Accepts strings or numbers.';
+  readonly description =
+    'Pick one or more random items from a list (without replacement). Accepts strings or numbers.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       items: {
         type: 'array',
         items: { type: 'string' },
-        description: 'The list of items to choose from (1-100 entries).'
+        description: 'The list of items to choose from (1-100 entries).',
       },
-      count: { type: 'number', description: 'How many items to pick (default 1, max 20 or the list length).' }
+      count: {
+        type: 'number',
+        description:
+          'How many items to pick (default 1, max 20 or the list length).',
+      },
     },
     required: ['items'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const parsed = parseItemList(input['items']);
     if ('error' in parsed) {
       return Promise.resolve({ ok: false, content: parsed.error });
     }
     const { items } = parsed;
 
-    const rawCount = input['count'] === undefined ? 1 : Math.floor(Number(input['count']));
+    const rawCount =
+      input['count'] === undefined ? 1 : Math.floor(Number(input['count']));
     const count = Number.isFinite(rawCount)
       ? Math.min(Math.max(rawCount, 1), Math.min(items.length, 20))
       : 1;
 
     if (count === 1) {
       const pick = items[getRandomInt(0, items.length - 1)];
-      return Promise.resolve({ ok: true, content: `Random choice from ${items.length} item(s): ${pick}` });
+      return Promise.resolve({
+        ok: true,
+        content: `Random choice from ${items.length} item(s): ${pick}`,
+      });
     }
 
     const chosen = shuffledCopy(items).slice(0, count);
-    const list = chosen.map((entry, index) => `${index + 1}. ${entry}`).join('\n');
+    const list = chosen
+      .map((entry, index) => `${index + 1}. ${entry}`)
+      .join('\n');
     return Promise.resolve({
       ok: true,
-      content: `Random choice of ${count} from ${items.length} item(s):\n${list}`
+      content: `Random choice of ${count} from ${items.length} item(s):\n${list}`,
     });
   }
 }
@@ -383,29 +460,38 @@ export class MathRandomChoiceTool implements IAgentTool {
 export class MathShuffleTool implements IAgentTool {
   readonly name = 'math_shuffle';
   readonly parallelSafe = true;
-  readonly description = 'Return a randomly shuffled copy of a list (strings or numbers).';
+  readonly description =
+    'Return a randomly shuffled copy of a list (strings or numbers).';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       items: {
         type: 'array',
         items: { type: 'string' },
-        description: 'The list of items to shuffle (1-100 entries).'
-      }
+        description: 'The list of items to shuffle (1-100 entries).',
+      },
     },
     required: ['items'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const parsed = parseItemList(input['items']);
     if ('error' in parsed) {
       return Promise.resolve({ ok: false, content: parsed.error });
     }
 
     const items = shuffledCopy(parsed.items);
-    const list = items.map((entry, index) => `${index + 1}. ${entry}`).join('\n');
-    return Promise.resolve({ ok: true, content: `Shuffled ${items.length} item(s):\n${list}` });
+    const list = items
+      .map((entry, index) => `${index + 1}. ${entry}`)
+      .join('\n');
+    return Promise.resolve({
+      ok: true,
+      content: `Shuffled ${items.length} item(s):\n${list}`,
+    });
   }
 }
 
@@ -423,13 +509,17 @@ const MAX_DICE_COUNT_PER_TERM = 100;
 const MAX_DICE_SIDES = 1000;
 const MAX_TOTAL_DICE = 100;
 
-function parseDiceExpression(raw: string): { terms: DiceTerm[]; normalized: string } | { error: string } {
+function parseDiceExpression(
+  raw: string
+): { terms: DiceTerm[]; normalized: string } | { error: string } {
   const normalized = raw.replace(/\s+/g, '').toLowerCase();
   if (normalized.length === 0) {
     return { error: 'The dice parameter is required (e.g. "2d6+3" or "d20").' };
   }
   if (normalized.length > MAX_DICE_EXPRESSION_LENGTH) {
-    return { error: `The dice expression is too long (max ${MAX_DICE_EXPRESSION_LENGTH} characters).` };
+    return {
+      error: `The dice expression is too long (max ${MAX_DICE_EXPRESSION_LENGTH} characters).`,
+    };
   }
 
   const terms: DiceTerm[] = [];
@@ -446,7 +536,9 @@ function parseDiceExpression(raw: string): { terms: DiceTerm[]; normalized: stri
     } else {
       const operator = normalized[position];
       if (operator !== '+' && operator !== '-') {
-        return { error: `Could not parse dice expression '${raw}': expected + or - between terms.` };
+        return {
+          error: `Could not parse dice expression '${raw}': expected + or - between terms.`,
+        };
       }
       sign = operator === '-' ? -1 : 1;
       position++;
@@ -457,15 +549,23 @@ function parseDiceExpression(raw: string): { terms: DiceTerm[]; normalized: stri
     if (diceMatch !== null) {
       const count = diceMatch[1] === '' ? 1 : Number(diceMatch[1]);
       const sides = Number(diceMatch[2]);
-      if (!Number.isInteger(count) || count < 1 || count > MAX_DICE_COUNT_PER_TERM) {
-        return { error: `Dice count per term must be 1-${MAX_DICE_COUNT_PER_TERM}.` };
+      if (
+        !Number.isInteger(count) ||
+        count < 1 ||
+        count > MAX_DICE_COUNT_PER_TERM
+      ) {
+        return {
+          error: `Dice count per term must be 1-${MAX_DICE_COUNT_PER_TERM}.`,
+        };
       }
       if (!Number.isInteger(sides) || sides < 1 || sides > MAX_DICE_SIDES) {
         return { error: `Dice sides must be 1-${MAX_DICE_SIDES}.` };
       }
       diceTotal += count;
       if (diceTotal > MAX_TOTAL_DICE) {
-        return { error: `At most ${MAX_TOTAL_DICE} dice may be rolled per call.` };
+        return {
+          error: `At most ${MAX_TOTAL_DICE} dice may be rolled per call.`,
+        };
       }
       terms.push({ kind: 'dice', sign, count, sides, value: 0 });
       position += diceMatch[0].length;
@@ -483,10 +583,12 @@ function parseDiceExpression(raw: string): { terms: DiceTerm[]; normalized: stri
       continue;
     }
 
-    return { error: `Could not parse dice expression '${raw}': expected terms like d20, 2d6+3, or 1d8-1.` };
+    return {
+      error: `Could not parse dice expression '${raw}': expected terms like d20, 2d6+3, or 1d8-1.`,
+    };
   }
 
-  if (!terms.some(term => term.kind === 'dice')) {
+  if (!terms.some((term) => term.kind === 'dice')) {
     return { error: 'Include at least one die term (like d20 or 2d6).' };
   }
 
@@ -497,17 +599,25 @@ function parseDiceExpression(raw: string): { terms: DiceTerm[]; normalized: stri
 export class MathRollTool implements IAgentTool {
   readonly name = 'math_roll';
   readonly parallelSafe = true;
-  readonly description = 'Roll dice using standard notation such as d20, 2d6+3, or 1d8-1+2d4. Supports up to 100 total dice per roll with 1-1000 sides.';
+  readonly description =
+    'Roll dice using standard notation such as d20, 2d6+3, or 1d8-1+2d4. Supports up to 100 total dice per roll with 1-1000 sides.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      dice: { type: 'string', description: 'Dice notation, e.g. "d20", "2d6+3", "4d6" (single die omits the count).' }
+      dice: {
+        type: 'string',
+        description:
+          'Dice notation, e.g. "d20", "2d6+3", "4d6" (single die omits the count).',
+      },
     },
     required: ['dice'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const raw = typeof input['dice'] === 'string' ? input['dice'].trim() : '';
     const parsed = parseDiceExpression(raw);
     if ('error' in parsed) {
@@ -530,14 +640,19 @@ export class MathRollTool implements IAgentTool {
         }
         const sum = rolls.reduce((acc, value) => acc + value, 0);
         contribution = term.sign * sum;
-        const body = rolls.length > 1 ? `(${rolls.join(' + ')})` : String(rolls[0]);
+        const body =
+          rolls.length > 1 ? `(${rolls.join(' + ')})` : String(rolls[0]);
         text = first
-          ? (term.sign < 0 ? `-${body}` : body)
+          ? term.sign < 0
+            ? `-${body}`
+            : body
           : `${term.sign < 0 ? '-' : '+'} ${body}`;
       } else {
         contribution = term.sign * term.value;
         text = first
-          ? (term.sign < 0 ? `-${term.value}` : String(term.value))
+          ? term.sign < 0
+            ? `-${term.value}`
+            : String(term.value)
           : `${term.sign < 0 ? '-' : '+'} ${term.value}`;
       }
 
@@ -547,10 +662,21 @@ export class MathRollTool implements IAgentTool {
     }
 
     const onlyTerm = terms.length === 1 ? terms[0] : null;
-    if (onlyTerm !== null && onlyTerm.kind === 'dice' && onlyTerm.count === 1 && onlyTerm.sign === 1) {
-      return Promise.resolve({ ok: true, content: `Rolled ${normalized}: ${total}` });
+    if (
+      onlyTerm !== null &&
+      onlyTerm.kind === 'dice' &&
+      onlyTerm.count === 1 &&
+      onlyTerm.sign === 1
+    ) {
+      return Promise.resolve({
+        ok: true,
+        content: `Rolled ${normalized}: ${total}`,
+      });
     }
 
-    return Promise.resolve({ ok: true, content: `Rolled ${normalized}: ${details.join(' ')} = ${total}` });
+    return Promise.resolve({
+      ok: true,
+      content: `Rolled ${normalized}: ${details.join(' ')} = ${total}`,
+    });
   }
 }

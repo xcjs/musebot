@@ -1,6 +1,9 @@
 ﻿import { AttachmentBuilder, ButtonInteraction } from 'discord.js';
 
-import { MAX_FILE_NAME_LENGTH, MAX_TEXT_LINE_LENGTH } from '../../../../../../constants/FileConstants.js';
+import {
+  MAX_FILE_NAME_LENGTH,
+  MAX_TEXT_LINE_LENGTH,
+} from '../../../../../../constants/FileConstants.js';
 import { BotInteraction } from '../../../../../../enums/BotInteraction.js';
 import { BufferEncoding } from '../../../../../../enums/BufferEncoding.js';
 import { IHttpExchange } from '../../../../../../models/IHttpExchange.js';
@@ -8,7 +11,7 @@ import { getRandomArrayEntry } from '../../../../../../utilities/random-utilitie
 import { wrapText } from '../../../../../../utilities/string-utilities.js';
 import { IConfigurationService } from '../../../../../environment-settings/IConfigurationService.js';
 import { SupportedFeature } from '../../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../IBotServiceContainer.js';
 import { ITaskQueue } from '../../../../../tasks/ITaskQueue.js';
 import { BaseTask } from '../../../../../tasks/models/BaseTask.js';
 import { LLM_TEMPERATURE_MAX } from '../../../../llm/constants/LlmConstants.js';
@@ -27,7 +30,7 @@ export class RandomPromptMutator implements IWorkflowMutator {
     return [
       SupportedFeature.Txt2Audio,
       SupportedFeature.Txt2Img,
-      SupportedFeature.Txt2Vid
+      SupportedFeature.Txt2Vid,
     ];
   }
 
@@ -54,17 +57,21 @@ export class RandomPromptMutator implements IWorkflowMutator {
     this.#taskQueue = services.taskQueue;
   }
 
-  async mutate(renderRequest: SerializableRenderRequest,
+  async mutate(
+    renderRequest: SerializableRenderRequest,
     interaction: ButtonInteraction,
-    workflow: IWorkflow): Promise<SerializableRenderRequest> {
-    const mutatedRequest = SerializableRenderRequest.fromSerializableRenderRequest(renderRequest);
+    workflow: IWorkflow
+  ): Promise<SerializableRenderRequest> {
+    const mutatedRequest =
+      SerializableRenderRequest.fromSerializableRenderRequest(renderRequest);
     mutatedRequest.workflow = workflow.name;
     mutatedRequest.prompt = (await this.#getRandomPrompt()).trim();
 
     mutatedRequest.refreshSeed();
     mutatedRequest.refreshDuration();
 
-    this.#contentMessage = `Two AIs whisper to each other over the the ancient \`TCP/IP\` protocol.` +
+    this.#contentMessage =
+      `Two AIs whisper to each other over the the ancient \`TCP/IP\` protocol.` +
       // eslint-disable-next-line @typescript-eslint/no-base-to-string
       ` They present ${interaction.member?.user.toString() || 'you'} with this.`;
 
@@ -73,13 +80,20 @@ export class RandomPromptMutator implements IWorkflowMutator {
 
   async #getRandomPrompt(): Promise<string> {
     return new Promise((resolve, reject) => {
-      const prompt = getRandomArrayEntry(this.#configurationService.randomPrompts) || '';
-      const task = this.#services.getLlmGenerateTask(prompt, LLM_TEMPERATURE_MAX);
+      const prompt =
+        getRandomArrayEntry(this.#configurationService.randomPrompts) || '';
+      const task = this.#services.getLlmGenerateTask(
+        prompt,
+        LLM_TEMPERATURE_MAX
+      );
       task.isChild = true;
 
-      const callback = (payload: IHttpExchange<ILlmRequest, LlmGenerateResult>): void => {
+      const callback = (
+        payload: IHttpExchange<ILlmRequest, LlmGenerateResult>
+      ): void => {
         this.additionalAttachments.push(
-          this.#packageExpandedPromptAsMarkdown(payload.response.content));
+          this.#packageExpandedPromptAsMarkdown(payload.response.content)
+        );
 
         resolve(payload.response.content);
       };
@@ -91,11 +105,13 @@ export class RandomPromptMutator implements IWorkflowMutator {
   }
 
   #packageExpandedPromptAsMarkdown(prompt: string): AttachmentBuilder {
-    const promptBuffer = Buffer.from(wrapText(prompt, MAX_TEXT_LINE_LENGTH).trim(),
-      BufferEncoding.UTF8);
+    const promptBuffer = Buffer.from(
+      wrapText(prompt, MAX_TEXT_LINE_LENGTH).trim(),
+      BufferEncoding.UTF8
+    );
 
     return new AttachmentBuilder(promptBuffer, {
-      name: `${prompt.substring(0, MAX_FILE_NAME_LENGTH)}.md`
+      name: `${prompt.substring(0, MAX_FILE_NAME_LENGTH)}.md`,
     });
   }
 }

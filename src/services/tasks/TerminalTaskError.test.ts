@@ -1,6 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { isUnknownMessageError,TerminalTaskError } from './TerminalTaskError.js';
+import {
+  isUnknownMessageError,
+  TerminalTaskError,
+} from './TerminalTaskError.js';
 
 describe('TerminalTaskError', () => {
   it('is an Error with a TerminalTaskError name', (): void => {
@@ -29,7 +32,9 @@ describe('isUnknownMessageError()', () => {
   it('rejects errors without the Unknown Message code', (): void => {
     expect(isUnknownMessageError(new Error('other'))).toBe(false);
 
-    const wrongCode = Object.assign(new Error('Missing Permissions'), { code: 50013 });
+    const wrongCode = Object.assign(new Error('Missing Permissions'), {
+      code: 50013,
+    });
 
     expect(isUnknownMessageError(wrongCode)).toBe(false);
   });

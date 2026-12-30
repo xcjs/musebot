@@ -66,7 +66,9 @@ export interface MockGlobalContainer extends IGlobalServiceContainer {
 /**
  * Creates a minimal mock global service container for testing TaskQueue and other IGlobalServiceContainer consumers.
  */
-export function createMockGlobalContainer(config?: MockServiceContainerConfig): MockGlobalContainer {
+export function createMockGlobalContainer(
+  config?: MockServiceContainerConfig
+): MockGlobalContainer {
   const logger = config?.logger ?? createMockLogger();
   const postProcessor = config?.postProcessor ?? createMockPostProcessor();
 
@@ -76,8 +78,8 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
         numAttempts: 3,
         retryDelayMs: 100,
         strategy: TaskQueueStrategy.Serial,
-        forceSerialAcrossHosts: false
-      }
+        forceSerialAcrossHosts: false,
+      },
     },
     configurationService: {
       packageName: 'musebot',
@@ -132,7 +134,7 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
       agentWriteToolRoleIds: [],
       agentExcludedTools: [],
       applicationName: 'Musebot',
-      isProduction: false
+      isProduction: false,
     },
     taskQueue: null as never,
     parallelizationStrategy: {
@@ -140,7 +142,9 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
     },
 
     getLogger: jest.fn(() => logger),
-    getTaskChannelPostProcessor: jest.fn((_services, _channelName) => postProcessor),
+    getTaskChannelPostProcessor: jest.fn(
+      (_services, _channelName) => postProcessor
+    ),
 
     // Expose mocks for test access
     _logger: logger,
@@ -152,7 +156,9 @@ export function createMockGlobalContainer(config?: MockServiceContainerConfig): 
  * Creates a minimal mock service container for testing task-related classes.
  * This provides only the services needed by BaseTask, TaskQueue, and TaskChannel.
  */
-export function createMockServiceContainer(config?: MockServiceContainerConfig): MockContainer {
+export function createMockServiceContainer(
+  config?: MockServiceContainerConfig
+): MockContainer {
   const logger = config?.logger ?? createMockLogger();
   const postProcessor = config?.postProcessor ?? createMockPostProcessor();
   const configurationService = config?.configurationService ?? {
@@ -208,7 +214,7 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     agentWriteToolRoleIds: [],
     agentExcludedTools: [],
     applicationName: 'Musebot',
-    isProduction: false
+    isProduction: false,
   };
   const parallelizationStrategy = {
     getTaskChannel: () => 'test_channel',
@@ -259,7 +265,10 @@ export function createMockServiceContainer(config?: MockServiceContainerConfig):
     getWorkflowMutator: () => null as never,
     getReplyService: () => null as never,
 
-    agentMediaStore: new AgentMediaStore(configurationService as unknown as IConfigurationService, logger),
+    agentMediaStore: new AgentMediaStore(
+      configurationService as unknown as IConfigurationService,
+      logger
+    ),
 
     // Expose mocks for test access
     workflowService: null as never,

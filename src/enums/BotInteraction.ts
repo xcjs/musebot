@@ -18,5 +18,5 @@ export enum BotInteraction {
   Help = 'help',
   Randomize = 'randomize',
   Retry = 'retry',
-  ShowSource = 'showSource'
+  ShowSource = 'showSource',
 }

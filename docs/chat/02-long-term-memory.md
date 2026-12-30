@@ -66,10 +66,10 @@ To enable LTM, add the `embeddingModel` field to the `llm` block in your
         "models": ["gemma4:12b"],
         "systemPrompt": "You are a helpful assistant.",
         "streamsResponse": false,
-        "embeddingModel": "nomic-embed-text"
-      }
-    }
-  ]
+        "embeddingModel": "nomic-embed-text",
+      },
+    },
+  ],
 }
 ```
 
@@ -80,10 +80,10 @@ The optional `topK` field controls how many memories are retrieved per request:
         "topK": 5
 ```
 
-| Field | Required | Type | Default | Description |
-| --- | --- | --- | --- | --- |
-| `llm.embeddingModel` | No | `String` | *(unset)* | Embedding model name. Presence enables LTM. |
-| `llm.topK` | No | `Integer` | `5` | Number of similar memories to retrieve per request. |
+| Field                | Required | Type      | Default   | Description                                         |
+| -------------------- | -------- | --------- | --------- | --------------------------------------------------- |
+| `llm.embeddingModel` | No       | `String`  | _(unset)_ | Embedding model name. Presence enables LTM.         |
+| `llm.topK`           | No       | `Integer` | `5`       | Number of similar memories to retrieve per request. |
 
 When `llm.embeddingModel` is omitted, LTM is fully disabled and no
 database is created.
@@ -118,13 +118,13 @@ converse, even in channels where the bot doesn't respond.
 When a message contains image attachments or web links, Musebot interprets the
 content before storing it:
 
-* **Image attachments** — If the [Vision](01-llm.md#vision) feature is
+- **Image attachments** — If the [Vision](01-llm.md#vision) feature is
   enabled, each image is sent to the vision-capable model and a text
   description (the "interpretation") is generated and stored as part of the
   `LlmChatMessage`'s `attachments` array. Image-only messages (no text body)
   are eligible for storage only when Vision is enabled; without Vision, they
   are skipped.
-* **Web link attachments** — URLs in the message text are fetched and their
+- **Web link attachments** — URLs in the message text are fetched and their
   readable content is extracted via [Readability](https://github.com/mozilla/readability).
   The extracted text is stored as a `web` attachment on the `LlmChatMessage`.
   This works with any chat model — no vision capability is required.

@@ -6,7 +6,10 @@
 // (AgentLoopTask), which render it through the streaming reply service.
 import { DiscordConstants } from '../enums/DiscordConstants.js';
 
-export function renderReasoningView(reasoning: string, maxReasoningViewLines: number): string {
+export function renderReasoningView(
+  reasoning: string,
+  maxReasoningViewLines: number
+): string {
   const reasoningLabel = '🤔 *Thinking…*';
   // Reasoning must survive alongside the eventual answer, so hold a small
   // margin under Discord's message character limit.
@@ -24,7 +27,11 @@ export function renderReasoningView(reasoning: string, maxReasoningViewLines: nu
   // the message end.
   let budget = maxReasoningViewChars - reasoningLabel.length - 18;
 
-  for (let i = lines.length - 1; i >= 0 && budget > 0 && tailLines.length < maxReasoningViewLines; i -= 1) {
+  for (
+    let i = lines.length - 1;
+    i >= 0 && budget > 0 && tailLines.length < maxReasoningViewLines;
+    i -= 1
+  ) {
     const line = lines[i].length > 600 ? lines[i].slice(-600) : lines[i];
 
     // Blank lines (including the one a trailing newline leaves behind)
@@ -52,7 +59,10 @@ export function renderReasoningView(reasoning: string, maxReasoningViewLines: nu
   // Lock the view height: pad blank rows above the tail when reasoning is
   // shorter than the configured line count, so the box never resizes
   // mid-stream.
-  const paddingRows = Math.min(Math.max(0, maxReasoningViewLines - tailLines.length), budget);
+  const paddingRows = Math.min(
+    Math.max(0, maxReasoningViewLines - tailLines.length),
+    budget
+  );
   const body: string[] = [];
 
   for (let i = 0; i < paddingRows; i += 1) {

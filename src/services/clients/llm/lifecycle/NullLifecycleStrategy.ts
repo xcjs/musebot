@@ -12,7 +12,10 @@ export class NullLifecycleStrategy implements ILlmLifecycleStrategy {
   constructor(host: ILlmHost, model: string, logger: ILogger) {
     this.#model = model;
     this.#logger = logger;
-    this.#modelsCatalog = new ModelsCatalog(`${host.url.href.replace(/\/$/, '')}/models`, host.token);
+    this.#modelsCatalog = new ModelsCatalog(
+      `${host.url.href.replace(/\/$/, '')}/models`,
+      host.token
+    );
   }
 
   async free(): Promise<boolean> {
@@ -31,12 +34,18 @@ export class NullLifecycleStrategy implements ILlmLifecycleStrategy {
     try {
       return await this.#modelsCatalog.getContextWindow(this.#model);
     } catch (error) {
-      this.#logger.warn('Failed to read the context window from the models catalog:', error);
+      this.#logger.warn(
+        'Failed to read the context window from the models catalog:',
+        error
+      );
       return null;
     }
   }
 
-  async hasInputModality(model: string, modality: LlmModality): Promise<boolean> {
+  async hasInputModality(
+    model: string,
+    modality: LlmModality
+  ): Promise<boolean> {
     const modalities = await this.#readInputModalities(model);
 
     return modalities?.includes(modality) ?? false;
@@ -46,7 +55,10 @@ export class NullLifecycleStrategy implements ILlmLifecycleStrategy {
     try {
       return await this.#modelsCatalog.inputModalities(model);
     } catch (error) {
-      this.#logger.warn('Failed to read the input modalities from the models catalog:', error);
+      this.#logger.warn(
+        'Failed to read the input modalities from the models catalog:',
+        error
+      );
       return null;
     }
   }

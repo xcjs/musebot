@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { TaskQueueStrategy } from '../../../../../enums/TaskQueueStrategy.js';
 import type { IConfigurationService } from '../../../../environment-settings/IConfigurationService.js';
@@ -23,13 +30,17 @@ function createMockLogger(): jest.Mocked<ILogger> {
   };
 }
 
-function createMockFeatureService(hasTxt2Txt: boolean): jest.Mocked<IFeatureService> {
+function createMockFeatureService(
+  hasTxt2Txt: boolean
+): jest.Mocked<IFeatureService> {
   return {
     hasFeature: jest.fn(() => hasTxt2Txt),
   } as unknown as jest.Mocked<IFeatureService>;
 }
 
-function createMockComfyUiClient(freeResult: boolean): jest.Mocked<ComfyUiClient> {
+function createMockComfyUiClient(
+  freeResult: boolean
+): jest.Mocked<ComfyUiClient> {
   return {
     host: new URL('http://localhost:8188'),
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(freeResult),
@@ -38,15 +49,23 @@ function createMockComfyUiClient(freeResult: boolean): jest.Mocked<ComfyUiClient
   } as unknown as jest.Mocked<ComfyUiClient>;
 }
 
-function createMockLlmClient(): { host: URL; free: jest.MockedFunction<() => Promise<boolean>>; waitForModelUnload: jest.MockedFunction<() => Promise<boolean>> } {
+function createMockLlmClient(): {
+  host: URL;
+  free: jest.MockedFunction<() => Promise<boolean>>;
+  waitForModelUnload: jest.MockedFunction<() => Promise<boolean>>;
+} {
   return {
     host: new URL('http://127.0.0.1:11434'),
     free: jest.fn<() => Promise<boolean>>().mockResolvedValue(true),
-    waitForModelUnload: jest.fn<() => Promise<boolean>>().mockResolvedValue(true)
+    waitForModelUnload: jest
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValue(true),
   };
 }
 
-function createMockTaskQueue(isChannelActive: (channelName: string) => boolean = (): boolean => false): ITaskQueue {
+function createMockTaskQueue(
+  isChannelActive: (channelName: string) => boolean = (): boolean => false
+): ITaskQueue {
   return {
     isActive: false,
     isChannelActive: jest.fn(isChannelActive),
@@ -71,10 +90,18 @@ function createMockServices(
   logger: jest.Mocked<ILogger>,
   featureService: jest.Mocked<IFeatureService>,
   comfyUiClient: jest.Mocked<ComfyUiClient>,
-  llmClient: { host: URL; free: jest.MockedFunction<() => Promise<boolean>>; waitForModelUnload: jest.MockedFunction<() => Promise<boolean>> },
+  llmClient: {
+    host: URL;
+    free: jest.MockedFunction<() => Promise<boolean>>;
+    waitForModelUnload: jest.MockedFunction<() => Promise<boolean>>;
+  },
   workflowService: jest.Mocked<IWorkflowService>,
   taskQueue: ITaskQueue,
-  getTaskChannel?: (resourceType: unknown, isChild: boolean, resourceUrl: URL | null) => string
+  getTaskChannel?: (
+    resourceType: unknown,
+    isChild: boolean,
+    resourceUrl: URL | null
+  ) => string
 ): IBotServiceContainer {
   return {
     configurationService: config,
@@ -89,14 +116,23 @@ function createMockServices(
     webContentService: null as never,
     llmHostFlavorRegistry: null as never,
     parallelizationStrategy: {
-      getTaskChannel: jest.fn(getTaskChannel ?? ((
-        _resourceType: unknown,
-        isChild: boolean,
-        resourceUrl: URL | null
-      ): string => resourceUrl === null ? 'test' : (isChild ? `child_${resourceUrl.host}` : resourceUrl.host))),
+      getTaskChannel: jest.fn(
+        getTaskChannel ??
+          ((
+            _resourceType: unknown,
+            isChild: boolean,
+            resourceUrl: URL | null
+          ): string =>
+            resourceUrl === null
+              ? 'test'
+              : isChild
+                ? `child_${resourceUrl.host}`
+                : resourceUrl.host)
+      ),
     } as unknown as IParallelizationStrategy,
     getLogger: jest.fn(() => logger),
-    getTaskChannelPostProcessor: (() => null as never) as unknown as () => ITaskChannelPostProcessor,
+    getTaskChannelPostProcessor: (() =>
+      null as never) as unknown as () => ITaskChannelPostProcessor,
     getContextMessageFactory: () => null as never,
     getContextService: () => null as never,
     getContextCompressionService: () => null as never,
@@ -117,12 +153,17 @@ function createMockServices(
     llmReplyService: null as never,
     llmStreamingReplyService: null as never,
     actionRowBuilderFactory: null as never,
-    getChatMessageFilters: () => [], getInputChatMessageFilters: () => [],
-    getChatMessageFactory: () => null as never, getLlmChatMessageFactory: () => null as never, getMemoryService: () => null as never,
+    getChatMessageFilters: () => [],
+    getInputChatMessageFilters: () => [],
+    getChatMessageFactory: () => null as never,
+    getLlmChatMessageFactory: () => null as never,
+    getMemoryService: () => null as never,
   };
 }
 
-function createMockConfig(overrides: Partial<IConfigurationService> = {}): IConfigurationService {
+function createMockConfig(
+  overrides: Partial<IConfigurationService> = {}
+): IConfigurationService {
   return {
     taskQueueStrategy: TaskQueueStrategy.Serial,
     maxTaskAttempts: 3,
@@ -135,7 +176,11 @@ describe('ComfyUiBaseTask', () => {
   let mockConfig: IConfigurationService;
   let mockFeatureService: jest.Mocked<IFeatureService>;
   let mockComfyUiClient: jest.Mocked<ComfyUiClient>;
-  let mockLlmClient: { host: URL; free: jest.MockedFunction<() => Promise<boolean>>; waitForModelUnload: jest.MockedFunction<() => Promise<boolean>> };
+  let mockLlmClient: {
+    host: URL;
+    free: jest.MockedFunction<() => Promise<boolean>>;
+    waitForModelUnload: jest.MockedFunction<() => Promise<boolean>>;
+  };
   let mockWorkflowService: jest.Mocked<IWorkflowService>;
   let mockTaskQueue: ITaskQueue;
   let task: TestableComfyUiTask;
@@ -149,9 +194,17 @@ describe('ComfyUiBaseTask', () => {
     mockWorkflowService = createMockWorkflowService();
     mockTaskQueue = createMockTaskQueue();
 
-    task = new TestableComfyUiTask(createMockServices(
-      mockConfig, mockLogger, mockFeatureService, mockComfyUiClient, mockLlmClient, mockWorkflowService, mockTaskQueue
-    ));
+    task = new TestableComfyUiTask(
+      createMockServices(
+        mockConfig,
+        mockLogger,
+        mockFeatureService,
+        mockComfyUiClient,
+        mockLlmClient,
+        mockWorkflowService,
+        mockTaskQueue
+      )
+    );
   });
 
   afterEach((): void => {
@@ -159,21 +212,36 @@ describe('ComfyUiBaseTask', () => {
   });
 
   describe('preProcess()', () => {
-    it('should not unload the LLM model when the LLM channel is idle', async (): Promise<void> => {
+    it('should unload the LLM model when the LLM channel is idle', async (): Promise<void> => {
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
       expect(mockLlmClient.free).not.toHaveBeenCalled();
-      expect(mockTaskQueue.isChannelActive).toHaveBeenCalledWith('127.0.0.1:11434');
-      expect(mockTaskQueue.isChannelActive).toHaveBeenCalledWith('child_127.0.0.1:11434');
+      expect(mockTaskQueue.isChannelActive).toHaveBeenCalledWith(
+        '127.0.0.1:11434'
+      );
+      expect(mockTaskQueue.isChannelActive).toHaveBeenCalledWith(
+        'child_127.0.0.1:11434'
+      );
     });
 
-    it('should wait for a streaming LLM response to finish instead of unloading the model', async (): Promise<void> => {
+    it('should wait for a streaming LLM response to finish before unloading the model', async (): Promise<void> => {
       let busyChecks = 0;
-      mockTaskQueue = createMockTaskQueue((channelName: string): boolean => channelName === '127.0.0.1:11434' && ++busyChecks <= 1);
-      task = new TestableComfyUiTask(createMockServices(
-        mockConfig, mockLogger, mockFeatureService, mockComfyUiClient, mockLlmClient, mockWorkflowService, mockTaskQueue
-      ));
+      mockTaskQueue = createMockTaskQueue(
+        (channelName: string): boolean =>
+          channelName === '127.0.0.1:11434' && ++busyChecks <= 1
+      );
+      task = new TestableComfyUiTask(
+        createMockServices(
+          mockConfig,
+          mockLogger,
+          mockFeatureService,
+          mockComfyUiClient,
+          mockLlmClient,
+          mockWorkflowService,
+          mockTaskQueue
+        )
+      );
 
       await task.preProcess();
 
@@ -181,40 +249,77 @@ describe('ComfyUiBaseTask', () => {
       expect(mockLlmClient.free).not.toHaveBeenCalled();
     });
 
-    it('should not wait when the LLM channel is the same as this task channel (forceSerialAcrossHosts)', async (): Promise<void> => {
+    it('should not wait or free when the LLM channel is the same as this task channel (forceSerialAcrossHosts)', async (): Promise<void> => {
       mockTaskQueue = createMockTaskQueue((): boolean => true);
-      task = new TestableComfyUiTask(createMockServices(
-        mockConfig, mockLogger, mockFeatureService, mockComfyUiClient, mockLlmClient, mockWorkflowService, mockTaskQueue,
-        (): string => 'test'
-      ));
+      task = new TestableComfyUiTask(
+        createMockServices(
+          mockConfig,
+          mockLogger,
+          mockFeatureService,
+          mockComfyUiClient,
+          mockLlmClient,
+          mockWorkflowService,
+          mockTaskQueue,
+          (): string => 'test'
+        )
+      );
 
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockTaskQueue.isChannelActive).not.toHaveBeenCalled();
     });
 
+    it('should not free the LLM model during preProcess', async (): Promise<void> => {
+      mockLlmClient.free.mockResolvedValue(false);
+
+      await task.preProcess();
+
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
+    });
+
     it('should not check the LLM channel when not in serial mode', async (): Promise<void> => {
-      const parallelConfig = createMockConfig({ taskQueueStrategy: TaskQueueStrategy.Parallel });
-      task = new TestableComfyUiTask(createMockServices(
-        parallelConfig, mockLogger, mockFeatureService, mockComfyUiClient, mockLlmClient, mockWorkflowService, mockTaskQueue
-      ));
+      const parallelConfig = createMockConfig({
+        taskQueueStrategy: TaskQueueStrategy.Parallel,
+      });
+      task = new TestableComfyUiTask(
+        createMockServices(
+          parallelConfig,
+          mockLogger,
+          mockFeatureService,
+          mockComfyUiClient,
+          mockLlmClient,
+          mockWorkflowService,
+          mockTaskQueue
+        )
+      );
 
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockTaskQueue.isChannelActive).not.toHaveBeenCalled();
     });
 
     it('should not check the LLM channel when Txt2Txt feature is unavailable', async (): Promise<void> => {
       const noTxt2Txt = createMockFeatureService(false);
-      task = new TestableComfyUiTask(createMockServices(
-        mockConfig, mockLogger, noTxt2Txt, mockComfyUiClient, mockLlmClient, mockWorkflowService, mockTaskQueue
-      ));
+      task = new TestableComfyUiTask(
+        createMockServices(
+          mockConfig,
+          mockLogger,
+          noTxt2Txt,
+          mockComfyUiClient,
+          mockLlmClient,
+          mockWorkflowService,
+          mockTaskQueue
+        )
+      );
 
       await task.preProcess();
 
       expect(mockLlmClient.waitForModelUnload).not.toHaveBeenCalled();
+      expect(mockLlmClient.free).not.toHaveBeenCalled();
       expect(mockTaskQueue.isChannelActive).not.toHaveBeenCalled();
     });
   });

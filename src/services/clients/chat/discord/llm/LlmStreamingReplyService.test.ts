@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import { Message } from 'discord.js';
 
 import type { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
@@ -6,15 +13,24 @@ import type { ILogger } from '../../../../ILogger.js';
 import type { IChatMessageFactory } from '../../IChatMessageFactory.js';
 import { LlmStreamingReplyService } from './LlmStreamingReplyService.js';
 
-type UpdateMock = jest.Mock<(message: Message, messages: Message[], chatMessages: unknown[]) => Promise<Message[]>>;
+type UpdateMock = jest.Mock<
+  (
+    message: Message,
+    messages: Message[],
+    chatMessages: unknown[]
+  ) => Promise<Message[]>
+>;
 
-function createMockServices(logger: jest.Mocked<ILogger>, update: UpdateMock): IBotServiceContainer {
+function createMockServices(
+  logger: jest.Mocked<ILogger>,
+  update: UpdateMock
+): IBotServiceContainer {
   return {
     getLogger: () => logger,
     getChatMessageFilters: () => [],
     getChatMessageFactory: (): IChatMessageFactory<Message> => ({
       updateMessages: update,
-      createMessages: (): Promise<Message[]> => Promise.resolve<Message[]>([])
+      createMessages: (): Promise<Message[]> => Promise.resolve<Message[]>([]),
     }),
   } as unknown as IBotServiceContainer;
 }
@@ -53,8 +69,12 @@ describe('LlmStreamingReplyService', (): void => {
     await service.reply(message, 'hello ', false);
     await service.reply(message, 'world', true);
 
-    expect(update.mock.calls[0][2]).toEqual([{ content: 'hello ', attachments: [] }]);
-    expect(update.mock.calls[1][2]).toEqual([{ content: 'hello world', attachments: [] }]);
+    expect(update.mock.calls[0][2]).toEqual([
+      { content: 'hello ', attachments: [] },
+    ]);
+    expect(update.mock.calls[1][2]).toEqual([
+      { content: 'hello world', attachments: [] },
+    ]);
   });
 
   it('splits oversized reasoning views across the message chain', async (): Promise<void> => {
@@ -62,13 +82,18 @@ describe('LlmStreamingReplyService', (): void => {
 
     await service.showReasoning(message, view);
 
-    const chatMessages = update.mock.calls[0][2] as Array<{ content: string; attachments: unknown[] }>;
+    const chatMessages = update.mock.calls[0][2] as Array<{
+      content: string;
+      attachments: unknown[];
+    }>;
     expect(chatMessages.length).toBeGreaterThan(1);
     for (const chatMessage of chatMessages) {
       expect(chatMessage.content.length).toBeLessThanOrEqual(2000);
       expect(chatMessage.content.length).toBeGreaterThan(0);
     }
-    const joined = chatMessages.map(chatMessage => chatMessage.content).join(' ');
+    const joined = chatMessages
+      .map((chatMessage) => chatMessage.content)
+      .join(' ');
     expect(joined.match(/line/g)?.length).toBe(600);
   });
 
@@ -77,9 +102,31 @@ describe('LlmStreamingReplyService', (): void => {
 
     await service.showStatus(message, status);
 
-    const chatMessages = update.mock.calls[0][2] as Array<{ content: string; attachments: unknown[] }>;
+    const chatMessages = update.mock.calls[0][2] as Array<{
+      content: string;
+      attachments: unknown[];
+    }>;
     expect(chatMessages.length).toBe(1);
     expect(chatMessages[0]?.content.length).toBeLessThanOrEqual(2000);
+  });
+
+  it('clearStatus() deletes a status-only tail', async (): Promise<void> => {
+    await service.showStatus(message, 'Thinking...');
+
+    await service.clearStatus(message);
+
+    expect(update.mock.calls[1][2]).toEqual([]);
+  });
+
+  it('clearStatus() restores accumulated answer content into the tail', async (): Promise<void> => {
+    await service.reply(message, 'Existing answer.', false);
+    await service.showStatus(message, 'Thinking...');
+
+    await service.clearStatus(message);
+
+    expect(update.mock.calls[2][2]).toEqual([
+      { content: 'Existing answer.', attachments: [] },
+    ]);
   });
 
   it('resetAccumulation() drops accumulated content but keeps the reply targets', async (): Promise<void> => {
@@ -94,7 +141,9 @@ describe('LlmStreamingReplyService', (): void => {
     // The same message array is reused as the edit target...
     expect(freshReplies).toBe(keptReplies);
     // ...but the next flush starts from empty accumulation.
-    expect(update.mock.calls[2][2]).toEqual([{ content: 'fresh answer', attachments: [] }]);
+    expect(update.mock.calls[2][2]).toEqual([
+      { content: 'fresh answer', attachments: [] },
+    ]);
   });
 
   it('beginTurn() separates appended turns with a paragraph break', async (): Promise<void> => {
@@ -104,7 +153,7 @@ describe('LlmStreamingReplyService', (): void => {
     await service.reply(message, 'Second sentence.', true);
 
     expect(update.mock.calls[1][2]).toEqual([
-      { content: 'First sentence.\n\nSecond sentence.', attachments: [] }
+      { content: 'First sentence.\n\nSecond sentence.', attachments: [] },
     ]);
   });
 
@@ -114,9 +163,11 @@ describe('LlmStreamingReplyService', (): void => {
     service.beginTurn();
     await service.reply(message, 'Second line.', true);
 
-    expect(update.mock.calls[0][2]).toEqual([{ content: 'First line.\n', attachments: [] }]);
+    expect(update.mock.calls[0][2]).toEqual([
+      { content: 'First line.\n', attachments: [] },
+    ]);
     expect(update.mock.calls[1][2]).toEqual([
-      { content: 'First line.\n\nSecond line.', attachments: [] }
+      { content: 'First line.\n\nSecond line.', attachments: [] },
     ]);
   });
 
@@ -128,6 +179,8 @@ describe('LlmStreamingReplyService', (): void => {
     const replies = await service.reply(message, 'fresh answer', false);
 
     expect(replies).toEqual([replyStub]);
-    expect(update.mock.calls[1][2]).toEqual([{ content: 'fresh answer', attachments: [] }]);
+    expect(update.mock.calls[1][2]).toEqual([
+      { content: 'fresh answer', attachments: [] },
+    ]);
   });
 });

@@ -34,10 +34,11 @@ exists — only button interactions are handled.
 ## Decision
 
 Add optional long-term memory (LTM) to chat-mode bots using SQLite + sqlite-vec
-+ Drizzle ORM. When `llm.embeddingModel` is configured, Musebot embeds both
-user messages and bot responses into a vector store, retrieves semantically
-related memories for new prompts, and injects them as system-role context before
-the LLM call. Users opt in/out globally via `/memory remember` and `/memory
+
+- Drizzle ORM. When `llm.embeddingModel` is configured, Musebot embeds both
+  user messages and bot responses into a vector store, retrieves semantically
+  related memories for new prompts, and injects them as system-role context before
+  the LLM call. Users opt in/out globally via `/memory remember` and `/memory
 forget` slash commands.
 
 ### Design Decisions
@@ -83,7 +84,7 @@ forget` slash commands.
     `getOutputChatMessageFilters()` and `getInputChatMessageFilters()`.
 
 12. **Input filter I/O**: `IInputChatMessageFilter.process(llmChatMessage:
-    LlmChatMessage, context: OllamaMessage[]): Promise<OllamaMessage[]>`. Uses
+LlmChatMessage, context: OllamaMessage[]): Promise<OllamaMessage[]>`. Uses
     internal Musebot types (not Discord types) to avoid tight coupling and
     support future backends.
 
@@ -101,7 +102,7 @@ forget` slash commands.
     ephemeral per-request).
 
 15. **Passive listening**: Store user messages in `GenerativeChatClient
-    .#onMessageCreate` for opted-in users, regardless of whether the bot
+.#onMessageCreate` for opted-in users, regardless of whether the bot
     replies. Runs after the `shouldReply` channel/allowlist filter. Bot
     responses are stored in `OllamaMessageTask` after the LLM responds.
 
@@ -223,13 +224,14 @@ allows other services to check LTM availability via `featureService.hasFeature`.
 1. Install dependencies: `drizzle-orm`, `better-sqlite3`, `sqlite-vec`,
    `@types/better-sqlite3` (dev).
 2. Add optional `embeddingModel?: string` and `topK?: number` to `IBotConfig
-   .ollama`.
+.ollama`.
 3. Add `ollamaEmbeddingModel: string | null` and `ollamaTopK: number` getters to
    `IConfigurationService` and `ConfigurationService` (default topK = 5).
 4. Update `config.jsonc` with example `embeddingModel` and `topK` fields.
 5. Add both new config values to `ConfigurationService.#logConfiguration()`.
 
 **Files modified:**
+
 - `package.json`
 - `src/services/environment-settings/IBotConfig.ts`
 - `src/services/environment-settings/IConfigurationService.ts`
@@ -244,6 +246,7 @@ allows other services to check LTM availability via `featureService.hasFeature`.
    `SupportedFeature.LongTermMemory`.
 
 **Files modified:**
+
 - `src/services/features/enum/SupportedFeature.ts`
 - `src/services/features/FeatureService.ts`
 
@@ -254,6 +257,7 @@ allows other services to check LTM availability via `featureService.hasFeature`.
    `response.embeddings[0]`.
 
 **Files modified:**
+
 - `src/services/clients/llm/ollama/OllamaClient.ts`
 
 ### Phase 4: LlmChatMessage Factory Refactor
@@ -261,22 +265,24 @@ allows other services to check LTM availability via `featureService.hasFeature`.
 1. Create `ILlmChatMessageFactory<ChatMessageType>` interface with:
    - `create(chatMessage: ChatMessageType): LlmChatMessage`
    - `createFromLlmResponse(response: string, context: BotResponseContext):
-     LlmChatMessage`
+LlmChatMessage`
 2. Create `DiscordLlmChatMessageFactory` — moves object-building logic from
    `DiscordOllamaContextMessageFactory.formatChatMessage` into `create()`.
    `createFromLlmResponse` builds an `LlmChatMessage` with `isBot: true` for bot
    responses, using the Discord client's user identity.
 3. Add `getLlmChatMessageFactory<ChatMessageType>():
-   ILlmChatMessageFactory<ChatMessageType>` to `IBotServiceContainer` as a lazy
+ILlmChatMessageFactory<ChatMessageType>` to `IBotServiceContainer` as a lazy
    singleton.
 4. Update `DiscordOllamaContextMessageFactory.formatChatMessage` to delegate:
    `JSON.stringify(llmChatMessageFactory.create(chatMessage))`.
 
 **Files created:**
+
 - `src/services/clients/llm/services/ILlmChatMessageFactory.ts`
 - `src/services/clients/chat/discord/ollama/DiscordLlmChatMessageFactory.ts`
 
 **Files modified:**
+
 - `src/services/IBotServiceContainer.ts`
 - `src/services/BotServiceContainer.ts`
 - `src/services/clients/chat/discord/ollama/DiscordOllamaContextMessageFactory.ts`
@@ -300,17 +306,21 @@ allows other services to check LTM availability via `featureService.hasFeature`.
 6. Create `IInputChatMessageFilter` interface:
    ```typescript
    export interface IInputChatMessageFilter {
-       process(llmChatMessage: LlmChatMessage, context: OllamaMessage[]):
-           Promise<OllamaMessage[]>;
+     process(
+       llmChatMessage: LlmChatMessage,
+       context: OllamaMessage[]
+     ): Promise<OllamaMessage[]>;
    }
    ```
 7. Add `getInputChatMessageFilters(): IInputChatMessageFilter[]` to
    `IBotServiceContainer`.
 
 **Files created:**
+
 - `src/services/clients/chat/IInputChatMessageFilter.ts`
 
 **Files modified:**
+
 - `src/services/clients/chat/IChatMessageFilter.ts` →
   `IOutputChatMessageFilter.ts` (rename)
 - All 5 filter implementation files
@@ -330,20 +340,21 @@ allows other services to check LTM availability via `featureService.hasFeature`.
      `discordMessageId` (nullable, unique partial index for deduplication),
      `createdAt`
 2. Create `MemoryDatabase` class:
-    - Opens `better-sqlite3` at `workflows/{botId}/txt2txt/memory.db` (creates
-      dir via `fs.mkdirSync(dir, { recursive: true })`)
+   - Opens `better-sqlite3` at `workflows/{botId}/txt2txt/memory.db` (creates
+     dir via `fs.mkdirSync(dir, { recursive: true })`)
    - Loads `sqlite-vec` extension
    - Initializes Drizzle: `drizzle(db)`
    - Creates tables (`CREATE TABLE IF NOT EXISTS`)
    - Creates vec0 virtual table for vector ops
-    - Methods: `hasConsent`, `setConsent`, `removeConsent` (also deletes all
-      memories), `storeMemory`, `queryMemories` (raw SQL join between vec0
-      results and relational table, filtered by `serverId` AND
-      `embeddingModel`), `deleteMemoriesByUser`, `getMemoryCountByModel`,
-      `getTotalMemoryCount`, `getMemoriesByModel`, `updateMemoryEmbeddingModel`
-      (for migration), `close`
+   - Methods: `hasConsent`, `setConsent`, `removeConsent` (also deletes all
+     memories), `storeMemory`, `queryMemories` (raw SQL join between vec0
+     results and relational table, filtered by `serverId` AND
+     `embeddingModel`), `deleteMemoriesByUser`, `getMemoryCountByModel`,
+     `getTotalMemoryCount`, `getMemoriesByModel`, `updateMemoryEmbeddingModel`
+     (for migration), `close`
 
 **Files created:**
+
 - `src/services/clients/llm/memory/schema.ts`
 - `src/services/clients/llm/memory/MemoryDatabase.ts`
 
@@ -352,19 +363,19 @@ allows other services to check LTM availability via `featureService.hasFeature`.
 1. Create `IMemoryService` interface:
    ```typescript
    export interface IMemoryService {
-       isEnabled: boolean;
-       hasConsent(userId: string): Promise<boolean>;
-       setConsent(userId: string): Promise<void>;
-       removeConsent(userId: string): Promise<void>;
-       store(llmChatMessage: LlmChatMessage, ownerUserId?: string): Promise<void>;
-       retrieve(llmChatMessage: LlmChatMessage): Promise<OllamaMessage[]>;
+     isEnabled: boolean;
+     hasConsent(userId: string): Promise<boolean>;
+     setConsent(userId: string): Promise<void>;
+     removeConsent(userId: string): Promise<void>;
+     store(llmChatMessage: LlmChatMessage, ownerUserId?: string): Promise<void>;
+     retrieve(llmChatMessage: LlmChatMessage): Promise<OllamaMessage[]>;
    }
    ```
 2. Create `MemoryService` implementation:
    - `isEnabled` — checks `featureService.hasFeature(LongTermMemory)`
    - `hasConsent/setConsent/removeConsent` — delegate to `MemoryDatabase`
    - `store` — check enabled + consent, generate embedding via `OllamaClient
-     .embed(message)`, call `MemoryDatabase.storeMemory`
+.embed(message)`, call `MemoryDatabase.storeMemory`
    - `retrieve` — check enabled, generate embedding, query
      `MemoryDatabase.queryMemories(embedding, serverId, topK)`, map results to
      `OllamaMessage[]` with `OllamaRole.System` (single concatenated system
@@ -373,10 +384,12 @@ allows other services to check LTM availability via `featureService.hasFeature`.
 4. Add `getMemoryService(): IMemoryService` to `IBotServiceContainer`.
 
 **Files created:**
+
 - `src/services/clients/llm/services/IMemoryService.ts`
 - `src/services/clients/llm/memory/MemoryService.ts`
 
 **Files modified:**
+
 - `src/services/IBotServiceContainer.ts`
 - `src/services/BotServiceContainer.ts`
 
@@ -391,9 +404,11 @@ allows other services to check LTM availability via `featureService.hasFeature`.
    - Returns `[]` when LTM is disabled
 
 **Files created:**
+
 - `src/services/clients/chat/discord/filters/DiscordMemoryInputFilter.ts`
 
 **Files modified:**
+
 - `src/services/BotServiceContainer.ts`
 
 ### Phase 9: OllamaMessageTask Integration
@@ -405,7 +420,7 @@ allows other services to check LTM availability via `featureService.hasFeature`.
      `JSON.stringify()`
    - After fetching rolling context, run input filters:
      `for (filter of inputFilters) { context = await filter.process(llmChatMessage,
-     context); }`
+context); }`
    - After LLM response + `contextService.addContext`, store memories:
      `memoryService.store(llmChatMessage)` (user) and
      `memoryService.store(botResponseLlmChatMessage)` (bot response via
@@ -414,6 +429,7 @@ allows other services to check LTM availability via `featureService.hasFeature`.
    `sendMessageAndGetStream`, memory storage after `response.done`.
 
 **Files modified:**
+
 - `src/services/clients/llm/ollama/tasks/OllamaMessageTask.ts`
 
 ### Phase 10: Slash Commands
@@ -431,9 +447,11 @@ allows other services to check LTM availability via `featureService.hasFeature`.
    confirmation.
 
 **Files created:**
+
 - `src/services/clients/chat/discord/commands/MemorySlashCommand.ts`
 
 **Files modified:**
+
 - `src/services/clients/chat/discord/BaseDiscordClient.ts`
 - `src/services/clients/chat/discord/GenerativeChatClient.ts`
 
@@ -447,11 +465,13 @@ allows other services to check LTM availability via `featureService.hasFeature`.
      fatal)
 
 **Files modified:**
+
 - `src/services/clients/chat/discord/GenerativeChatClient.ts`
 
 ### Phase 12: Testing
 
 Co-located `*.test.ts` files for each new module:
+
 - `MemoryDatabase.test.ts` — consent CRUD, memory storage, vector query
 - `MemoryService.test.ts` — enabled/disabled paths, consent gating, store/retrieve
 - `DiscordLlmChatMessageFactory.test.ts` — message mapping, bot response mapping
@@ -507,10 +527,10 @@ Each phase is independently testable. Lint + build after each phase:
 
 6. **sqlite-vec `rowid` parameter binding**: `better-sqlite3` binds JS numbers
    to sqlite-vec's `rowid` parameter in a way sqlite-vec rejects (`Only
-   integers are allowed for primary key values`). Additionally, sqlite-vec
+integers are allowed for primary key values`). Additionally, sqlite-vec
    errors when both `k = ?` and `LIMIT ?` are present in the same query.
    - **Mitigation**: Use `INSERT INTO ... VALUES ((SELECT last_insert_rowid()),
-     ?)` (SQL subquery) instead of `?` parameter binding for rowid. Use only
+?)` (SQL subquery) instead of `?` parameter binding for rowid. Use only
      `k = ?` (not `LIMIT`) for KNN constraint.
 
 7. **Cross-server consent vs. retrieval scope mismatch**: Consent is global but
@@ -530,8 +550,8 @@ Each phase is independently testable. Lint + build after each phase:
 - **Conversation summarization**: Compress older memories into summaries to
   reduce context token usage.
 - **Embedding model hot-swap**: Support changing `embeddingModel` at runtime
-  with automatic re-embedding of stored memories. *(Implemented: see Decision
-  18 — auto-migration runs on startup when model mismatch is detected.)*
+  with automatic re-embedding of stored memories. _(Implemented: see Decision
+  18 — auto-migration runs on startup when model mismatch is detected.)_
 - **pkg binary support**: Add `better-sqlite3` and `sqlite-vec` native assets to
   `pkg.assets` for standalone binary distribution.
 - **Memory export/import**: `/memory export` command to download stored memories
@@ -560,7 +580,7 @@ Each phase is independently testable. Lint + build after each phase:
 - [ ] `ILlmChatMessageFactory` abstraction decouples `LlmChatMessage` creation
       from Discord-specific logic.
 - [ ] `SupportedFeature.LongTermMemory` is detectable via `featureService
-      .hasFeature`.
+.hasFeature`.
 - [ ] Passive listening stores messages even when the bot doesn't reply.
 - [ ] All existing tests pass; new tests cover memory service, database, factory,
       and input filter.

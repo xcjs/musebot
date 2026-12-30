@@ -8,16 +8,12 @@ describe('partitionToolBatches', () => {
       { name: 'read-1', safe: true },
       { name: 'read-2', safe: true },
       { name: 'write-1', safe: false },
-      { name: 'read-3', safe: true }
+      { name: 'read-3', safe: true },
     ];
 
-    const batches = partitionToolBatches(items, item => item.safe);
+    const batches = partitionToolBatches(items, (item) => item.safe);
 
-    expect(batches).toEqual([
-      [items[0], items[1]],
-      [items[2]],
-      [items[3]]
-    ]);
+    expect(batches).toEqual([[items[0], items[1]], [items[2]], [items[3]]]);
   });
 
   it('returns no batches for an empty list', (): void => {

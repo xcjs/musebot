@@ -1,4 +1,11 @@
-﻿import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+﻿import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { BotMode } from '../../enums/BotMode.js';
 import { NodeEnvironment } from '../../enums/NodeEnvironment.js';
@@ -7,8 +14,8 @@ import { ConfigurationService } from './ConfigurationService.js';
 
 jest.mock('./ConfigLoader.js', () => ({
   ConfigLoader: {
-    load: jest.fn()
-  }
+    load: jest.fn(),
+  },
 }));
 
 import { ConfigLoader } from './ConfigLoader.js';
@@ -28,8 +35,8 @@ const validChatBotConfig = {
     discord: {
       token: mockToken,
       channels: ['1234567891234567892'],
-      privateMessageUsers: ['user2']
-    }
+      privateMessageUsers: ['user2'],
+    },
   },
   llm: {
     hosts: [{ url: mockUrl }],
@@ -37,11 +44,11 @@ const validChatBotConfig = {
     systemPrompt: 'You are a helpful assistant',
     streamsResponse: false,
     contextWindow: 4096,
-    contextCompressionThreshold: 0.75
+    contextCompressionThreshold: 0.75,
   },
   comfyUi: {
-    hosts: []
-  }
+    hosts: [],
+  },
 };
 
 const validMediaBotConfig = {
@@ -55,18 +62,18 @@ const validMediaBotConfig = {
     discord: {
       token: mockToken,
       channels: ['1234567891234567892'],
-      privateMessageUsers: ['user2']
-    }
+      privateMessageUsers: ['user2'],
+    },
   },
   llm: {
     hosts: [{ url: mockUrl }],
     models: [],
     systemPrompt: 'You are a helpful assistant',
-    streamsResponse: false
+    streamsResponse: false,
   },
   comfyUi: {
-    hosts: ['http://localhost:8188']
-  }
+    hosts: ['http://localhost:8188'],
+  },
 };
 
 const globalConfig = {
@@ -74,35 +81,41 @@ const globalConfig = {
     numAttempts: 10,
     retryDelayMs: 1000,
     strategy: TaskQueueStrategy.Serial,
-    forceSerialAcrossHosts: false
-  }
+    forceSerialAcrossHosts: false,
+  },
 };
 
 beforeEach(() => {
   (ConfigLoader.load as jest.Mock).mockReturnValue({
     global: globalConfig,
-    bots: [validChatBotConfig]
+    bots: [validChatBotConfig],
   });
 
-  Object.keys(process.env).filter(key => key.startsWith('MUSEBOT_')).forEach(key => {
-    delete process.env[key];
-  });
+  Object.keys(process.env)
+    .filter((key) => key.startsWith('MUSEBOT_'))
+    .forEach((key) => {
+      delete process.env[key];
+    });
 });
 
 afterEach(() => {
   jest.restoreAllMocks();
-  Object.keys(process.env).filter(key => key.startsWith('MUSEBOT_')).forEach(key => {
-    delete process.env[key];
-  });
+  Object.keys(process.env)
+    .filter((key) => key.startsWith('MUSEBOT_'))
+    .forEach((key) => {
+      delete process.env[key];
+    });
 });
 
 describe('ConfigurationService', () => {
   describe('configuration loading', () => {
     it('should load configuration from config.jsonc by default', () => {
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
 
       expect(service.nodeEnvironment).toBe(NodeEnvironment.Test);
-             
+
       expect(jest.mocked(ConfigLoader.load)).toHaveBeenCalled();
     });
   });
@@ -111,27 +124,31 @@ describe('ConfigurationService', () => {
     it('should load successfully with chat mode', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
       expect(service.nodeEnvironment).toBe(NodeEnvironment.Test);
     });
 
     it('should load successfully with media mode', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validMediaBotConfig]
+        bots: [validMediaBotConfig],
       });
 
-      const service = new ConfigurationService(validMediaBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validMediaBotConfig as unknown as IBotConfig
+      );
       expect(service.nodeEnvironment).toBe(NodeEnvironment.Test);
     });
 
     it('should throw error for invalid mode', () => {
       const invalidBotConfig = {
         ...validChatBotConfig,
-        mode: 'invalid'
+        mode: 'invalid',
       };
 
       expect(() => {
@@ -143,18 +160,20 @@ describe('ConfigurationService', () => {
       const configWithoutHosts = {
         ...validMediaBotConfig,
         comfyUi: {
-          hosts: []
-        }
+          hosts: [],
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithoutHosts]
+        bots: [configWithoutHosts],
       });
 
       expect(() => {
         new ConfigurationService(configWithoutHosts as unknown as IBotConfig);
-      }).toThrow('Media mode requires at least one ComfyUI host configured in comfyUi.hosts.');
+      }).toThrow(
+        'Media mode requires at least one ComfyUI host configured in comfyUi.hosts.'
+      );
     });
 
     it('should validate required fields for chat mode', () => {
@@ -164,22 +183,28 @@ describe('ConfigurationService', () => {
           hosts: [],
           models: [],
           systemPrompt: '',
-          streamsResponse: false
-        }
+          streamsResponse: false,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithoutLlmHosts]
+        bots: [configWithoutLlmHosts],
       });
 
       expect(() => {
-        new ConfigurationService(configWithoutLlmHosts as unknown as IBotConfig);
-      }).toThrow('Chat mode requires at least one LLM host configured in llm.hosts.');
+        new ConfigurationService(
+          configWithoutLlmHosts as unknown as IBotConfig
+        );
+      }).toThrow(
+        'Chat mode requires at least one LLM host configured in llm.hosts.'
+      );
     });
 
     it('should warn for missing LLM models in chat mode', () => {
-      const consoleSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const consoleSpy = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => {});
 
       const config = {
         ...validChatBotConfig,
@@ -187,13 +212,13 @@ describe('ConfigurationService', () => {
           hosts: [{ url: mockUrl }],
           models: [],
           systemPrompt: '',
-          streamsResponse: false
-        }
+          streamsResponse: false,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [config]
+        bots: [config],
       });
 
       new ConfigurationService(config as unknown as IBotConfig);
@@ -231,30 +256,36 @@ describe('ConfigurationService', () => {
     it('should have botId', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
       expect(service.botId).toBe('bot-1');
     });
 
     it('should have botResponseRate', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
       expect(service.botResponseRate).toBe(100);
     });
 
     it('should have taskQueue configuration', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
       expect(service.maxTaskAttempts).toBe(10);
       expect(service.taskRetryDelayMilliseconds).toBe(1000);
       expect(service.taskQueueStrategy).toBe(TaskQueueStrategy.Serial);
@@ -264,10 +295,12 @@ describe('ConfigurationService', () => {
     it('should have discord configuration', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
       expect(service.discordToken).toBe(mockToken);
       expect(service.discordChannels).toEqual(['1234567891234567892']);
     });
@@ -275,11 +308,15 @@ describe('ConfigurationService', () => {
     it('should have llm configuration', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
-      expect(service.llmHosts).toEqual([{ url: new URL(mockUrl), token: null, isLocal: null }]);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
+      expect(service.llmHosts).toEqual([
+        { url: new URL(mockUrl), token: null, isLocal: null },
+      ]);
       expect(service.llmModels).toEqual(['model1', 'model2']);
       expect(service.llmSystemPrompt).toBe('You are a helpful assistant');
       expect(service.llmStreamsResponse).toBe(false);
@@ -291,16 +328,18 @@ describe('ConfigurationService', () => {
         llm: {
           ...validChatBotConfig.llm,
           contextWindow: undefined,
-          contextCompressionThreshold: undefined
-        }
+          contextCompressionThreshold: undefined,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithoutContextWindow]
+        bots: [configWithoutContextWindow],
       });
 
-      const service = new ConfigurationService(configWithoutContextWindow as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        configWithoutContextWindow as unknown as IBotConfig
+      );
       expect(service.llmContextWindow).toBeNull();
     });
 
@@ -309,16 +348,18 @@ describe('ConfigurationService', () => {
         ...validChatBotConfig,
         llm: {
           ...validChatBotConfig.llm,
-          contextWindow: 8192
-        }
+          contextWindow: 8192,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithContextWindow]
+        bots: [configWithContextWindow],
       });
 
-      const service = new ConfigurationService(configWithContextWindow as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        configWithContextWindow as unknown as IBotConfig
+      );
       expect(service.llmContextWindow).toBe(8192);
     });
 
@@ -327,16 +368,18 @@ describe('ConfigurationService', () => {
         ...validChatBotConfig,
         llm: {
           ...validChatBotConfig.llm,
-          reasoningViewLines: undefined
-        }
+          reasoningViewLines: undefined,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithoutReasoningViewLines]
+        bots: [configWithoutReasoningViewLines],
       });
 
-      const service = new ConfigurationService(configWithoutReasoningViewLines as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        configWithoutReasoningViewLines as unknown as IBotConfig
+      );
       expect(service.llmReasoningViewLines).toBe(25);
     });
 
@@ -345,16 +388,18 @@ describe('ConfigurationService', () => {
         ...validChatBotConfig,
         llm: {
           ...validChatBotConfig.llm,
-          reasoningViewLines: 12
-        }
+          reasoningViewLines: 12,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithReasoningViewLines]
+        bots: [configWithReasoningViewLines],
       });
 
-      const service = new ConfigurationService(configWithReasoningViewLines as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        configWithReasoningViewLines as unknown as IBotConfig
+      );
       expect(service.llmReasoningViewLines).toBe(12);
     });
 
@@ -363,16 +408,18 @@ describe('ConfigurationService', () => {
         ...validChatBotConfig,
         llm: {
           ...validChatBotConfig.llm,
-          contextCompressionThreshold: undefined
-        }
+          contextCompressionThreshold: undefined,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithoutThreshold]
+        bots: [configWithoutThreshold],
       });
 
-      const service = new ConfigurationService(configWithoutThreshold as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        configWithoutThreshold as unknown as IBotConfig
+      );
       expect(service.llmContextCompressionThreshold).toBe(0.75);
     });
 
@@ -381,16 +428,18 @@ describe('ConfigurationService', () => {
         ...validChatBotConfig,
         llm: {
           ...validChatBotConfig.llm,
-          contextCompressionThreshold: 0.5
-        }
+          contextCompressionThreshold: 0.5,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithThreshold]
+        bots: [configWithThreshold],
       });
 
-      const service = new ConfigurationService(configWithThreshold as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        configWithThreshold as unknown as IBotConfig
+      );
       expect(service.llmContextCompressionThreshold).toBe(0.5);
     });
 
@@ -399,36 +448,48 @@ describe('ConfigurationService', () => {
         ...validChatBotConfig,
         llm: {
           ...validChatBotConfig.llm,
-          systemPrompt: ['You are a helpful assistant.', 'Always be concise.', 'Never hallucinate.']
-        }
+          systemPrompt: [
+            'You are a helpful assistant.',
+            'Always be concise.',
+            'Never hallucinate.',
+          ],
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithArrayPrompt]
+        bots: [configWithArrayPrompt],
       });
 
-      const service = new ConfigurationService(configWithArrayPrompt as unknown as IBotConfig);
-      expect(service.llmSystemPrompt).toBe('You are a helpful assistant.\nAlways be concise.\nNever hallucinate.');
+      const service = new ConfigurationService(
+        configWithArrayPrompt as unknown as IBotConfig
+      );
+      expect(service.llmSystemPrompt).toBe(
+        'You are a helpful assistant.\nAlways be concise.\nNever hallucinate.'
+      );
     });
 
     it('should have applicationName', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
       expect(service.applicationName).toBe('Musebot');
     });
 
     it('should have isProduction', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
       expect(service.isProduction).toBe(false);
     });
   });
@@ -437,10 +498,12 @@ describe('ConfigurationService', () => {
     it('should have comfyUi configuration', () => {
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [validChatBotConfig]
+        bots: [validChatBotConfig],
       });
 
-      const service = new ConfigurationService(validChatBotConfig as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        validChatBotConfig as unknown as IBotConfig
+      );
       expect(service.comfyUiHosts).toEqual([]);
       expect(service.comfyUiGuidanceScaleInterval).toBe(0.5);
     });
@@ -450,31 +513,35 @@ describe('ConfigurationService', () => {
         ...validChatBotConfig,
         comfyUi: {
           ...validChatBotConfig.comfyUi,
-          guidanceScaleInterval: 0.7
-        }
+          guidanceScaleInterval: 0.7,
+        },
       };
 
       (ConfigLoader.load as jest.Mock).mockReturnValue({
         global: globalConfig,
-        bots: [configWithCustomInterval]
+        bots: [configWithCustomInterval],
       });
 
-      const service = new ConfigurationService(configWithCustomInterval as unknown as IBotConfig);
+      const service = new ConfigurationService(
+        configWithCustomInterval as unknown as IBotConfig
+      );
       expect(service.comfyUiGuidanceScaleInterval).toBe(0.7);
     });
   });
 });
 
 describe('ConfigurationService agent configuration', () => {
-  function makeAgentService(agent?: Record<string, unknown>): ConfigurationService {
+  function makeAgentService(
+    agent?: Record<string, unknown>
+  ): ConfigurationService {
     const config = {
       ...validChatBotConfig,
-      ...(agent !== undefined ? { agent } : {})
+      ...(agent !== undefined ? { agent } : {}),
     } as unknown as IBotConfig;
 
     (ConfigLoader.load as jest.Mock).mockReturnValue({
       global: globalConfig,
-      bots: [config]
+      bots: [config],
     });
 
     return new ConfigurationService(config);
@@ -513,7 +580,7 @@ describe('ConfigurationService agent configuration', () => {
       maxContextChars: 12000,
       destructiveToolRoleIds: ['role-1', 'role-2'],
       writeToolRoleIds: ['role-3'],
-      excludedTools: ['web_crawl', 'math_roll']
+      excludedTools: ['web_crawl', 'math_roll'],
     });
 
     expect(service.llmAgentMaxIterations).toBe(3);
@@ -533,20 +600,20 @@ describe('ConfigurationService agent configuration', () => {
         maxChannelMegabytes: 2,
         maxEntriesPerChannel: 3,
         maxTotalMegabytes: 4,
-        idleTtlMinutes: 5
+        idleTtlMinutes: 5,
       },
       scratchpad: {
         maxValueChars: 100,
         maxEntries: 2,
-        maxTotalChars: 300
+        maxTotalChars: 300,
       },
       jobs: {
-        maxHistoryPerChannel: 7
+        maxHistoryPerChannel: 7,
       },
       jobEvents: {
         maxDeliveryAttempts: 5,
-        retryDelaySeconds: 12
-      }
+        retryDelaySeconds: 12,
+      },
     });
 
     expect(service.agentMediaStoreMaxObjectBytes).toBe(1024 * 1024);
@@ -569,7 +636,7 @@ describe('ConfigurationService agent configuration', () => {
       turnRetries: 0,
       mediaStore: { idleTtlMinutes: 0 },
       scratchpad: { maxEntries: 0 },
-      jobEvents: { maxDeliveryAttempts: 0, retryDelaySeconds: 0 }
+      jobEvents: { maxDeliveryAttempts: 0, retryDelaySeconds: 0 },
     });
 
     expect(service.agentJobEventMaxDeliveryAttempts).toBe(0);
@@ -581,34 +648,120 @@ describe('ConfigurationService agent configuration', () => {
     expect(service.agentScratchpadMaxEntries).toBe(0);
   });
 
-  const invalidAgentSettings: Array<{ label: string; agent: Record<string, unknown>; path: string }> = [
-    { label: 'negative agent.maxIterations', agent: { maxIterations: -1 }, path: 'agent.maxIterations' },
-    { label: 'non-integer agent.turnTimeoutSeconds', agent: { turnTimeoutSeconds: 1.5 }, path: 'agent.turnTimeoutSeconds' },
-    { label: 'negative agent.turnRetries', agent: { turnRetries: -2 }, path: 'agent.turnRetries' },
-    { label: 'negative agent.mediaStore.maxObjectMegabytes', agent: { mediaStore: { maxObjectMegabytes: -1 } }, path: 'agent.mediaStore.maxObjectMegabytes' },
-    { label: 'non-integer agent.mediaStore.maxChannelMegabytes', agent: { mediaStore: { maxChannelMegabytes: 1.5 } }, path: 'agent.mediaStore.maxChannelMegabytes' },
-    { label: 'negative agent.mediaStore.maxEntriesPerChannel', agent: { mediaStore: { maxEntriesPerChannel: -3 } }, path: 'agent.mediaStore.maxEntriesPerChannel' },
-    { label: 'non-integer agent.mediaStore.maxTotalMegabytes', agent: { mediaStore: { maxTotalMegabytes: 2.5 } }, path: 'agent.mediaStore.maxTotalMegabytes' },
-    { label: 'negative agent.mediaStore.idleTtlMinutes', agent: { mediaStore: { idleTtlMinutes: -5 } }, path: 'agent.mediaStore.idleTtlMinutes' },
-    { label: 'non-integer agent.scratchpad.maxValueChars', agent: { scratchpad: { maxValueChars: 50.5 } }, path: 'agent.scratchpad.maxValueChars' },
-    { label: 'negative agent.scratchpad.maxEntries', agent: { scratchpad: { maxEntries: -1 } }, path: 'agent.scratchpad.maxEntries' },
-    { label: 'non-integer agent.scratchpad.maxTotalChars', agent: { scratchpad: { maxTotalChars: 100.5 } }, path: 'agent.scratchpad.maxTotalChars' },
-    { label: 'negative agent.jobs.maxHistoryPerChannel', agent: { jobs: { maxHistoryPerChannel: -1 } }, path: 'agent.jobs.maxHistoryPerChannel' },
-    { label: 'negative agent.jobEvents.maxDeliveryAttempts', agent: { jobEvents: { maxDeliveryAttempts: -1 } }, path: 'agent.jobEvents.maxDeliveryAttempts' },
-    { label: 'non-integer agent.jobEvents.retryDelaySeconds', agent: { jobEvents: { retryDelaySeconds: 1.5 } }, path: 'agent.jobEvents.retryDelaySeconds' },
-    { label: 'negative agent.recentChannelMessages', agent: { recentChannelMessages: -1 }, path: 'agent.recentChannelMessages' },
-    { label: 'non-integer agent.maxContextChars', agent: { maxContextChars: 100.5 }, path: 'agent.maxContextChars' },
-    { label: 'non-array agent.destructiveToolRoleIds', agent: { destructiveToolRoleIds: 'role-1' }, path: 'agent.destructiveToolRoleIds' },
-    { label: 'non-array agent.writeToolRoleIds', agent: { writeToolRoleIds: 'role-1' }, path: 'agent.writeToolRoleIds' },
-    { label: 'non-string agent.excludedTools item', agent: { excludedTools: ['web_fetch', 3] }, path: 'agent.excludedTools' }
+  const invalidAgentSettings: Array<{
+    label: string;
+    agent: Record<string, unknown>;
+    path: string;
+  }> = [
+    {
+      label: 'negative agent.maxIterations',
+      agent: { maxIterations: -1 },
+      path: 'agent.maxIterations',
+    },
+    {
+      label: 'non-integer agent.turnTimeoutSeconds',
+      agent: { turnTimeoutSeconds: 1.5 },
+      path: 'agent.turnTimeoutSeconds',
+    },
+    {
+      label: 'negative agent.turnRetries',
+      agent: { turnRetries: -2 },
+      path: 'agent.turnRetries',
+    },
+    {
+      label: 'negative agent.mediaStore.maxObjectMegabytes',
+      agent: { mediaStore: { maxObjectMegabytes: -1 } },
+      path: 'agent.mediaStore.maxObjectMegabytes',
+    },
+    {
+      label: 'non-integer agent.mediaStore.maxChannelMegabytes',
+      agent: { mediaStore: { maxChannelMegabytes: 1.5 } },
+      path: 'agent.mediaStore.maxChannelMegabytes',
+    },
+    {
+      label: 'negative agent.mediaStore.maxEntriesPerChannel',
+      agent: { mediaStore: { maxEntriesPerChannel: -3 } },
+      path: 'agent.mediaStore.maxEntriesPerChannel',
+    },
+    {
+      label: 'non-integer agent.mediaStore.maxTotalMegabytes',
+      agent: { mediaStore: { maxTotalMegabytes: 2.5 } },
+      path: 'agent.mediaStore.maxTotalMegabytes',
+    },
+    {
+      label: 'negative agent.mediaStore.idleTtlMinutes',
+      agent: { mediaStore: { idleTtlMinutes: -5 } },
+      path: 'agent.mediaStore.idleTtlMinutes',
+    },
+    {
+      label: 'non-integer agent.scratchpad.maxValueChars',
+      agent: { scratchpad: { maxValueChars: 50.5 } },
+      path: 'agent.scratchpad.maxValueChars',
+    },
+    {
+      label: 'negative agent.scratchpad.maxEntries',
+      agent: { scratchpad: { maxEntries: -1 } },
+      path: 'agent.scratchpad.maxEntries',
+    },
+    {
+      label: 'non-integer agent.scratchpad.maxTotalChars',
+      agent: { scratchpad: { maxTotalChars: 100.5 } },
+      path: 'agent.scratchpad.maxTotalChars',
+    },
+    {
+      label: 'negative agent.jobs.maxHistoryPerChannel',
+      agent: { jobs: { maxHistoryPerChannel: -1 } },
+      path: 'agent.jobs.maxHistoryPerChannel',
+    },
+    {
+      label: 'negative agent.jobEvents.maxDeliveryAttempts',
+      agent: { jobEvents: { maxDeliveryAttempts: -1 } },
+      path: 'agent.jobEvents.maxDeliveryAttempts',
+    },
+    {
+      label: 'non-integer agent.jobEvents.retryDelaySeconds',
+      agent: { jobEvents: { retryDelaySeconds: 1.5 } },
+      path: 'agent.jobEvents.retryDelaySeconds',
+    },
+    {
+      label: 'negative agent.recentChannelMessages',
+      agent: { recentChannelMessages: -1 },
+      path: 'agent.recentChannelMessages',
+    },
+    {
+      label: 'non-integer agent.maxContextChars',
+      agent: { maxContextChars: 100.5 },
+      path: 'agent.maxContextChars',
+    },
+    {
+      label: 'non-array agent.destructiveToolRoleIds',
+      agent: { destructiveToolRoleIds: 'role-1' },
+      path: 'agent.destructiveToolRoleIds',
+    },
+    {
+      label: 'non-array agent.writeToolRoleIds',
+      agent: { writeToolRoleIds: 'role-1' },
+      path: 'agent.writeToolRoleIds',
+    },
+    {
+      label: 'non-string agent.excludedTools item',
+      agent: { excludedTools: ['web_fetch', 3] },
+      path: 'agent.excludedTools',
+    },
   ];
 
-  it.each(invalidAgentSettings)('should reject $label', ({ agent, path }): void => {
-    const expected = path === 'agent.destructiveToolRoleIds' || path === 'agent.writeToolRoleIds' || path === 'agent.excludedTools'
-      ? `Invalid ${path}: expected an array of strings.`
-      : `Invalid ${path}: expected a non-negative integer.`;
-    expect(() => makeAgentService(agent)).toThrow(expected);
-  });
+  it.each(invalidAgentSettings)(
+    'should reject $label',
+    ({ agent, path }): void => {
+      const expected =
+        path === 'agent.destructiveToolRoleIds' ||
+        path === 'agent.writeToolRoleIds' ||
+        path === 'agent.excludedTools'
+          ? `Invalid ${path}: expected an array of strings.`
+          : `Invalid ${path}: expected a non-negative integer.`;
+      expect(() => makeAgentService(agent)).toThrow(expected);
+    }
+  );
 });
 
 describe('ConfigurationService error cases', () => {
@@ -617,9 +770,11 @@ describe('ConfigurationService error cases', () => {
       throw new Error('config.jsonc could not be found or accessed.');
     });
 
-    Object.keys(process.env).filter(key => key.startsWith('MUSEBOT_')).forEach(key => {
-      delete process.env[key];
-    });
+    Object.keys(process.env)
+      .filter((key) => key.startsWith('MUSEBOT_'))
+      .forEach((key) => {
+        delete process.env[key];
+      });
   });
 
   it('should throw error when config file does not exist', () => {
@@ -644,8 +799,10 @@ describe('ConfigurationService error cases', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    Object.keys(process.env).filter(key => key.startsWith('MUSEBOT_')).forEach(key => {
-      delete process.env[key];
-    });
+    Object.keys(process.env)
+      .filter((key) => key.startsWith('MUSEBOT_'))
+      .forEach((key) => {
+        delete process.env[key];
+      });
   });
 });

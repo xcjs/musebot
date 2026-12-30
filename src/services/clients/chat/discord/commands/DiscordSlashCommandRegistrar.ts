@@ -1,4 +1,10 @@
-import { PermissionFlagsBits, REST, Routes, SlashCommandBuilder, SlashCommandSubcommandsOnlyBuilder } from 'discord.js';
+import {
+  PermissionFlagsBits,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+  SlashCommandSubcommandsOnlyBuilder,
+} from 'discord.js';
 
 import { IConfigurationService } from '../../../../environment-settings/IConfigurationService.js';
 import { SupportedFeature } from '../../../../features/enum/SupportedFeature.js';
@@ -20,7 +26,9 @@ export class DiscordSlashCommandRegistrar {
   }
 
   async registerCommands(clientId: string): Promise<void> {
-    const commands: Array<SlashCommandBuilder | SlashCommandSubcommandsOnlyBuilder> = [];
+    const commands: Array<
+      SlashCommandBuilder | SlashCommandSubcommandsOnlyBuilder
+    > = [];
 
     if (this.#featureService.hasFeature(SupportedFeature.LongTermMemory)) {
       const memoryCommand = new SlashCommandBuilder()
@@ -29,11 +37,17 @@ export class DiscordSlashCommandRegistrar {
         .addSubcommand((subcommand) =>
           subcommand
             .setName('remember')
-            .setDescription('Opt in to long-term memory. The bot will backfill all accessible messages.'))
+            .setDescription(
+              'Opt in to long-term memory. The bot will backfill all accessible messages.'
+            )
+        )
         .addSubcommand((subcommand) =>
           subcommand
             .setName('forget')
-            .setDescription('Opt out of long-term memory. All your stored memories will be deleted.'));
+            .setDescription(
+              'Opt out of long-term memory. All your stored memories will be deleted.'
+            )
+        );
 
       commands.push(memoryCommand);
     }
@@ -49,12 +63,11 @@ export class DiscordSlashCommandRegistrar {
     const rest = new REST().setToken(this.#configurationService.discordToken);
 
     try {
-      this.#logger.info(`Registering ${commands.length} slash commands globally...`);
-
-      await rest.put(
-        Routes.applicationCommands(clientId),
-        { body: commands }
+      this.#logger.info(
+        `Registering ${commands.length} slash commands globally...`
       );
+
+      await rest.put(Routes.applicationCommands(clientId), { body: commands });
 
       this.#logger.info('Slash commands registered successfully.');
     } catch (error) {

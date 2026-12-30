@@ -81,13 +81,17 @@ function parsePath(raw: string): { path: string[]; pathText: string } {
   if (trimmed === '.' || trimmed === 'this') {
     return { path: [trimmed], pathText: trimmed };
   }
-  const segments = trimmed.split('.').map(segment => segment.trim());
+  const segments = trimmed.split('.').map((segment) => segment.trim());
   for (const segment of segments) {
     if (segment.length === 0) {
-      throw new TemplateError(`Invalid template path '${trimmed}': empty segment.`);
+      throw new TemplateError(
+        `Invalid template path '${trimmed}': empty segment.`
+      );
     }
     if (BLOCKED_KEYS.has(segment)) {
-      throw new TemplateError(`Template path '${trimmed}' uses blocked key '${segment}'.`);
+      throw new TemplateError(
+        `Template path '${trimmed}' uses blocked key '${segment}'.`
+      );
     }
   }
   return { path: segments, pathText: trimmed };
@@ -95,7 +99,9 @@ function parsePath(raw: string): { path: string[]; pathText: string } {
 
 function parseTemplate(template: string): TemplateNode[] {
   if (template.length > MAX_TEMPLATE_CHARS) {
-    throw new TemplateError(`The template is too long (max ${MAX_TEMPLATE_CHARS} characters).`);
+    throw new TemplateError(
+      `The template is too long (max ${MAX_TEMPLATE_CHARS} characters).`
+    );
   }
   const result = parseNodes(template, 0, null);
   if (result.index < template.length) {
@@ -104,7 +110,11 @@ function parseTemplate(template: string): TemplateNode[] {
   return result.nodes;
 }
 
-function parseNodes(template: string, startIndex: number, expectedClose: string | null): IParseResult {
+function parseNodes(
+  template: string,
+  startIndex: number,
+  expectedClose: string | null
+): IParseResult {
   const nodes: TemplateNode[] = [];
   let textBuffer = '';
   let index = startIndex;
@@ -152,14 +162,16 @@ function parseNodes(template: string, startIndex: number, expectedClose: string 
       const section = parsePath(inner.slice(1));
       const parsed = parseNodes(template, index, section.pathText);
       if (parsed.closedPath !== section.pathText) {
-        throw new TemplateError(`Unclosed section '{{${inverted ? '^' : '#'}${section.pathText}}}'.`);
+        throw new TemplateError(
+          `Unclosed section '{{${inverted ? '^' : '#'}${section.pathText}}}'.`
+        );
       }
       nodes.push({
         kind: 'section',
         path: section.path,
         pathText: section.pathText,
         inverted,
-        children: parsed.nodes
+        children: parsed.nodes,
       });
       index = parsed.index;
       continue;
@@ -168,10 +180,14 @@ function parseNodes(template: string, startIndex: number, expectedClose: string 
     if (inner.startsWith('/')) {
       const closePath = parsePath(inner.slice(1));
       if (expectedClose === null) {
-        throw new TemplateError(`Unexpected closing tag '{{/${closePath.pathText}}}'.`);
+        throw new TemplateError(
+          `Unexpected closing tag '{{/${closePath.pathText}}}'.`
+        );
       }
       if (closePath.pathText !== expectedClose) {
-        throw new TemplateError(`Mismatched closing tag '{{/${closePath.pathText}}}' (expected '{{/${expectedClose}}}').`);
+        throw new TemplateError(
+          `Mismatched closing tag '{{/${closePath.pathText}}}' (expected '{{/${expectedClose}}}').`
+        );
       }
       return { nodes, index, closedPath: closePath.pathText };
     }
@@ -182,7 +198,7 @@ function parseNodes(template: string, startIndex: number, expectedClose: string 
       path: variable.path,
       pathText: variable.pathText,
       raw: triple,
-      source
+      source,
     });
   }
 
@@ -220,7 +236,9 @@ function renderNodes(
           continue;
         }
         if (options.strict) {
-          throw new TemplateError(`Template variable not found: ${node.pathText}`);
+          throw new TemplateError(
+            `Template variable not found: ${node.pathText}`
+          );
         }
         state.missing.add(node.pathText);
         continue;
@@ -229,12 +247,14 @@ function renderNodes(
       state.used.add(node.pathText);
       let value = resolved.value;
       if (
-        options.nestedDepth !== undefined
-        && typeof value === 'string'
-        && containsTemplateTag(value)
+        options.nestedDepth !== undefined &&
+        typeof value === 'string' &&
+        containsTemplateTag(value)
       ) {
         if (options.nestedDepth >= MAX_TEMPLATE_NESTING) {
-          throw new TemplateError(`Template expansion exceeded the maximum nesting depth of ${MAX_TEMPLATE_NESTING} (possible cycle).`);
+          throw new TemplateError(
+            `Template expansion exceeded the maximum nesting depth of ${MAX_TEMPLATE_NESTING} (possible cycle).`
+          );
         }
         value = renderNodes(
           parseTemplate(value),
@@ -255,11 +275,12 @@ function renderNodes(
     }
 
     if (node.inverted) {
-      const isEmpty = !resolved.found
-        || resolved.value === false
-        || resolved.value === null
-        || resolved.value === undefined
-        || (Array.isArray(resolved.value) && resolved.value.length === 0);
+      const isEmpty =
+        !resolved.found ||
+        resolved.value === false ||
+        resolved.value === null ||
+        resolved.value === undefined ||
+        (Array.isArray(resolved.value) && resolved.value.length === 0);
       if (isEmpty) {
         output += renderNodes(node.children, lookup, options, scopes, state);
       }
@@ -268,7 +289,9 @@ function renderNodes(
 
     if (!resolved.found) {
       if (options.strict) {
-        throw new TemplateError(`Template variable not found: ${node.pathText}`);
+        throw new TemplateError(
+          `Template variable not found: ${node.pathText}`
+        );
       }
       state.missing.add(node.pathText);
       continue;
@@ -281,12 +304,24 @@ function renderNodes(
     }
     if (Array.isArray(value)) {
       for (const item of value) {
-        output += renderNodes(node.children, lookup, options, [...scopes, item], state);
+        output += renderNodes(
+          node.children,
+          lookup,
+          options,
+          [...scopes, item],
+          state
+        );
       }
       continue;
     }
     if (typeof value === 'object') {
-      output += renderNodes(node.children, lookup, options, [...scopes, value], state);
+      output += renderNodes(
+        node.children,
+        lookup,
+        options,
+        [...scopes, value],
+        state
+      );
       continue;
     }
     output += renderNodes(node.children, lookup, options, scopes, state);
@@ -310,7 +345,11 @@ function containsTemplateTag(text: string): boolean {
   return false;
 }
 
-function resolveInScopes(path: string[], scopes: unknown[], lookup: TemplateLookup): ITemplateLookupResult {
+function resolveInScopes(
+  path: string[],
+  scopes: unknown[],
+  lookup: TemplateLookup
+): ITemplateLookupResult {
   if (path.length === 1 && (path[0] === '.' || path[0] === 'this')) {
     if (scopes.length === 0) {
       return { found: false };
@@ -332,11 +371,17 @@ function resolveInScopes(path: string[], scopes: unknown[], lookup: TemplateLook
   return lookup(path);
 }
 
-function resolveObjectPath(root: Record<string, unknown>, path: string[]): ITemplateLookupResult {
+function resolveObjectPath(
+  root: Record<string, unknown>,
+  path: string[]
+): ITemplateLookupResult {
   let current: unknown = root;
   for (const segment of path) {
     if (BLOCKED_KEYS.has(segment)) {
-      return { found: false, error: `Template path '${pathText(path)}' uses blocked key '${segment}'.` };
+      return {
+        found: false,
+        error: `Template path '${pathText(path)}' uses blocked key '${segment}'.`,
+      };
     }
     if (current === null || typeof current !== 'object') {
       return { found: false };
@@ -355,7 +400,11 @@ function stringifyValue(value: unknown, escape: boolean): string {
     text = '';
   } else if (typeof value === 'string') {
     text = value;
-  } else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+  } else if (
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint'
+  ) {
     text = String(value);
   } else {
     text = JSON.stringify(value) ?? '';
@@ -393,7 +442,7 @@ export function validateTemplate(template: string): ITemplateValidationResult {
     return {
       valid: false,
       errors: [(error as Error).message],
-      variables: []
+      variables: [],
     };
   }
 }
@@ -428,21 +477,31 @@ function renderParsed(
       escapeHtml: options.escapeHtml === true,
       strict: options.strict === true,
       preserveUnknown: options.preserveUnknown === true,
-      ...(deferred ? { nestedDepth: 0 } : {})
+      ...(deferred ? { nestedDepth: 0 } : {}),
     },
     [],
     state
   );
   if (output.length > MAX_TEMPLATE_CHARS) {
-    throw new TemplateError(`The rendered output is too long (max ${MAX_TEMPLATE_CHARS} characters).`);
+    throw new TemplateError(
+      `The rendered output is too long (max ${MAX_TEMPLATE_CHARS} characters).`
+    );
   }
-  return { output, used: Array.from(state.used), missing: Array.from(state.missing) };
+  return {
+    output,
+    used: Array.from(state.used),
+    missing: Array.from(state.missing),
+  };
 }
 
-export function isWholeTemplateReference(template: string): { path: string[]; pathText: string } | null {
+export function isWholeTemplateReference(
+  template: string
+): { path: string[]; pathText: string } | null {
   try {
     const nodes = parseTemplate(template);
-    const nonEmpty = nodes.filter(node => node.kind !== 'text' || node.text.length > 0);
+    const nonEmpty = nodes.filter(
+      (node) => node.kind !== 'text' || node.text.length > 0
+    );
     if (nonEmpty.length !== 1) {
       return null;
     }
@@ -498,7 +557,13 @@ export function resolveTemplateArguments(
     }
     return { ok: true, value: resolved };
   } catch (error) {
-    return { ok: false, error: error instanceof TemplateError ? error.message : `Template error: ${(error as Error).message}` };
+    return {
+      ok: false,
+      error:
+        error instanceof TemplateError
+          ? error.message
+          : `Template error: ${(error as Error).message}`,
+    };
   }
 }
 
@@ -507,11 +572,13 @@ function resolveNested(value: unknown, lookup: TemplateLookup): unknown {
     return resolveTemplateValue(value, lookup).value;
   }
   if (Array.isArray(value)) {
-    return value.map(item => resolveNested(item, lookup));
+    return value.map((item) => resolveNested(item, lookup));
   }
   if (value !== null && typeof value === 'object') {
     const resolved: Record<string, unknown> = {};
-    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    for (const [key, nested] of Object.entries(
+      value as Record<string, unknown>
+    )) {
       resolved[key] = resolveNested(nested, lookup);
     }
     return resolved;
@@ -529,16 +596,24 @@ export function resolveMediaStoreReference(
   errorOnMissing: boolean
 ): ITemplateLookupResult {
   if (path.length < 2) {
-    return { found: false, error: 'A mediaStore reference needs an id: use {{ mediaStore.<id> }} or {{ mediaStore.<id>.<accessor> }}.' };
+    return {
+      found: false,
+      error:
+        'A mediaStore reference needs an id: use {{ mediaStore.<id> }} or {{ mediaStore.<id>.<accessor> }}.',
+    };
   }
   const id = path[1];
   const record = store?.map.get(id);
   if (record === undefined) {
     if (errorOnMissing) {
-      const available = store !== undefined && store.map.size > 0
-        ? ` Available media ids: ${Array.from(store.map.keys()).join(', ')}.`
-        : ' No media is currently held in this channel.';
-      return { found: false, error: `Media id ${id} is not held in memory (see media_list).${available}` };
+      const available =
+        store !== undefined && store.map.size > 0
+          ? ` Available media ids: ${Array.from(store.map.keys()).join(', ')}.`
+          : ' No media is currently held in this channel.';
+      return {
+        found: false,
+        error: `Media id ${id} is not held in memory (see media_list).${available}`,
+      };
     }
     return { found: false };
   }
@@ -550,7 +625,10 @@ export function resolveMediaStoreReference(
   }
 
   if (path.length > 3) {
-    return { found: false, error: `Unknown mediaStore accessor '${path.slice(2).join('.')}'.` };
+    return {
+      found: false,
+      error: `Unknown mediaStore accessor '${path.slice(2).join('.')}'.`,
+    };
   }
 
   const accessor = path[2];
@@ -561,7 +639,10 @@ export function resolveMediaStoreReference(
       try {
         return { found: true, value: JSON.parse(bytesToText(record)) };
       } catch (error) {
-        return { found: false, error: `Media id ${id} is not valid JSON: ${(error as Error).message}` };
+        return {
+          found: false,
+          error: `Media id ${id} is not valid JSON: ${(error as Error).message}`,
+        };
       }
     }
     case 'base64':
@@ -581,7 +662,7 @@ export function resolveMediaStoreReference(
     default:
       return {
         found: false,
-        error: `Unknown mediaStore accessor '${accessor}'. Use text, json, base64, base64url, hex, uint8array, filename, contentType, or size.`
+        error: `Unknown mediaStore accessor '${accessor}'. Use text, json, base64, base64url, hex, uint8array, filename, contentType, or size.`,
       };
   }
 }
@@ -592,15 +673,22 @@ export function resolveScratchpadReference(
   errorOnMissing: boolean
 ): ITemplateLookupResult {
   if (path.length !== 2) {
-    return { found: false, error: 'A scratchpad reference needs a key: use {{ scratchpad.<key> }}.' };
+    return {
+      found: false,
+      error: 'A scratchpad reference needs a key: use {{ scratchpad.<key> }}.',
+    };
   }
   const key = path[1];
   if (scratchpad === undefined || !scratchpad.has(key)) {
     if (errorOnMissing) {
-      const available = scratchpad !== undefined && scratchpad.size > 0
-        ? ` Available scratchpad keys: ${Array.from(scratchpad.keys()).join(', ')}.`
-        : ' The scratchpad is empty.';
-      return { found: false, error: `Scratchpad note '${key}' does not exist.${available}` };
+      const available =
+        scratchpad !== undefined && scratchpad.size > 0
+          ? ` Available scratchpad keys: ${Array.from(scratchpad.keys()).join(', ')}.`
+          : ' The scratchpad is empty.';
+      return {
+        found: false,
+        error: `Scratchpad note '${key}' does not exist.${available}`,
+      };
     }
     return { found: false };
   }
@@ -624,7 +712,7 @@ export function createReservedLookup(
     if (errorOnMissing) {
       return {
         found: false,
-        error: `Unknown template reference '${pathText(path)}'. Use mediaStore.<id>[.<accessor>] or scratchpad.<key>.`
+        error: `Unknown template reference '${pathText(path)}'. Use mediaStore.<id>[.<accessor>] or scratchpad.<key>.`,
       };
     }
     return { found: false };
@@ -664,7 +752,7 @@ export function hasBlockedKey(value: unknown, depth = 0): boolean {
     return true;
   }
   if (Array.isArray(value)) {
-    return value.some(item => hasBlockedKey(item, depth + 1));
+    return value.some((item) => hasBlockedKey(item, depth + 1));
   }
   if (value !== null && typeof value === 'object') {
     for (const key of Object.keys(value as Record<string, unknown>)) {

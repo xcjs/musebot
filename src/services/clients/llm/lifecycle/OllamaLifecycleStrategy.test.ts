@@ -13,12 +13,18 @@ jest.mock('undici', (): unknown => {
   const actual = jest.requireActual<Record<string, unknown>>('undici');
   return {
     ...actual,
-    fetch: (...args: Parameters<typeof fetch>): Promise<Response> => fetchMock(...args),
+    fetch: (...args: Parameters<typeof fetch>): Promise<Response> =>
+      fetchMock(...args),
   };
 });
 
 const mockLogger = {
-  debug: jest.fn(), info: jest.fn(), success: jest.fn(), warn: jest.fn(), error: jest.fn(), fatal: jest.fn()
+  debug: jest.fn(),
+  info: jest.fn(),
+  success: jest.fn(),
+  warn: jest.fn(),
+  error: jest.fn(),
+  fatal: jest.fn(),
 };
 
 function makeHost(url: string, token: string | null = null): ILlmHost {
@@ -38,7 +44,8 @@ describe('OllamaLifecycleStrategy', () => {
       makeHost('http://localhost:11434'),
       'test-model',
       mockLogger as never,
-      10);
+      10
+    );
   });
 
   it('free() posts keep_alive: 0 to /api/generate', async (): Promise<void> => {
@@ -49,8 +56,13 @@ describe('OllamaLifecycleStrategy', () => {
     expect(result).toBe(true);
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url as string)).toBe('http://localhost:11434/api/generate');
-    expect(JSON.parse(init.body as string)).toEqual({ model: 'test-model', keep_alive: 0 });
-    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: 'test-model',
+      keep_alive: 0,
+    });
+    expect(
+      (init.headers as Record<string, string>).Authorization
+    ).toBeUndefined();
   });
 
   it('freeModel() posts the requested model with keep_alive: 0 to /api/generate', async (): Promise<void> => {
@@ -61,7 +73,10 @@ describe('OllamaLifecycleStrategy', () => {
     expect(result).toBe(true);
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url as string)).toBe('http://localhost:11434/api/generate');
-    expect(JSON.parse(init.body as string)).toEqual({ model: 'other-model', keep_alive: 0 });
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: 'other-model',
+      keep_alive: 0,
+    });
   });
 
   it('sends Authorization header only when token present', async (): Promise<void> => {
@@ -69,27 +84,36 @@ describe('OllamaLifecycleStrategy', () => {
       makeHost('http://localhost:11434', 'secret-token'),
       'test-model',
       mockLogger as never,
-      10);
+      10
+    );
     fetchMock.mockResolvedValue(mockResponse(200, {}));
 
     await authed.free();
 
     const [, init] = fetchMock.mock.calls[0];
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer secret-token');
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer secret-token'
+    );
   });
 
   it('isModelLoaded() returns true when model present in /api/ps', async (): Promise<void> => {
-    fetchMock.mockResolvedValue(mockResponse(200, { models: [{ name: 'test-model' }] }));
+    fetchMock.mockResolvedValue(
+      mockResponse(200, { models: [{ name: 'test-model' }] })
+    );
 
     expect(await strategy.isModelLoaded()).toBe(true);
-    expect(String(fetchMock.mock.calls[0][0] as string)).toBe('http://localhost:11434/api/ps');
+    expect(String(fetchMock.mock.calls[0][0] as string)).toBe(
+      'http://localhost:11434/api/ps'
+    );
   });
 
   it('waitForModelUnload() polls /api/ps until model absent, then true', async (): Promise<void> => {
     fetchMock
-      .mockResolvedValueOnce(mockResponse(200, {}))                            // free
-      .mockResolvedValueOnce(mockResponse(200, { models: [{ name: 'test-model' }] })) // still loaded
-      .mockResolvedValueOnce(mockResponse(200, { models: [] }));               // gone
+      .mockResolvedValueOnce(mockResponse(200, {})) // free
+      .mockResolvedValueOnce(
+        mockResponse(200, { models: [{ name: 'test-model' }] })
+      ) // still loaded
+      .mockResolvedValueOnce(mockResponse(200, { models: [] })); // gone
 
     const result = await strategy.waitForModelUnload(10);
 
@@ -98,30 +122,52 @@ describe('OllamaLifecycleStrategy', () => {
   });
 
   it('getContextWindow() reads *.context_length from /api/show model_info', async (): Promise<void> => {
-    fetchMock.mockResolvedValue(mockResponse(200, {
-      model_info: { 'gemma.context_length': 100000 }
-    }));
+    fetchMock.mockResolvedValue(
+      mockResponse(200, {
+        model_info: { 'gemma.context_length': 100000 },
+      })
+    );
 
     expect(await strategy.getContextWindow()).toBe(100000);
   });
 
   it('hasInputModality() true for image when capabilities includes vision', async (): Promise<void> => {
-    fetchMock.mockResolvedValue(mockResponse(200, { capabilities: ['vision'] }));
+    fetchMock.mockResolvedValue(
+      mockResponse(200, { capabilities: ['vision'] })
+    );
 
-    expect(await strategy.hasInputModality('test-model', LlmModality.Image)).toBe(true);
+    expect(
+      await strategy.hasInputModality('test-model', LlmModality.Image)
+    ).toBe(true);
   });
 
   it('hasInputModality() returns false for audio and video without any fetch call', async (): Promise<void> => {
-    expect(await strategy.hasInputModality('test-model', LlmModality.Audio)).toBe(false);
-    expect(await strategy.hasInputModality('test-model', LlmModality.Video)).toBe(false);
+    expect(
+      await strategy.hasInputModality('test-model', LlmModality.Audio)
+    ).toBe(false);
+    expect(
+      await strategy.hasInputModality('test-model', LlmModality.Video)
+    ).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('every request carries an undici dispatcher resolved from timeoutMinutes (0 = disabled)', async (): Promise<void> => {
     fetchMock.mockResolvedValue(mockResponse(200, {}));
 
-    const zero = new OllamaLifecycleStrategy(makeHost('http://localhost:11434'), 'm', mockLogger as never, 10, 0);
-    const capped = new OllamaLifecycleStrategy(makeHost('http://localhost:11434'), 'm', mockLogger as never, 10, 7);
+    const zero = new OllamaLifecycleStrategy(
+      makeHost('http://localhost:11434'),
+      'm',
+      mockLogger as never,
+      10,
+      0
+    );
+    const capped = new OllamaLifecycleStrategy(
+      makeHost('http://localhost:11434'),
+      'm',
+      mockLogger as never,
+      10,
+      7
+    );
 
     await zero.free();
     await capped.isModelLoaded();
@@ -129,7 +175,9 @@ describe('OllamaLifecycleStrategy', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
     for (const call of fetchMock.mock.calls) {
-      const init = call[1] as RequestInit & { dispatcher?: { constructor: { name: string } } };
+      const init = call[1] as RequestInit & {
+        dispatcher?: { constructor: { name: string } };
+      };
       expect(init.dispatcher).toBeDefined();
       expect(init.dispatcher.constructor.name).toBe('Agent');
     }

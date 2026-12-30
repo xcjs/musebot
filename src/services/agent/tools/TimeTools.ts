@@ -4,10 +4,17 @@
 // time_now: report the current UTC time, Unix epoch, and the local wall clock
 // for an optional IANA timezone.
 
-import { IAgentTool, IToolContext, IToolParameters, IToolResult } from './IAgentTool.js';
+import {
+  IAgentTool,
+  IToolContext,
+  IToolParameters,
+  IToolResult,
+} from './IAgentTool.js';
 
 // Resolves a validated IANA timezone name to a default name when omitted.
-function resolveTimeZone(raw: unknown): { timezone: string } | { error: string } {
+function resolveTimeZone(
+  raw: unknown
+): { timezone: string } | { error: string } {
   if (raw === undefined || raw === null) {
     return { timezone: 'UTC' };
   }
@@ -21,7 +28,7 @@ function resolveTimeZone(raw: unknown): { timezone: string } | { error: string }
     return { timezone };
   } catch {
     return {
-      error: `Unknown timezone '${timezone}'. Use an IANA name like "UTC", "Europe/London", or "America/New_York".`
+      error: `Unknown timezone '${timezone}'. Use an IANA name like "UTC", "Europe/London", or "America/New_York".`,
     };
   }
 }
@@ -37,10 +44,11 @@ function formatWallClock(instant: Date, timezone: string): string {
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-    weekday: 'long'
+    weekday: 'long',
   }).formatToParts(instant);
 
-  const value = (type: string): string => parts.find(part => part.type === type)?.value ?? '';
+  const value = (type: string): string =>
+    parts.find((part) => part.type === type)?.value ?? '';
   const year = value('year');
   const month = value('month').padStart(2, '0');
   const day = value('day').padStart(2, '0');
@@ -54,20 +62,25 @@ function formatWallClock(instant: Date, timezone: string): string {
 export class TimeNowTool implements IAgentTool {
   readonly name = 'time_now';
   readonly parallelSafe = true;
-  readonly description = 'Get the current date and time: UTC ISO timestamp, Unix epoch, and local wall clock for an optional IANA timezone (default UTC).';
+  readonly description =
+    'Get the current date and time: UTC ISO timestamp, Unix epoch, and local wall clock for an optional IANA timezone (default UTC).';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       timezone: {
         type: 'string',
-        description: 'Optional IANA timezone name, e.g. "America/New_York" or "Europe/London". Defaults to UTC.'
-      }
+        description:
+          'Optional IANA timezone name, e.g. "America/New_York" or "Europe/London". Defaults to UTC.',
+      },
     },
     required: [],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, _context: IToolContext): Promise<IToolResult> {
+  execute(
+    input: Record<string, unknown>,
+    _context: IToolContext
+  ): Promise<IToolResult> {
     const resolved = resolveTimeZone(input['timezone']);
     if ('error' in resolved) {
       return Promise.resolve({ ok: false, content: resolved.error });
@@ -79,7 +92,7 @@ export class TimeNowTool implements IAgentTool {
     const lines = [
       `UTC: ${instant.toISOString()}`,
       `${timezone}: ${formatWallClock(instant, timezone)}`,
-      `Unix epoch: ${Math.floor(epochMs / 1000)} seconds (${epochMs} ms)`
+      `Unix epoch: ${Math.floor(epochMs / 1000)} seconds (${epochMs} ms)`,
     ];
 
     return Promise.resolve({ ok: true, content: lines.join('\n') });

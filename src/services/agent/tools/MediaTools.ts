@@ -7,45 +7,72 @@
 // media_describe: set a record's filename and/or description.
 // media_import: store text, base64, or hex data as a new registry object.
 
-import { allocateMediaId, getMediaRecord, IAgentTool, IMediaRecord, IToolContext, IToolParameters, IToolResult, MAX_MEDIA_FILE_BYTES, MAX_MEDIA_TOTAL_BYTES, mediaCleanupNudge, mediaObjectCapBytes, tryRegisterMedia } from './IAgentTool.js';
+import {
+  allocateMediaId,
+  getMediaRecord,
+  IAgentTool,
+  IMediaRecord,
+  IToolContext,
+  IToolParameters,
+  IToolResult,
+  MAX_MEDIA_FILE_BYTES,
+  MAX_MEDIA_TOTAL_BYTES,
+  mediaCleanupNudge,
+  mediaObjectCapBytes,
+  tryRegisterMedia,
+} from './IAgentTool.js';
 import { resolveContentType } from './MediaContentType.js';
 
 // Lists every held media record with its descriptor metadata.
 export class MediaListTool implements IAgentTool {
   readonly name = 'media_list';
   readonly parallelSafe = true;
-  readonly description = 'List media held in memory for this session (ids, filenames, content types, sizes, descriptions). Media ids are referenced by chat_reply attachments, llm_analyze_media, ComfyUI workflow media bindings, and released with media_release.';
+  readonly description =
+    'List media held in memory for this session (ids, filenames, content types, sizes, descriptions). Media ids are referenced by chat_reply attachments, llm_analyze_media, ComfyUI workflow media bindings, and released with media_release.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {},
     required: [],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(_input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+  execute(
+    _input: Record<string, unknown>,
+    context: IToolContext
+  ): Promise<IToolResult> {
     const records = Array.from(context.mediaRegistry.values());
-    const heldBytes = records.reduce((sum, record) => sum + record.bytes.length, 0);
+    const heldBytes = records.reduce(
+      (sum, record) => sum + record.bytes.length,
+      0
+    );
 
     if (records.length === 0) {
       const nudge = mediaCleanupNudge(context);
       return Promise.resolve({
         ok: true,
-        content: ['No media is currently held in memory.', ...(nudge.length > 0 ? [nudge] : [])].join('\n')
+        content: [
+          'No media is currently held in memory.',
+          ...(nudge.length > 0 ? [nudge] : []),
+        ].join('\n'),
       });
     }
 
-    const lines = records.map(record => {
+    const lines = records.map((record) => {
       const kind = record.kind !== undefined ? `, kind ${record.kind}` : '';
       const meta: string[] = [
         `${record.id}: ${record.filename} (${record.contentType}${kind}, ${record.bytes.length} bytes)`,
         `  source: ${record.sourceTool}`,
-        `  description: ${record.description ?? '(none)'}`
+        `  description: ${record.description ?? '(none)'}`,
       ];
       if (record.createdAt !== undefined) {
-        meta.push(`  created: ${record.createdAt}${record.lastAccessedAt !== undefined ? `, last accessed: ${record.lastAccessedAt}` : ''}`);
+        meta.push(
+          `  created: ${record.createdAt}${record.lastAccessedAt !== undefined ? `, last accessed: ${record.lastAccessedAt}` : ''}`
+        );
       }
       if (record.requestedBy !== undefined && record.requestedBy !== null) {
-        meta.push(`  requested by: ${record.requestedBy.username} (${record.requestedBy.userId}), delivered: ${record.delivered === true}`);
+        meta.push(
+          `  requested by: ${record.requestedBy.username} (${record.requestedBy.userId}), delivered: ${record.delivered === true}`
+        );
       }
       if (context.mediaStore?.isPinned(record.id) === true) {
         meta.push('  pinned by an active job');
@@ -54,10 +81,14 @@ export class MediaListTool implements IAgentTool {
     });
 
     if (context.mediaStore !== undefined) {
-      lines.push(`total: ${records.length} record(s), ${heldBytes} bytes (${context.mediaStore.limitsDescription()})`);
+      lines.push(
+        `total: ${records.length} record(s), ${heldBytes} bytes (${context.mediaStore.limitsDescription()})`
+      );
     } else {
-      lines.push(`total: ${records.length} record(s), ${heldBytes} bytes `
-        + `(per-file cap ${MAX_MEDIA_FILE_BYTES}, session budget ${MAX_MEDIA_TOTAL_BYTES})`);
+      lines.push(
+        `total: ${records.length} record(s), ${heldBytes} bytes ` +
+          `(per-file cap ${MAX_MEDIA_FILE_BYTES}, session budget ${MAX_MEDIA_TOTAL_BYTES})`
+      );
     }
     const nudge = mediaCleanupNudge(context);
     if (nudge.length > 0) {
@@ -71,34 +102,54 @@ export class MediaListTool implements IAgentTool {
 // Sets or updates a held record's filename and/or description.
 export class MediaDescribeTool implements IAgentTool {
   readonly name = 'media_describe';
-  readonly description = 'Set a media record\'s filename and/or description. Media must be held in memory (see media_list).';
+  readonly description =
+    "Set a media record's filename and/or description. Media must be held in memory (see media_list).";
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
       id: { type: 'string', description: 'The media id to update.' },
       name: { type: 'string', description: 'Optional replacement filename.' },
-      description: { type: 'string', description: 'Optional description of what the media contains or is for.' }
+      description: {
+        type: 'string',
+        description:
+          'Optional description of what the media contains or is for.',
+      },
     },
     required: ['id'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+  execute(
+    input: Record<string, unknown>,
+    context: IToolContext
+  ): Promise<IToolResult> {
     const id = (typeof input['id'] === 'string' ? input['id'] : '').trim();
     if (id.length === 0) {
-      return Promise.resolve({ ok: false, content: 'The id parameter is required.' });
+      return Promise.resolve({
+        ok: false,
+        content: 'The id parameter is required.',
+      });
     }
 
     const record: IMediaRecord | undefined = getMediaRecord(context, id);
     if (record === undefined) {
-      return Promise.resolve({ ok: false, content: `Media id ${id} is not held in memory (see media_list).` });
+      return Promise.resolve({
+        ok: false,
+        content: `Media id ${id} is not held in memory (see media_list).`,
+      });
     }
 
     const name = typeof input['name'] === 'string' ? input['name'].trim() : '';
-    const description = typeof input['description'] === 'string' ? input['description'].trim() : '';
+    const description =
+      typeof input['description'] === 'string'
+        ? input['description'].trim()
+        : '';
 
     if (name.length === 0 && description.length === 0) {
-      return Promise.resolve({ ok: false, content: 'Provide at least one of name or description.' });
+      return Promise.resolve({
+        ok: false,
+        content: 'Provide at least one of name or description.',
+      });
     }
 
     if (name.length > 0) {
@@ -112,8 +163,9 @@ export class MediaDescribeTool implements IAgentTool {
     const nudge = mediaCleanupNudge(context);
     return Promise.resolve({
       ok: true,
-      content: `${record.id}: updated to ${record.filename} — description: ${record.description ?? '(none)'}`
-        + (nudge.length > 0 ? `\n${nudge}` : '')
+      content:
+        `${record.id}: updated to ${record.filename} — description: ${record.description ?? '(none)'}` +
+        (nudge.length > 0 ? `\n${nudge}` : ''),
     });
   }
 }
@@ -122,28 +174,43 @@ export class MediaDescribeTool implements IAgentTool {
 export class MediaReleaseTool implements IAgentTool {
   readonly name = 'media_release';
   readonly destructive = true;
-  readonly description = 'Release held media from memory to free the registry budget. Pass comma-separated media ids, or "all" to release everything. Referenced ids must come from media_list or earlier results.';
+  readonly description =
+    'Release held media from memory to free the registry budget. Pass comma-separated media ids, or "all" to release everything. Referenced ids must come from media_list or earlier results.';
   readonly parameters: IToolParameters = {
     type: 'object',
     properties: {
-      ids: { type: 'string', description: 'Comma-separated media ids to release, or "all".' }
+      ids: {
+        type: 'string',
+        description: 'Comma-separated media ids to release, or "all".',
+      },
     },
     required: ['ids'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+  execute(
+    input: Record<string, unknown>,
+    context: IToolContext
+  ): Promise<IToolResult> {
     const raw = (typeof input['ids'] === 'string' ? input['ids'] : '').trim();
     if (raw.length === 0) {
-      return Promise.resolve({ ok: false, content: 'The ids parameter is required (comma-separated ids, or "all").' });
+      return Promise.resolve({
+        ok: false,
+        content:
+          'The ids parameter is required (comma-separated ids, or "all").',
+      });
     }
 
     if (raw.toLowerCase() === 'all') {
       if (context.mediaStore !== undefined) {
         const result = context.mediaStore.releaseAll();
-        const lines = [`Released ${result.released} media record(s); ${result.freed} bytes freed.`];
+        const lines = [
+          `Released ${result.released} media record(s); ${result.freed} bytes freed.`,
+        ];
         if (result.blocked.length > 0) {
-          lines.push(`Pinned by active jobs and kept: ${result.blocked.join(', ')}.`);
+          lines.push(
+            `Pinned by active jobs and kept: ${result.blocked.join(', ')}.`
+          );
         }
         if (context.mediaStore.map.size === 0) {
           lines.push('The registry is now empty.');
@@ -154,18 +221,30 @@ export class MediaReleaseTool implements IAgentTool {
         if (nudgeAll.length > 0) {
           lines.push(nudgeAll);
         }
-        return Promise.resolve({ ok: result.released > 0 || result.blocked.length === 0, content: lines.join('\n') });
+        return Promise.resolve({
+          ok: result.released > 0 || result.blocked.length === 0,
+          content: lines.join('\n'),
+        });
       }
       const count = context.mediaRegistry.size;
       const freed = this.#heldBytes(context);
       context.mediaRegistry.clear();
-      return Promise.resolve({ ok: true, content: `Released ${count} media record(s); ${freed} bytes freed. The registry is now empty.` });
+      return Promise.resolve({
+        ok: true,
+        content: `Released ${count} media record(s); ${freed} bytes freed. The registry is now empty.`,
+      });
     }
 
-    const requested = raw.split(',').map(id => id.trim()).filter(id => id.length > 0);
+    const requested = raw
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0);
 
     if (requested.length === 0) {
-      return Promise.resolve({ ok: false, content: 'No media ids were provided (comma-separated ids, or "all").' });
+      return Promise.resolve({
+        ok: false,
+        content: 'No media ids were provided (comma-separated ids, or "all").',
+      });
     }
 
     const released: string[] = [];
@@ -193,9 +272,10 @@ export class MediaReleaseTool implements IAgentTool {
       released.push(id);
     }
 
-    const lines = released.length > 0
-      ? [`Released ${released.length} media record(s); ${freed} bytes freed.`]
-      : ['No matching media was released.'];
+    const lines =
+      released.length > 0
+        ? [`Released ${released.length} media record(s); ${freed} bytes freed.`]
+        : ['No matching media was released.'];
     const remaining = context.mediaRegistry.size;
     lines.push(`${remaining} record(s) remain held.`);
 
@@ -203,19 +283,24 @@ export class MediaReleaseTool implements IAgentTool {
       lines.push(`Not held in memory: ${missing.join(', ')}.`);
     }
     if (blocked.length > 0) {
-      lines.push(...blocked.map(message => `Cannot release: ${message}`));
+      lines.push(...blocked.map((message) => `Cannot release: ${message}`));
     }
     const nudge = mediaCleanupNudge(context);
     if (nudge.length > 0) {
       lines.push(nudge);
     }
 
-    return Promise.resolve({ ok: released.length > 0, content: lines.join('\n') });
+    return Promise.resolve({
+      ok: released.length > 0,
+      content: lines.join('\n'),
+    });
   }
 
   #heldBytes(context: IToolContext): number {
-    return Array.from(context.mediaRegistry.values())
-      .reduce((sum, record) => sum + record.bytes.length, 0);
+    return Array.from(context.mediaRegistry.values()).reduce(
+      (sum, record) => sum + record.bytes.length,
+      0
+    );
   }
 }
 
@@ -226,7 +311,8 @@ const MAX_IMPORT_FILENAME_CHARS = 200;
 // workflow bindings.
 export class MediaImportTool implements IAgentTool {
   readonly name = 'media_import';
-  readonly description = 'Store data from the conversation in the channel media store as a new media object and return its media id. Use this to turn base64/hex strings or large text into stored records that chat_reply can attach, llm_analyze_media can analyze, ComfyUI media_id can bind as an image input, or {{ mediaStore.<id>.<accessor> }} templates can pull into later tool inputs. encoding: "text" stores the string as UTF-8 bytes, "base64" decodes standard or URL-safe base64 (whitespace ignored, padding optional) into bytes, and "hex" decodes hex (whitespace and optional 0x prefix ignored) into bytes. data is stored verbatim (not mustache-expanded), which makes this the way to park a ComfyUI workflow/graph JSON that still contains Handlebars placeholders ({{{ prompt }}}, {{{ image }}}, ...) and/or deferred {{ mediaStore.<id>.* }} references; reference the stored graph at enqueue time with taskqueue_enqueue graph="{{ mediaStore.<id>.text }}".';
+  readonly description =
+    'Store data from the conversation in the channel media store as a new media object and return its media id. Use this to turn base64/hex strings or large text into stored records that chat_reply can attach, llm_analyze_media can analyze, ComfyUI media_id can bind as an image input, or {{ mediaStore.<id>.<accessor> }} templates can pull into later tool inputs. encoding: "text" stores the string as UTF-8 bytes, "base64" decodes standard or URL-safe base64 (whitespace ignored, padding optional) into bytes, and "hex" decodes hex (whitespace and optional 0x prefix ignored) into bytes. data is stored verbatim (not mustache-expanded), which makes this the way to park a ComfyUI workflow/graph JSON that still contains Handlebars placeholders ({{{ prompt }}}, {{{ image }}}, ...) and/or deferred {{ mediaStore.<id>.* }} references; reference the stored graph at enqueue time with taskqueue_enqueue graph="{{ mediaStore.<id>.text }}".';
   readonly rawParameters = ['data'];
   readonly parameters: IToolParameters = {
     type: 'object',
@@ -234,34 +320,65 @@ export class MediaImportTool implements IAgentTool {
       encoding: {
         type: 'string',
         enum: ['text', 'base64', 'hex'],
-        description: '"text" stores UTF-8 text, "base64" decodes base64/base64url, "hex" decodes hex digits.'
+        description:
+          '"text" stores UTF-8 text, "base64" decodes base64/base64url, "hex" decodes hex digits.',
       },
-      data: { type: 'string', description: 'The text or encoded data to store.' },
-      filename: { type: 'string', description: 'Filename for the stored object; also used to infer content_type when omitted.' },
-      content_type: { type: 'string', description: 'Optional MIME type (e.g. "text/plain", "image/png"); inferred from filename when omitted.' },
-      description: { type: 'string', description: 'Optional description of what the stored object contains.' }
+      data: {
+        type: 'string',
+        description: 'The text or encoded data to store.',
+      },
+      filename: {
+        type: 'string',
+        description:
+          'Filename for the stored object; also used to infer content_type when omitted.',
+      },
+      content_type: {
+        type: 'string',
+        description:
+          'Optional MIME type (e.g. "text/plain", "image/png"); inferred from filename when omitted.',
+      },
+      description: {
+        type: 'string',
+        description: 'Optional description of what the stored object contains.',
+      },
     },
     required: ['encoding', 'data', 'filename'],
-    additionalProperties: false
+    additionalProperties: false,
   };
 
-  execute(input: Record<string, unknown>, context: IToolContext): Promise<IToolResult> {
+  execute(
+    input: Record<string, unknown>,
+    context: IToolContext
+  ): Promise<IToolResult> {
     const encoding = input['encoding'];
     if (encoding !== 'text' && encoding !== 'base64' && encoding !== 'hex') {
-      return Promise.resolve({ ok: false, content: 'The encoding parameter must be "text", "base64", or "hex".' });
+      return Promise.resolve({
+        ok: false,
+        content: 'The encoding parameter must be "text", "base64", or "hex".',
+      });
     }
 
     const data = input['data'];
     if (typeof data !== 'string' || data.length === 0) {
-      return Promise.resolve({ ok: false, content: 'The data parameter is required.' });
+      return Promise.resolve({
+        ok: false,
+        content: 'The data parameter is required.',
+      });
     }
 
-    const filename = typeof input['filename'] === 'string' ? input['filename'].trim() : '';
+    const filename =
+      typeof input['filename'] === 'string' ? input['filename'].trim() : '';
     if (filename.length === 0) {
-      return Promise.resolve({ ok: false, content: 'The filename parameter is required.' });
+      return Promise.resolve({
+        ok: false,
+        content: 'The filename parameter is required.',
+      });
     }
     if (filename.length > MAX_IMPORT_FILENAME_CHARS) {
-      return Promise.resolve({ ok: false, content: `The filename is too long (max ${MAX_IMPORT_FILENAME_CHARS} characters).` });
+      return Promise.resolve({
+        ok: false,
+        content: `The filename is too long (max ${MAX_IMPORT_FILENAME_CHARS} characters).`,
+      });
     }
 
     let bytes: Buffer;
@@ -285,14 +402,23 @@ export class MediaImportTool implements IAgentTool {
     if (bytes.length > maxObjectBytes) {
       return Promise.resolve({
         ok: false,
-        content: `The stored object is ${bytes.length} bytes, over the ${maxObjectBytes} byte cap.`
+        content: `The stored object is ${bytes.length} bytes, over the ${maxObjectBytes} byte cap.`,
       });
     }
 
-    const rawContentType = typeof input['content_type'] === 'string' ? input['content_type'].trim().toLowerCase() : '';
+    const rawContentType =
+      typeof input['content_type'] === 'string'
+        ? input['content_type'].trim().toLowerCase()
+        : '';
     const contentType = resolveContentType(rawContentType, filename);
-    const description = typeof input['description'] === 'string' ? input['description'].trim() : '';
-    const mediaId = allocateMediaId(context, `import-${Date.now()}-${this.#mediaCounter++}`);
+    const description =
+      typeof input['description'] === 'string'
+        ? input['description'].trim()
+        : '';
+    const mediaId = allocateMediaId(
+      context,
+      `import-${Date.now()}-${this.#mediaCounter++}`
+    );
     const record: IMediaRecord = {
       id: mediaId,
       filename,
@@ -301,7 +427,7 @@ export class MediaImportTool implements IAgentTool {
       sourceTool: this.name,
       sourceDetail: { encoding },
       ...(description.length > 0 ? { description } : {}),
-      requestedBy: { userId: context.userId, username: context.username }
+      requestedBy: { userId: context.userId, username: context.username },
     };
 
     const registryError = tryRegisterMedia(context, record);
@@ -313,9 +439,12 @@ export class MediaImportTool implements IAgentTool {
     return Promise.resolve({
       ok: true,
       media: [record],
-      content: `media id: ${mediaId}\nfilename: ${filename}\ncontentType: ${contentType}\nsize: ${bytes.length} bytes `
-        + '(stored in the channel media store — reference it with the chat_reply media_ids attachment parameter, taskqueue_enqueue media_id for image edits, llm_analyze_media, or {{ mediaStore.' + mediaId + '.* }} templates).'
-        + (nudge.length > 0 ? `\n${nudge}` : '')
+      content:
+        `media id: ${mediaId}\nfilename: ${filename}\ncontentType: ${contentType}\nsize: ${bytes.length} bytes ` +
+        '(stored in the channel media store — reference it with the chat_reply media_ids attachment parameter, taskqueue_enqueue media_id for image edits, llm_analyze_media, or {{ mediaStore.' +
+        mediaId +
+        '.* }} templates).' +
+        (nudge.length > 0 ? `\n${nudge}` : ''),
     });
   }
 

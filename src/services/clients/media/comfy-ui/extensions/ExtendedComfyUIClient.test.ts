@@ -1,6 +1,13 @@
 import { EventEmitter } from 'node:events';
 
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import type { QueuePromptResult } from 'comfy-ui-client';
 
 import { ExtendedComfyUIClient } from './ExtendedComfyUIClient.js';
@@ -17,7 +24,10 @@ const flushMicrotasks = async (): Promise<void> => {
   }
 };
 
-const withDeadline = async <T>(promise: Promise<T>, milliseconds = 100): Promise<T> => {
+const withDeadline = async <T>(
+  promise: Promise<T>,
+  milliseconds = 100
+): Promise<T> => {
   let timer: NodeJS.Timeout | undefined;
 
   try {
@@ -36,7 +46,9 @@ const withDeadline = async <T>(promise: Promise<T>, milliseconds = 100): Promise
   }
 };
 
-const readyHistory = (promptId: string): Record<string, { prompt: unknown[]; outputs: Record<string, unknown> }> => ({
+const readyHistory = (
+  promptId: string
+): Record<string, { prompt: unknown[]; outputs: Record<string, unknown> }> => ({
   [promptId]: {
     prompt: [],
     outputs: {
@@ -71,9 +83,18 @@ describe('ExtendedComfyUIClient', () => {
       });
     };
 
-    const mockRenderedMedia = (promptId = 'prompt-1'): { getHistory: jest.SpiedFunction<ExtendedComfyUIClient['getHistory']>; getMedia: jest.SpiedFunction<ExtendedComfyUIClient['getMedia']> } => {
-      const getHistory = jest.spyOn(client, 'getHistory').mockResolvedValue(readyHistory(promptId));
-      const getMedia = jest.spyOn(client, 'getMedia').mockResolvedValue(new Blob(['image']));
+    const mockRenderedMedia = (
+      promptId = 'prompt-1'
+    ): {
+      getHistory: jest.SpiedFunction<ExtendedComfyUIClient['getHistory']>;
+      getMedia: jest.SpiedFunction<ExtendedComfyUIClient['getMedia']>;
+    } => {
+      const getHistory = jest
+        .spyOn(client, 'getHistory')
+        .mockResolvedValue(readyHistory(promptId));
+      const getMedia = jest
+        .spyOn(client, 'getMedia')
+        .mockResolvedValue(new Blob(['image']));
 
       return { getHistory, getMedia };
     };
@@ -103,26 +124,44 @@ describe('ExtendedComfyUIClient', () => {
 
       const promise = client.getMultiMedia({} as never);
       await flushMicrotasks();
-      socket.emit('message', Buffer.from(JSON.stringify({
-        type: 'execution_error',
-        data: { node: '3', prompt_id: 'prompt-1', exception_message: 'CUDA out of memory' },
-      })), false);
+      socket.emit(
+        'message',
+        Buffer.from(
+          JSON.stringify({
+            type: 'execution_error',
+            data: {
+              node: '3',
+              prompt_id: 'prompt-1',
+              exception_message: 'CUDA out of memory',
+            },
+          })
+        ),
+        false
+      );
 
       await expect(withDeadline(promise)).rejects.toThrow('CUDA out of memory');
     });
 
     it('does not miss a completion event received before queuePrompt resolves', async (): Promise<void> => {
       let resolveQueue: ((value: QueuePromptResult) => void) | undefined;
-      jest.spyOn(client, 'queuePrompt').mockReturnValue(new Promise<QueuePromptResult>((resolve) => {
-        resolveQueue = resolve;
-      }));
+      jest.spyOn(client, 'queuePrompt').mockReturnValue(
+        new Promise<QueuePromptResult>((resolve) => {
+          resolveQueue = resolve;
+        })
+      );
       const { getMedia } = mockRenderedMedia();
 
       const promise = client.getMultiMedia({} as never);
-      socket.emit('message', Buffer.from(JSON.stringify({
-        type: 'executing',
-        data: { node: null, prompt_id: 'prompt-1' },
-      })), false);
+      socket.emit(
+        'message',
+        Buffer.from(
+          JSON.stringify({
+            type: 'executing',
+            data: { node: null, prompt_id: 'prompt-1' },
+          })
+        ),
+        false
+      );
       resolveQueue?.({ prompt_id: 'prompt-1', number: 1, node_errors: {} });
 
       await expect(withDeadline(promise)).resolves.toMatchObject({
@@ -137,10 +176,16 @@ describe('ExtendedComfyUIClient', () => {
 
       const promise = client.getMultiMedia({} as never);
       await flushMicrotasks();
-      socket.emit('message', Buffer.from(JSON.stringify({
-        type: 'execution_success',
-        data: { node: null, prompt_id: 'prompt-1' },
-      })), false);
+      socket.emit(
+        'message',
+        Buffer.from(
+          JSON.stringify({
+            type: 'execution_success',
+            data: { node: null, prompt_id: 'prompt-1' },
+          })
+        ),
+        false
+      );
 
       await expect(withDeadline(promise)).resolves.toMatchObject({
         '9': [{ media: { filename: 'out.png' } }],
@@ -151,7 +196,8 @@ describe('ExtendedComfyUIClient', () => {
     it('finds finished outputs by polling history when the completion event is missed', async (): Promise<void> => {
       jest.useFakeTimers();
       mockQueuePrompt();
-      const getHistory = jest.spyOn(client, 'getHistory')
+      const getHistory = jest
+        .spyOn(client, 'getHistory')
         .mockResolvedValueOnce({})
         .mockResolvedValueOnce(readyHistory('prompt-1'));
       jest.spyOn(client, 'getMedia').mockResolvedValue(new Blob(['image']));
@@ -172,10 +218,16 @@ describe('ExtendedComfyUIClient', () => {
 
       const promise = client.getMultiMedia({} as never);
       await flushMicrotasks();
-      socket.emit('message', Buffer.from(JSON.stringify({
-        type: 'execution_success',
-        data: { node: null, prompt_id: 'prompt-1' },
-      })), false);
+      socket.emit(
+        'message',
+        Buffer.from(
+          JSON.stringify({
+            type: 'execution_success',
+            data: { node: null, prompt_id: 'prompt-1' },
+          })
+        ),
+        false
+      );
       await expect(withDeadline(promise)).resolves.toBeDefined();
 
       expect(socket.listenerCount('message')).toBe(0);
@@ -193,7 +245,9 @@ describe('ExtendedComfyUIClient', () => {
         blob: jest.fn(),
       } as unknown as Response);
 
-      await expect(withDeadline(client.getMedia('missing.png', '', 'output'))).rejects.toThrow(/404/);
+      await expect(
+        withDeadline(client.getMedia('missing.png', '', 'output'))
+      ).rejects.toThrow(/404/);
     });
   });
 });

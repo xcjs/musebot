@@ -9,6 +9,7 @@ Superseded by [ADR 003](./003-drop-env-support.md) — `.env` support has been r
 Musebot uses two configuration file formats: `.env` and `config.json`.
 
 **`.env` format (comma-separated strings):**
+
 ```env
 DISCORD_CHANNELS=1343757467854704732,1343757467854704733
 OLLAMA_HOSTS=http://host1:11434/,http://host2:11434/
@@ -16,6 +17,7 @@ OLLAMA_MODELS=model1,model2,model3
 ```
 
 **`config.json` format (native arrays):**
+
 ```json
 {
   "discordChannels": ["1343757467854704732", "1343757467854704733"],
@@ -82,14 +84,14 @@ Update `IBotConfig` interface to accept both `string` and `string[]` types for d
 
 ```typescript
 export interface IBotConfig {
-    discordChannels?: string | string[];
-    discordChannelsDisallowed?: string | string[];
-    botPrivateMessageUsers?: string | string[];
-    stableDiffusionHosts?: string | string[];
-    ollamaHosts?: string | string[];
-    ollamaModels?: string | string[];
-    stableDiffusionOllamaPrompts?: string | string[];
-    // ... other fields
+  discordChannels?: string | string[];
+  discordChannelsDisallowed?: string | string[];
+  botPrivateMessageUsers?: string | string[];
+  stableDiffusionHosts?: string | string[];
+  ollamaHosts?: string | string[];
+  ollamaModels?: string | string[];
+  stableDiffusionOllamaPrompts?: string | string[];
+  // ... other fields
 }
 ```
 
@@ -124,16 +126,17 @@ Update delimited field assignments:
 ```typescript
 // Before
 this.#discordChannels = config?.discordChannels
-    ? this.#parseDelimitedList(config.discordChannels, ',')
-    : this.#readDelimitedList(EnvironmentKey.ChatChannels, ',');
+  ? this.#parseDelimitedList(config.discordChannels, ',')
+  : this.#readDelimitedList(EnvironmentKey.ChatChannels, ',');
 
 // After
 this.#discordChannels = config?.discordChannels
-    ? this.#normalizeConfigValue(config.discordChannels, ',')
-    : this.#readDelimitedList(EnvironmentKey.ChatChannels, ',');
+  ? this.#normalizeConfigValue(config.discordChannels, ',')
+  : this.#readDelimitedList(EnvironmentKey.ChatChannels, ',');
 ```
 
 Apply similar updates to:
+
 - `discordChannelsDisallowed`
 - `botPrivateMessageUsers`
 - `stableDiffusionHosts`

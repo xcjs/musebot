@@ -1,7 +1,13 @@
-﻿import { Attachment, AttachmentBuilder, ButtonInteraction, Message, MessageReaction } from 'discord.js';
+﻿import {
+  Attachment,
+  AttachmentBuilder,
+  ButtonInteraction,
+  Message,
+  MessageReaction,
+} from 'discord.js';
 
 import { BufferEncoding } from '../../../../../enums/BufferEncoding.js';
-import { IBotServiceContainer } from "../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../IBotServiceContainer.js';
 import { ResourceType } from '../../../../parallelization/ResourceType.js';
 import { TaskStatus } from '../../../../tasks/enums/TaskStatus.js';
 import { BaseTask } from '../../../../tasks/models/BaseTask.js';
@@ -9,7 +15,12 @@ import { ComfyUiReplyService } from '../../../chat/discord/comfy-ui/ComfyUiReply
 import { DiscordConstants } from '../../../chat/discord/enums/DiscordConstants.js';
 import { IReplyService } from '../../../chat/IReplyService.js';
 
-type DiscordReplyService = IReplyService<Message, MessageReaction, Attachment, Message | ButtonInteraction>;
+type DiscordReplyService = IReplyService<
+  Message,
+  MessageReaction,
+  Attachment,
+  Message | ButtonInteraction
+>;
 
 import { SerializableRenderRequest } from '../models/SerializableRenderRequest.js';
 
@@ -20,7 +31,11 @@ export class ShowDescriptionTask extends BaseTask<void> {
   readonly #interaction: ButtonInteraction;
 
   override get taskChannel(): string {
-    return this.parallelizationStrategy.getTaskChannel(ResourceType.Chat, this.isChild, null);
+    return this.parallelizationStrategy.getTaskChannel(
+      ResourceType.Chat,
+      this.isChild,
+      null
+    );
   }
 
   constructor(services: IBotServiceContainer, interaction: ButtonInteraction) {
@@ -44,9 +59,11 @@ export class ShowDescriptionTask extends BaseTask<void> {
       const jsonRequest = renderRequest.toString();
 
       const jsonBuffer = Buffer.from(jsonRequest, BufferEncoding.UTF8);
-      jsonAttachments.push(new AttachmentBuilder(jsonBuffer, {
-        name: `${this.#comfyUiReplyService.getFileNameFromPrompt(renderRequest)}.json`
-      }));
+      jsonAttachments.push(
+        new AttachmentBuilder(jsonBuffer, {
+          name: `${this.#comfyUiReplyService.getFileNameFromPrompt(renderRequest)}.json`,
+        })
+      );
 
       // eslint-disable-next-line @typescript-eslint/no-base-to-string
       messageContent = `${this.#interaction.member?.user.toString() || 'You'} wanted to see the request message for \`${renderRequest.prompt}\``;
@@ -54,7 +71,7 @@ export class ShowDescriptionTask extends BaseTask<void> {
 
     const reply = {
       content: messageContent,
-      files: jsonAttachments
+      files: jsonAttachments,
     };
 
     await this.#interaction.message.reply(reply);
@@ -62,7 +79,10 @@ export class ShowDescriptionTask extends BaseTask<void> {
 
   async #readRenderRequests(): Promise<SerializableRenderRequest[]> {
     // Prefer the dedicated state JSON file attachment.
-    const stateAttachments = this.#replyService.getAttachmentsByName(this.#interaction, DiscordConstants.StateFileName);
+    const stateAttachments = this.#replyService.getAttachmentsByName(
+      this.#interaction,
+      DiscordConstants.StateFileName
+    );
 
     if (stateAttachments.length > 0) {
       const stateAttachment = stateAttachments[0];
@@ -71,11 +91,15 @@ export class ShowDescriptionTask extends BaseTask<void> {
       const json = buffer.toString('utf-8');
       const parsed = JSON.parse(json) as SerializableRenderRequest[];
 
-      return parsed.map(item => SerializableRenderRequest.fromSerializableRenderRequest(item));
+      return parsed.map((item) =>
+        SerializableRenderRequest.fromSerializableRenderRequest(item)
+      );
     }
 
     // Legacy fallback: read SerializableRenderRequest from media attachment descriptions.
-    const imageAttachments = this.#replyService.getMediaAttachments(this.#interaction);
+    const imageAttachments = this.#replyService.getMediaAttachments(
+      this.#interaction
+    );
     const renderRequests: SerializableRenderRequest[] = [];
 
     for (const imageAttachment of imageAttachments) {
@@ -89,7 +113,9 @@ export class ShowDescriptionTask extends BaseTask<void> {
     }
 
     if (renderRequests.length === 0) {
-      throw new Error('JSON request could not be read from state file or attachment descriptions.');
+      throw new Error(
+        'JSON request could not be read from state file or attachment descriptions.'
+      );
     }
 
     return renderRequests;

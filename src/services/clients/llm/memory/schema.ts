@@ -3,7 +3,9 @@ import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 export const UserConsent = sqliteTable('UserConsent', {
   userId: text('userId').primaryKey(),
   consentedAt: text('consentedAt').notNull(),
-  backfillCompleted: integer('backfillCompleted', { mode: 'boolean' }).notNull().default(false)
+  backfillCompleted: integer('backfillCompleted', { mode: 'boolean' })
+    .notNull()
+    .default(false),
 });
 
 export const LlmChatMessageRecord = sqliteTable('LlmChatMessage', {
@@ -16,5 +18,5 @@ export const LlmChatMessageRecord = sqliteTable('LlmChatMessage', {
   embeddingModel: text('embeddingModel').notNull(),
   embeddingSource: text('embeddingSource').notNull().default('message'),
   discordMessageId: text('discordMessageId'),
-  createdAt: text('createdAt').notNull()
+  createdAt: text('createdAt').notNull(),
 });

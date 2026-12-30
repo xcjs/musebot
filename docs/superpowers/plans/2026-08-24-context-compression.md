@@ -28,43 +28,45 @@
 
 ### New files
 
-| File | Responsibility |
-|------|----------------|
-| `src/services/clients/llm/services/IContextCompressionService.ts` | Interface for the compression service |
-| `src/services/clients/llm/services/ContextCompressionService.ts` | Implementation: tokenize, threshold check, summarize, replace |
-| `src/services/clients/llm/services/ContextCompressionService.test.ts` | Unit tests |
-| `src/services/clients/chat/discord/components/buttons/text/CompressContextButton.ts` | Discord button (🗜️) |
-| `src/services/clients/chat/discord/components/buttons/text/CompressContextConfirmButton.ts` | Confirm button (✅) |
-| `src/services/clients/chat/discord/components/buttons/text/CompressContextCancelButton.ts` | Cancel button (🔙) |
-| `src/services/clients/chat/discord/components/buttonRows/ChatConfirmCompressActionRow.ts` | Confirm/cancel action row |
+| File                                                                                        | Responsibility                                                |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `src/services/clients/llm/services/IContextCompressionService.ts`                           | Interface for the compression service                         |
+| `src/services/clients/llm/services/ContextCompressionService.ts`                            | Implementation: tokenize, threshold check, summarize, replace |
+| `src/services/clients/llm/services/ContextCompressionService.test.ts`                       | Unit tests                                                    |
+| `src/services/clients/chat/discord/components/buttons/text/CompressContextButton.ts`        | Discord button (🗜️)                                           |
+| `src/services/clients/chat/discord/components/buttons/text/CompressContextConfirmButton.ts` | Confirm button (✅)                                           |
+| `src/services/clients/chat/discord/components/buttons/text/CompressContextCancelButton.ts`  | Cancel button (🔙)                                            |
+| `src/services/clients/chat/discord/components/buttonRows/ChatConfirmCompressActionRow.ts`   | Confirm/cancel action row                                     |
 
 ### Modified files
 
-| File | Change |
-|------|--------|
-| `src/enums/BotInteraction.ts` | Add 3 enum values |
-| `src/services/clients/llm/ollama/models/ContextMessage.ts` | Add `isSummary: boolean` field |
-| `src/services/clients/llm/services/IContextService.ts` | Add 2 method signatures |
-| `src/services/clients/llm/services/ContextService.ts` | Implement 2 new methods |
-| `src/services/clients/llm/services/IContextMessageFactory.ts` | Add `fromSummary()` signature |
+| File                                                                             | Change                                                        |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `src/enums/BotInteraction.ts`                                                    | Add 3 enum values                                             |
+| `src/services/clients/llm/ollama/models/ContextMessage.ts`                       | Add `isSummary: boolean` field                                |
+| `src/services/clients/llm/services/IContextService.ts`                           | Add 2 method signatures                                       |
+| `src/services/clients/llm/services/ContextService.ts`                            | Implement 2 new methods                                       |
+| `src/services/clients/llm/services/IContextMessageFactory.ts`                    | Add `fromSummary()` signature                                 |
 | `src/services/clients/chat/discord/ollama/DiscordOllamaContextMessageFactory.ts` | Implement `fromSummary()`; set `isSummary: false` on existing |
-| `src/services/environment-settings/IConfigurationService.ts` | Add 2 getters |
-| `src/services/environment-settings/ConfigurationService.ts` | Implement 2 getters |
-| `src/services/environment-settings/IBotConfig.ts` | Add 2 optional fields |
-| `src/services/IBotServiceContainer.ts` | Add `getContextCompressionService` factory |
-| `src/services/BotServiceContainer.ts` | Register lazy singleton |
-| `src/services/clients/llm/ollama/tasks/OllamaMessageTask.ts` | Call `compressIfNeeded` after `addContext` |
-| `src/services/clients/chat/discord/components/buttonRows/ChatActionRow.ts` | Add `CompressContextButton` |
-| `src/services/clients/chat/discord/GenerativeChatClient.ts` | Handle 3 new interaction cases |
+| `src/services/environment-settings/IConfigurationService.ts`                     | Add 2 getters                                                 |
+| `src/services/environment-settings/ConfigurationService.ts`                      | Implement 2 getters                                           |
+| `src/services/environment-settings/IBotConfig.ts`                                | Add 2 optional fields                                         |
+| `src/services/IBotServiceContainer.ts`                                           | Add `getContextCompressionService` factory                    |
+| `src/services/BotServiceContainer.ts`                                            | Register lazy singleton                                       |
+| `src/services/clients/llm/ollama/tasks/OllamaMessageTask.ts`                     | Call `compressIfNeeded` after `addContext`                    |
+| `src/services/clients/chat/discord/components/buttonRows/ChatActionRow.ts`       | Add `CompressContextButton`                                   |
+| `src/services/clients/chat/discord/GenerativeChatClient.ts`                      | Handle 3 new interaction cases                                |
 
 ---
 
 ## Task 1: Add `isSummary` to `ContextMessage`
 
 **Files:**
+
 - Modify: `src/services/clients/llm/ollama/models/ContextMessage.ts`
 
 **Interfaces:**
+
 - Produces: `ContextMessage<ChatMessageType, LlmMessageType>` now has `isSummary: boolean` field. All later tasks that create `ContextMessage` instances must set this field.
 
 - [ ] **Step 1: Add the field to the interface**
@@ -105,10 +107,12 @@ git commit -m "feat: add isSummary field to ContextMessage interface"
 ## Task 2: Update `IContextMessageFactory` and `DiscordOllamaContextMessageFactory` — set `isSummary: false` on existing methods, add `fromSummary()`
 
 **Files:**
+
 - Modify: `src/services/clients/llm/services/IContextMessageFactory.ts`
 - Modify: `src/services/clients/chat/discord/ollama/DiscordOllamaContextMessageFactory.ts`
 
 **Interfaces:**
+
 - Consumes: `ContextMessage` with `isSummary: boolean` (from Task 1)
 - Produces: `IContextMessageFactory` has `fromSummary(summary: string, channelId: string | null): ContextMessage<ChatMessageType, LlmMessageType>`. All existing factory methods now return objects with `isSummary: false`.
 
@@ -195,11 +199,13 @@ git commit -m "feat: add fromSummary factory method, set isSummary:false on exis
 ## Task 3: Add config settings — `ollamaContextWindow` and `ollamaContextCompressionThreshold`
 
 **Files:**
+
 - Modify: `src/services/environment-settings/IBotConfig.ts`
 - Modify: `src/services/environment-settings/IConfigurationService.ts`
 - Modify: `src/services/environment-settings/ConfigurationService.ts`
 
 **Interfaces:**
+
 - Produces: `IConfigurationService.ollamaContextWindow: number | null` (null = query show()), `IConfigurationService.ollamaContextCompressionThreshold: number` (default 0.75).
 
 - [ ] **Step 1: Add fields to `IBotConfig.ollama`**
@@ -241,8 +247,12 @@ Open `src/services/environment-settings/ConfigurationService.ts`. Add these two 
 In the same `ConfigurationService.ts` file, find the `#logConfiguration()` method (line 200). Add log lines for the new settings after the existing `ollama.topK` log line (line 230), matching the `this.#log.info(...)` pattern:
 
 ```ts
-    this.#log.info(`bots[].ollama.contextWindow: ${this.ollamaContextWindow ?? '(not set)'}`);
-    this.#log.info(`bots[].ollama.contextCompressionThreshold: ${this.ollamaContextCompressionThreshold}`);
+this.#log.info(
+  `bots[].ollama.contextWindow: ${this.ollamaContextWindow ?? '(not set)'}`
+);
+this.#log.info(
+  `bots[].ollama.contextCompressionThreshold: ${this.ollamaContextCompressionThreshold}`
+);
 ```
 
 - [ ] **Step 5: Verify build compiles**
@@ -272,10 +282,12 @@ git commit -m "feat: add ollamaContextWindow and ollamaContextCompressionThresho
 ## Task 4: Add `getConversationMessages` and `replaceChannelContext` to `ContextService`
 
 **Files:**
+
 - Modify: `src/services/clients/llm/services/IContextService.ts`
 - Modify: `src/services/clients/llm/services/ContextService.ts`
 
 **Interfaces:**
+
 - Consumes: `ContextMessage` with `isSummary` (from Task 1)
 - Produces: `IContextService.getConversationMessages(channelId): ContextMessage<ChatMessageType, LlmMessageType>[]` and `IContextService.replaceChannelContext(channelId, newMessages): void`.
 
@@ -345,9 +357,11 @@ git commit -m "feat: add getConversationMessages and replaceChannelContext to Co
 ## Task 5: Create `IContextCompressionService` interface
 
 **Files:**
+
 - Create: `src/services/clients/llm/services/IContextCompressionService.ts`
 
 **Interfaces:**
+
 - Produces: `IContextCompressionService` with `compressIfNeeded(channelId): Promise<void>` and `compressNow(channelId): Promise<void>`.
 
 - [ ] **Step 1: Create the interface file**
@@ -378,9 +392,11 @@ git commit -m "feat: add IContextCompressionService interface"
 ## Task 6: Create `ContextCompressionService` implementation
 
 **Files:**
+
 - Create: `src/services/clients/llm/services/ContextCompressionService.ts`
 
 **Interfaces:**
+
 - Consumes: `IBotServiceContainer` (for `getContextService`, `ollamaClient`, `getContextMessageFactory`, `configurationService`, `getLogger`), `IContextService.getConversationMessages` / `replaceChannelContext` (Task 4), `IContextMessageFactory.fromSummary` (Task 2), `IConfigurationService.ollamaContextWindow` / `ollamaContextCompressionThreshold` (Task 3), `OllamaClient.show()` / `sendMessage()`.
 - Produces: `ContextCompressionService` class implementing `IContextCompressionService`.
 
@@ -402,14 +418,17 @@ import { IContextCompressionService } from './IContextCompressionService.js';
 import { IContextService } from './IContextService.js';
 
 const SUMMARIZATION_SYSTEM_PROMPT: string =
-  'You are a conversation summarizer. Summarize the following conversation concisely, '
-  + 'preserving key facts, decisions, context, and the flow of discussion. '
-  + 'Write your summary as a coherent narrative that captures the essential information. '
-  + 'Do not add any commentary — output only the summary.';
+  'You are a conversation summarizer. Summarize the following conversation concisely, ' +
+  'preserving key facts, decisions, context, and the flow of discussion. ' +
+  'Write your summary as a coherent narrative that captures the essential information. ' +
+  'Do not add any commentary — output only the summary.';
 
 const FALLBACK_CONTEXT_WINDOW: number = 4096;
 
-export class ContextCompressionService<ChatMessageType, LlmMessageType> implements IContextCompressionService {
+export class ContextCompressionService<
+  ChatMessageType,
+  LlmMessageType,
+> implements IContextCompressionService {
   readonly #services: IBotServiceContainer;
   readonly #logger: ILogger;
 
@@ -421,7 +440,8 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
   async compressIfNeeded(channelId: string): Promise<void> {
     try {
       const contextWindow: number = await this.#resolveContextWindow();
-      const threshold: number = this.#configurationService.ollamaContextCompressionThreshold;
+      const threshold: number =
+        this.#configurationService.ollamaContextCompressionThreshold;
       const limit: number = Math.floor(contextWindow * threshold);
 
       const messages: ContextMessage<ChatMessageType, LlmMessageType>[] =
@@ -434,7 +454,9 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
       const text: string = this.#serializeMessages(messages);
       const tokenCount: number = await this.#tokenize(text);
 
-      this.#logger.info(`Channel ${channelId}: ${tokenCount} tokens / ${limit} limit (window ${contextWindow}, threshold ${threshold}).`);
+      this.#logger.info(
+        `Channel ${channelId}: ${tokenCount} tokens / ${limit} limit (window ${contextWindow}, threshold ${threshold}).`
+      );
 
       if (tokenCount <= limit) {
         return;
@@ -442,7 +464,10 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
 
       await this.#summarizeAndReplace(channelId);
     } catch (error) {
-      this.#logger.error(`Failed to check/compress context for channel ${channelId}:`, error);
+      this.#logger.error(
+        `Failed to check/compress context for channel ${channelId}:`,
+        error
+      );
     }
   }
 
@@ -458,7 +483,10 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
     try {
       await this.#summarizeAndReplace(channelId);
     } catch (error) {
-      this.#logger.error(`Failed to compress context for channel ${channelId}:`, error);
+      this.#logger.error(
+        `Failed to compress context for channel ${channelId}:`,
+        error
+      );
     }
   }
 
@@ -470,8 +498,12 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
       return;
     }
 
-    const conversationMessages: ContextMessage<ChatMessageType, LlmMessageType>[] = [];
-    const summaryMessages: ContextMessage<ChatMessageType, LlmMessageType>[] = [];
+    const conversationMessages: ContextMessage<
+      ChatMessageType,
+      LlmMessageType
+    >[] = [];
+    const summaryMessages: ContextMessage<ChatMessageType, LlmMessageType>[] =
+      [];
 
     for (const message of messages) {
       if (message.isSummary) {
@@ -483,74 +515,99 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
 
     const context: OllamaMessage[] = [];
 
-    context.push({ role: OllamaRole.System, content: SUMMARIZATION_SYSTEM_PROMPT });
+    context.push({
+      role: OllamaRole.System,
+      content: SUMMARIZATION_SYSTEM_PROMPT,
+    });
 
     for (const summary of summaryMessages) {
       context.push({
         role: OllamaRole.System,
-        content: `Previous summary of earlier conversation:\n${summary.llmMessage.content}`
+        content: `Previous summary of earlier conversation:\n${summary.llmMessage.content}`,
       });
     }
 
     for (const message of conversationMessages) {
       context.push({
         role: message.llmMessage.role as string,
-        content: message.llmMessage.content
+        content: message.llmMessage.content,
       });
     }
 
-    const truncatedContext: OllamaMessage[] = await this.#truncateForContextWindow(context);
+    const truncatedContext: OllamaMessage[] =
+      await this.#truncateForContextWindow(context);
 
     const summaryText: string = await this.#generateSummary(truncatedContext);
 
     const summaryMessage: ContextMessage<ChatMessageType, LlmMessageType> =
-      this.#contextMessageFactory.fromSummary(summaryText, channelId) as ContextMessage<ChatMessageType, LlmMessageType>;
+      this.#contextMessageFactory.fromSummary(
+        summaryText,
+        channelId
+      ) as ContextMessage<ChatMessageType, LlmMessageType>;
 
     this.#contextService.replaceChannelContext(channelId, [summaryMessage]);
 
-    this.#logger.info(`Compressed ${messages.length} message(s) into 1 summary for channel ${channelId}.`);
+    this.#logger.info(
+      `Compressed ${messages.length} message(s) into 1 summary for channel ${channelId}.`
+    );
   }
 
   async #generateSummary(context: OllamaMessage[]): Promise<string> {
     const ollamaClient: OllamaClient = this.#services.ollamaClient;
-    const exchange = await ollamaClient.sendMessage('Summarize the conversation above.', context);
+    const exchange = await ollamaClient.sendMessage(
+      'Summarize the conversation above.',
+      context
+    );
     return exchange.exchange.response.message.content;
   }
 
   async #tokenize(text: string): Promise<number> {
-    const configurationService: IConfigurationService = this.#configurationService;
+    const configurationService: IConfigurationService =
+      this.#configurationService;
     const host: URL = configurationService.ollamaHosts[0];
     const model: string = this.#services.ollamaClient.model;
 
     const response: Response = await fetch(`${host.origin}/api/tokenize`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: model, text: text })
+      body: JSON.stringify({ model: model, text: text }),
     });
 
     if (!response.ok) {
-      throw new Error(`Tokenize request failed: ${response.status} ${response.statusText}`);
+      throw new Error(
+        `Tokenize request failed: ${response.status} ${response.statusText}`
+      );
     }
 
-    const body: { tokens: string[] } = await response.json() as { tokens: string[] };
+    const body: { tokens: string[] } = (await response.json()) as {
+      tokens: string[];
+    };
     return body.tokens.length;
   }
 
-  #serializeMessages(messages: ContextMessage<ChatMessageType, LlmMessageType>[]): string {
+  #serializeMessages(
+    messages: ContextMessage<ChatMessageType, LlmMessageType>[]
+  ): string {
     return messages
-      .map((message) => `${message.llmMessage.role}: ${message.llmMessage.content}`)
+      .map(
+        (message) => `${message.llmMessage.role}: ${message.llmMessage.content}`
+      )
       .join('\n');
   }
 
-  async #truncateForContextWindow(context: OllamaMessage[]): Promise<OllamaMessage[]> {
+  async #truncateForContextWindow(
+    context: OllamaMessage[]
+  ): Promise<OllamaMessage[]> {
     const contextWindow: number = await this.#resolveContextWindow();
 
     let truncated: OllamaMessage[] = [...context];
-    let tokenCount: number = await this.#tokenize(this.#serializeOllamaMessages(truncated));
+    let tokenCount: number = await this.#tokenize(
+      this.#serializeOllamaMessages(truncated)
+    );
 
     while (tokenCount > contextWindow && truncated.length > 1) {
       const lastSystemIndex: number = truncated.reduce(
-        (last, msg, idx) => msg.role === 'system' ? idx : last,
+        (last, msg, idx) => (msg.role === 'system' ? idx : last),
         -1
       );
 
@@ -563,11 +620,15 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
       }
 
       truncated = truncated.filter((_, idx) => idx !== oldestConversationIndex);
-      tokenCount = await this.#tokenize(this.#serializeOllamaMessages(truncated));
+      tokenCount = await this.#tokenize(
+        this.#serializeOllamaMessages(truncated)
+      );
     }
 
     if (truncated.length < context.length) {
-      this.#logger.info(`Truncated ${context.length - truncated.length} message(s) from summarization input to fit context window (${contextWindow}).`);
+      this.#logger.info(
+        `Truncated ${context.length - truncated.length} message(s) from summarization input to fit context window (${contextWindow}).`
+      );
     }
 
     return truncated;
@@ -580,7 +641,8 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
   }
 
   async #resolveContextWindow(): Promise<number> {
-    const configWindow: number | null = this.#configurationService.ollamaContextWindow;
+    const configWindow: number | null =
+      this.#configurationService.ollamaContextWindow;
 
     if (configWindow !== null) {
       return configWindow;
@@ -596,10 +658,15 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
         }
       }
 
-      this.#logger.warn(`No *.context_length key found in model_info; falling back to ${FALLBACK_CONTEXT_WINDOW}.`);
+      this.#logger.warn(
+        `No *.context_length key found in model_info; falling back to ${FALLBACK_CONTEXT_WINDOW}.`
+      );
       return FALLBACK_CONTEXT_WINDOW;
     } catch (error) {
-      this.#logger.warn(`Failed to query show() for context window; falling back to ${FALLBACK_CONTEXT_WINDOW}:`, error);
+      this.#logger.warn(
+        `Failed to query show() for context window; falling back to ${FALLBACK_CONTEXT_WINDOW}:`,
+        error
+      );
       return FALLBACK_CONTEXT_WINDOW;
     }
   }
@@ -608,8 +675,14 @@ export class ContextCompressionService<ChatMessageType, LlmMessageType> implemen
     return this.#services.getContextService<ChatMessageType, LlmMessageType>();
   }
 
-  get #contextMessageFactory(): IContextMessageFactory<ChatMessageType, LlmMessageType> {
-    return this.#services.getContextMessageFactory<ChatMessageType, LlmMessageType>();
+  get #contextMessageFactory(): IContextMessageFactory<
+    ChatMessageType,
+    LlmMessageType
+  > {
+    return this.#services.getContextMessageFactory<
+      ChatMessageType,
+      LlmMessageType
+    >();
   }
 
   get #configurationService(): IConfigurationService {
@@ -652,10 +725,12 @@ git commit -m "feat: add ContextCompressionService implementation"
 ## Task 7: Register `ContextCompressionService` in the DI container
 
 **Files:**
+
 - Modify: `src/services/IBotServiceContainer.ts`
 - Modify: `src/services/BotServiceContainer.ts`
 
 **Interfaces:**
+
 - Consumes: `ContextCompressionService` class (Task 6), `IContextCompressionService` interface (Task 5)
 - Produces: `IBotServiceContainer.getContextCompressionService<ChatMessageType, LlmMessageType>(): IContextCompressionService`
 
@@ -726,9 +801,11 @@ git commit -m "feat: register ContextCompressionService in DI container"
 ## Task 8: Wire compression into `OllamaMessageTask`
 
 **Files:**
+
 - Modify: `src/services/clients/llm/ollama/tasks/OllamaMessageTask.ts`
 
 **Interfaces:**
+
 - Consumes: `IBotServiceContainer.getContextCompressionService` (Task 7)
 - Produces: `OllamaMessageTask` calls `compressIfNeeded(channelId)` after adding context.
 
@@ -737,20 +814,35 @@ git commit -m "feat: register ContextCompressionService in DI container"
 Open `src/services/clients/llm/ollama/tasks/OllamaMessageTask.ts`. In the non-stream path (around line 82-85), after the two `addContext` calls and before `#storeMemories`, add:
 
 ```ts
-    await this.#services.getContextCompressionService<DiscordMessage, OllamaMessage>().compressIfNeeded(this.#message.channelId);
+await this.#services
+  .getContextCompressionService<DiscordMessage, OllamaMessage>()
+  .compressIfNeeded(this.#message.channelId);
 ```
 
 The code around lines 82-87 should look like:
 
 ```ts
-    this.contextService.addContext([this.contextMessageFactory.fromChatMessage(this.#message)]);
-    this.contextService.addContext([
-      this.contextMessageFactory.fromLlmMessage(exchange.exchange.response.message,
-        this.#message.id, this.#message.author.id, this.#message.channelId, this.#message.guildId)]);
+this.contextService.addContext([
+  this.contextMessageFactory.fromChatMessage(this.#message),
+]);
+this.contextService.addContext([
+  this.contextMessageFactory.fromLlmMessage(
+    exchange.exchange.response.message,
+    this.#message.id,
+    this.#message.author.id,
+    this.#message.channelId,
+    this.#message.guildId
+  ),
+]);
 
-    await this.#services.getContextCompressionService<DiscordMessage, OllamaMessage>().compressIfNeeded(this.#message.channelId);
+await this.#services
+  .getContextCompressionService<DiscordMessage, OllamaMessage>()
+  .compressIfNeeded(this.#message.channelId);
 
-    await this.#storeMemories(llmChatMessage, exchange.exchange.response.message.content);
+await this.#storeMemories(
+  llmChatMessage,
+  exchange.exchange.response.message.content
+);
 ```
 
 - [ ] **Step 2: Add the compression call to the stream path**
@@ -758,7 +850,9 @@ The code around lines 82-87 should look like:
 In the stream path (around line 160-168), after the two `addContext` calls and before `#storeMemories`, add the same call:
 
 ```ts
-        await this.#services.getContextCompressionService<DiscordMessage, OllamaMessage>().compressIfNeeded(this.#message.channelId);
+await this.#services
+  .getContextCompressionService<DiscordMessage, OllamaMessage>()
+  .compressIfNeeded(this.#message.channelId);
 ```
 
 The code around lines 160-170 should look like:
@@ -806,9 +900,11 @@ git commit -m "feat: wire context compression into OllamaMessageTask"
 ## Task 9: Add `BotInteraction` enum values
 
 **Files:**
+
 - Modify: `src/enums/BotInteraction.ts`
 
 **Interfaces:**
+
 - Produces: `BotInteraction.CompressContext`, `BotInteraction.CompressContextCancel`, `BotInteraction.CompressContextConfirm`.
 
 - [ ] **Step 1: Add the enum values**
@@ -838,11 +934,13 @@ git commit -m "feat: add CompressContext enum values to BotInteraction"
 ## Task 10: Create the three Compress Context buttons
 
 **Files:**
+
 - Create: `src/services/clients/chat/discord/components/buttons/text/CompressContextButton.ts`
 - Create: `src/services/clients/chat/discord/components/buttons/text/CompressContextConfirmButton.ts`
 - Create: `src/services/clients/chat/discord/components/buttons/text/CompressContextCancelButton.ts`
 
 **Interfaces:**
+
 - Consumes: `BotInteraction.CompressContext*` (Task 9), `BaseComponent<ButtonBuilder>`, `SupportedFeature.Txt2Txt`
 - Produces: Three button component classes matching the `ClearContext*` pattern.
 
@@ -1006,10 +1104,12 @@ git commit -m "feat: add Compress Context Discord buttons"
 ## Task 11: Create `ChatConfirmCompressActionRow` and add `CompressContextButton` to `ChatActionRow`
 
 **Files:**
+
 - Create: `src/services/clients/chat/discord/components/buttonRows/ChatConfirmCompressActionRow.ts`
 - Modify: `src/services/clients/chat/discord/components/buttonRows/ChatActionRow.ts`
 
 **Interfaces:**
+
 - Consumes: `CompressContextCancelButton`, `CompressContextConfirmButton` (Task 10), `CompressContextButton` (Task 10)
 - Produces: `ChatConfirmCompressActionRow` class, `ChatActionRow` now includes `CompressContextButton`.
 
@@ -1027,7 +1127,10 @@ import { CompressContextConfirmButton } from '../buttons/text/CompressContextCon
 import { IActionRowBuilderFactory } from '../IActionRowBuilderFactory.js';
 import { IActionRows } from './IActionRows.js';
 
-export class ChatConfirmCompressActionRow extends BaseComponent<ActionRowBuilder<ButtonBuilder>[]> implements IActionRows {
+export class ChatConfirmCompressActionRow
+  extends BaseComponent<ActionRowBuilder<ButtonBuilder>[]>
+  implements IActionRows
+{
   #buttons: BaseComponent<ButtonBuilder>[] = [];
   get buttons(): BaseComponent<ButtonBuilder>[] {
     return this.#buttons;
@@ -1051,7 +1154,7 @@ export class ChatConfirmCompressActionRow extends BaseComponent<ActionRowBuilder
   override build(): ActionRowBuilder<ButtonBuilder>[] {
     this.#buttons = [
       new CompressContextCancelButton(this.#services),
-      new CompressContextConfirmButton(this.#services)
+      new CompressContextConfirmButton(this.#services),
     ];
 
     return this.#actionRowBuilderFactory.buildActionRows(this.#buttons);
@@ -1074,11 +1177,11 @@ import { CompressContextButton } from '../buttons/text/CompressContextButton.js'
 In the `build()` method, add `CompressContextButton` to the buttons array, before `ClearContextButton`:
 
 ```ts
-    this.#buttons = [
-      new CompressContextButton(this.#services),
-      new ClearContextButton(this.#services),
-      new HelpButton(this.#services)
-    ];
+this.#buttons = [
+  new CompressContextButton(this.#services),
+  new ClearContextButton(this.#services),
+  new HelpButton(this.#services),
+];
 ```
 
 - [ ] **Step 3: Verify build compiles**
@@ -1108,9 +1211,11 @@ git commit -m "feat: add ChatConfirmCompressActionRow and CompressContextButton 
 ## Task 12: Handle Compress Context interactions in `GenerativeChatClient`
 
 **Files:**
+
 - Modify: `src/services/clients/chat/discord/GenerativeChatClient.ts`
 
 **Interfaces:**
+
 - Consumes: `BotInteraction.CompressContext*` (Task 9), `ChatConfirmCompressActionRow` (Task 11), `IBotServiceContainer.getContextCompressionService` (Task 7), `IContextService.getContextByChannelId` / `getConversationMessages`.
 - Produces: Three new switch cases + two private methods for compress confirmation and execution.
 
@@ -1136,7 +1241,10 @@ Add this field near the other `readonly` fields (after `#contextService`):
 In the constructor, after the `this.#contextService = ...` line, add:
 
 ```ts
-    this.#contextCompressionService = services.getContextCompressionService<DiscordMessage, OllamaMessage>();
+this.#contextCompressionService = services.getContextCompressionService<
+  DiscordMessage,
+  OllamaMessage
+>();
 ```
 
 - [ ] **Step 4: Add three switch cases in `#onButtonInteraction`**
@@ -1242,9 +1350,11 @@ git commit -m "feat: handle Compress Context button interactions in GenerativeCh
 ## Task 13: Write `ContextCompressionService` unit tests
 
 **Files:**
+
 - Create: `src/services/clients/llm/services/ContextCompressionService.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ContextCompressionService` (Task 6), `IContextService`, `OllamaClient`, `IContextMessageFactory`, `IConfigurationService`, `ILogger`, `IBotServiceContainer`.
 
 - [ ] **Step 1: Create the test file**
@@ -1252,7 +1362,14 @@ git commit -m "feat: handle Compress Context button interactions in GenerativeCh
 Create `src/services/clients/llm/services/ContextCompressionService.test.ts`:
 
 ```ts
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 import { ContextMessage } from '../ollama/models/ContextMessage.js';
 import { ContextCompressionService } from './ContextCompressionService.js';
@@ -1269,7 +1386,7 @@ function createMockLogger(): jest.Mocked<ILogger> {
     debug: jest.fn(),
     info: jest.fn(),
     warn: jest.fn(),
-    error: jest.fn()
+    error: jest.fn(),
   } as unknown as jest.Mocked<ILogger>;
 }
 
@@ -1279,16 +1396,24 @@ function createMockContextService(
 ): jest.Mocked<IContextService<unknown, unknown>> {
   return {
     addContext: jest.fn(),
-    getContextByServerId: jest.fn().mockReturnValue(getContextByChannelIdMessages),
-    getContextByChannelId: jest.fn().mockReturnValue(getContextByChannelIdMessages),
-    getContextByUserId: jest.fn().mockReturnValue(getContextByChannelIdMessages),
+    getContextByServerId: jest
+      .fn()
+      .mockReturnValue(getContextByChannelIdMessages),
+    getContextByChannelId: jest
+      .fn()
+      .mockReturnValue(getContextByChannelIdMessages),
+    getContextByUserId: jest
+      .fn()
+      .mockReturnValue(getContextByChannelIdMessages),
     clearContext: jest.fn(),
     getConversationMessages: jest.fn().mockReturnValue(conversationMessages),
-    replaceChannelContext: jest.fn()
+    replaceChannelContext: jest.fn(),
   } as unknown as jest.Mocked<IContextService<unknown, unknown>>;
 }
 
-function createMockConfigurationService(overrides: Partial<IConfigurationService> = {}): IConfigurationService {
+function createMockConfigurationService(
+  overrides: Partial<IConfigurationService> = {}
+): IConfigurationService {
   return {
     ollamaHosts: [new URL('http://localhost:11434')],
     ollamaModels: ['test-model'],
@@ -1298,46 +1423,54 @@ function createMockConfigurationService(overrides: Partial<IConfigurationService
     ollamaTopK: 5,
     ollamaContextWindow: 4096,
     ollamaContextCompressionThreshold: 0.75,
-    ...overrides
+    ...overrides,
   } as IConfigurationService;
 }
 
-function createMockOllamaClient(summaryContent: string = 'Summary text'): jest.Mocked<OllamaClient> {
+function createMockOllamaClient(
+  summaryContent: string = 'Summary text'
+): jest.Mocked<OllamaClient> {
   return {
     sendMessage: jest.fn().mockResolvedValue({
       exchange: {
         request: {},
-        response: { message: { role: 'assistant', content: summaryContent } }
+        response: { message: { role: 'assistant', content: summaryContent } },
       },
-      data: []
+      data: [],
     }),
-    show: jest.fn().mockResolvedValue({ model_info: new Map([['llama.context_length', 8192]]) }),
+    show: jest.fn().mockResolvedValue({
+      model_info: new Map([['llama.context_length', 8192]]),
+    }),
     model: 'test-model',
-    host: new URL('http://localhost:11434')
+    host: new URL('http://localhost:11434'),
   } as unknown as jest.Mocked<OllamaClient>;
 }
 
-function createMockContextMessageFactory(): jest.Mocked<IContextMessageFactory<unknown, unknown>> {
+function createMockContextMessageFactory(): jest.Mocked<
+  IContextMessageFactory<unknown, unknown>
+> {
   return {
     fromSystemPrompt: jest.fn(),
     formatChatMessage: jest.fn(),
     fromChatMessage: jest.fn(),
     fromChatPrompt: jest.fn(),
     fromLlmMessage: jest.fn(),
-    fromSummary: jest.fn().mockImplementation((summary: string, channelId: string | null) => ({
-      messageId: null,
-      associatedMessageId: null,
-      userId: null,
-      associatedUserId: null,
-      channelId: channelId,
-      serverId: null,
-      timestamp: new Date(),
-      chatMessage: null,
-      llmMessage: { role: 'system', content: summary },
-      isReadOnly: false,
-      isPrivate: false,
-      isSummary: true
-    }))
+    fromSummary: jest
+      .fn()
+      .mockImplementation((summary: string, channelId: string | null) => ({
+        messageId: null,
+        associatedMessageId: null,
+        userId: null,
+        associatedUserId: null,
+        channelId: channelId,
+        serverId: null,
+        timestamp: new Date(),
+        chatMessage: null,
+        llmMessage: { role: 'system', content: summary },
+        isReadOnly: false,
+        isPrivate: false,
+        isSummary: true,
+      })),
   } as unknown as jest.Mocked<IContextMessageFactory<unknown, unknown>>;
 }
 
@@ -1353,11 +1486,15 @@ function createMockServices(
     getContextService: jest.fn().mockReturnValue(contextService),
     getContextMessageFactory: jest.fn().mockReturnValue(contextMessageFactory),
     ollamaClient,
-    getLogger: jest.fn().mockReturnValue(logger)
+    getLogger: jest.fn().mockReturnValue(logger),
   } as unknown as IBotServiceContainer;
 }
 
-function makeMessage(role: string, content: string, isSummary: boolean = false): ContextMessage<unknown, unknown> {
+function makeMessage(
+  role: string,
+  content: string,
+  isSummary: boolean = false
+): ContextMessage<unknown, unknown> {
   return {
     messageId: null,
     associatedMessageId: null,
@@ -1370,7 +1507,7 @@ function makeMessage(role: string, content: string, isSummary: boolean = false):
     llmMessage: { role, content },
     isReadOnly: false,
     isPrivate: false,
-    isSummary: isSummary
+    isSummary: isSummary,
   };
 }
 
@@ -1378,7 +1515,9 @@ describe('ContextCompressionService', () => {
   let contextService: jest.Mocked<IContextService<unknown, unknown>>;
   let configurationService: IConfigurationService;
   let ollamaClient: jest.Mocked<OllamaClient>;
-  let contextMessageFactory: jest.Mocked<IContextMessageFactory<unknown, unknown>>;
+  let contextMessageFactory: jest.Mocked<
+    IContextMessageFactory<unknown, unknown>
+  >;
   let logger: jest.Mocked<ILogger>;
   let services: IBotServiceContainer;
   let compressionService: IContextCompressionService;
@@ -1389,8 +1528,16 @@ describe('ContextCompressionService', () => {
     configurationService = createMockConfigurationService();
     ollamaClient = createMockOllamaClient();
     contextMessageFactory = createMockContextMessageFactory();
-    services = createMockServices(contextService, configurationService, ollamaClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, unknown>(services);
+    services = createMockServices(
+      contextService,
+      configurationService,
+      ollamaClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<unknown, unknown>(
+      services
+    );
   });
 
   afterEach((): void => {
@@ -1398,13 +1545,16 @@ describe('ContextCompressionService', () => {
   });
 
   it('should not compress when token count is under the threshold', async (): Promise<void> => {
-    const messages = [makeMessage('user', 'hello'), makeMessage('assistant', 'hi')];
+    const messages = [
+      makeMessage('user', 'hello'),
+      makeMessage('assistant', 'hi'),
+    ];
     contextService.getConversationMessages.mockReturnValue(messages);
 
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ tokens: new Array(10).fill('tok') })
+      json: async () => ({ tokens: new Array(10).fill('tok') }),
     }) as unknown as typeof fetch;
 
     await compressionService.compressIfNeeded('channel1');
@@ -1416,55 +1566,77 @@ describe('ContextCompressionService', () => {
   });
 
   it('should compress when token count exceeds the threshold', async (): Promise<void> => {
-    const messages = [makeMessage('user', 'hello'), makeMessage('assistant', 'hi')];
+    const messages = [
+      makeMessage('user', 'hello'),
+      makeMessage('assistant', 'hi'),
+    ];
     contextService.getConversationMessages.mockReturnValue(messages);
 
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ tokens: new Array(5000).fill('tok') })
+      json: async () => ({ tokens: new Array(5000).fill('tok') }),
     }) as unknown as typeof fetch;
 
     await compressionService.compressIfNeeded('channel1');
 
     expect(ollamaClient.sendMessage).toHaveBeenCalled();
-    expect(contextService.replaceChannelContext).toHaveBeenCalledWith('channel1', [expect.objectContaining({ isSummary: true })]);
+    expect(contextService.replaceChannelContext).toHaveBeenCalledWith(
+      'channel1',
+      [expect.objectContaining({ isSummary: true })]
+    );
 
     global.fetch = originalFetch;
   });
 
   it('should always compress with compressNow', async (): Promise<void> => {
-    const messages = [makeMessage('user', 'hello'), makeMessage('assistant', 'hi')];
+    const messages = [
+      makeMessage('user', 'hello'),
+      makeMessage('assistant', 'hi'),
+    ];
     contextService.getConversationMessages.mockReturnValue(messages);
 
     await compressionService.compressNow('channel1');
 
     expect(ollamaClient.sendMessage).toHaveBeenCalled();
-    expect(contextService.replaceChannelContext).toHaveBeenCalledWith('channel1', [expect.objectContaining({ isSummary: true })]);
+    expect(contextService.replaceChannelContext).toHaveBeenCalledWith(
+      'channel1',
+      [expect.objectContaining({ isSummary: true })]
+    );
   });
 
   it('should fold old summary into new summary', async (): Promise<void> => {
     const oldSummary = makeMessage('system', 'Old summary', true);
     const userMsg = makeMessage('user', 'hello');
     const assistantMsg = makeMessage('assistant', 'hi');
-    contextService.getConversationMessages.mockReturnValue([oldSummary, userMsg, assistantMsg]);
+    contextService.getConversationMessages.mockReturnValue([
+      oldSummary,
+      userMsg,
+      assistantMsg,
+    ]);
 
     await compressionService.compressNow('channel1');
 
     const callArgs = ollamaClient.sendMessage.mock.calls[0];
     const context = callArgs[1];
     const hasOldSummary = context.some(
-      (m: { role: string; content: string }) => m.role === 'system' && m.content.includes('Old summary')
+      (m: { role: string; content: string }) =>
+        m.role === 'system' && m.content.includes('Old summary')
     );
     expect(hasOldSummary).toBe(true);
   });
 
   it('should no-op when tokenize fails', async (): Promise<void> => {
-    const messages = [makeMessage('user', 'hello'), makeMessage('assistant', 'hi')];
+    const messages = [
+      makeMessage('user', 'hello'),
+      makeMessage('assistant', 'hi'),
+    ];
     contextService.getConversationMessages.mockReturnValue(messages);
 
     const originalFetch = global.fetch;
-    global.fetch = jest.fn().mockRejectedValue(new Error('Network error')) as unknown as typeof fetch;
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('Network error')) as unknown as typeof fetch;
 
     await compressionService.compressIfNeeded('channel1');
 
@@ -1476,7 +1648,10 @@ describe('ContextCompressionService', () => {
   });
 
   it('should no-op when summarize fails', async (): Promise<void> => {
-    const messages = [makeMessage('user', 'hello'), makeMessage('assistant', 'hi')];
+    const messages = [
+      makeMessage('user', 'hello'),
+      makeMessage('assistant', 'hi'),
+    ];
     contextService.getConversationMessages.mockReturnValue(messages);
     ollamaClient.sendMessage.mockRejectedValue(new Error('LLM error'));
 
@@ -1487,9 +1662,19 @@ describe('ContextCompressionService', () => {
   });
 
   it('should fall back to show() when ollamaContextWindow config is null', async (): Promise<void> => {
-    configurationService = createMockConfigurationService({ ollamaContextWindow: null });
-    services = createMockServices(contextService, configurationService, ollamaClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, unknown>(services);
+    configurationService = createMockConfigurationService({
+      ollamaContextWindow: null,
+    });
+    services = createMockServices(
+      contextService,
+      configurationService,
+      ollamaClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<unknown, unknown>(
+      services
+    );
 
     const messages = [makeMessage('user', 'hello')];
     contextService.getConversationMessages.mockReturnValue(messages);
@@ -1497,22 +1682,32 @@ describe('ContextCompressionService', () => {
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ tokens: new Array(10).fill('tok') })
+      json: async () => ({ tokens: new Array(10).fill('tok') }),
     }) as unknown as typeof fetch;
 
     await compressionService.compressIfNeeded('channel1');
 
     expect(ollamaClient.show).toHaveBeenCalled();
-    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('8192'), );
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('8192'));
 
     global.fetch = originalFetch;
   });
 
   it('should fall back to 4096 when show() fails and config is null', async (): Promise<void> => {
-    configurationService = createMockConfigurationService({ ollamaContextWindow: null });
+    configurationService = createMockConfigurationService({
+      ollamaContextWindow: null,
+    });
     ollamaClient.show.mockRejectedValue(new Error('show failed'));
-    services = createMockServices(contextService, configurationService, ollamaClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, unknown>(services);
+    services = createMockServices(
+      contextService,
+      configurationService,
+      ollamaClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<unknown, unknown>(
+      services
+    );
 
     const messages = [makeMessage('user', 'hello')];
     contextService.getConversationMessages.mockReturnValue(messages);
@@ -1520,7 +1715,7 @@ describe('ContextCompressionService', () => {
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ tokens: new Array(10).fill('tok') })
+      json: async () => ({ tokens: new Array(10).fill('tok') }),
     }) as unknown as typeof fetch;
 
     await compressionService.compressIfNeeded('channel1');
@@ -1537,17 +1732,31 @@ describe('ContextCompressionService', () => {
 
     expect(ollamaClient.sendMessage).not.toHaveBeenCalled();
     expect(contextService.replaceChannelContext).not.toHaveBeenCalled();
-    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('No messages to compress'), );
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.stringContaining('No messages to compress')
+    );
   });
 
   it('should truncate oldest conversation messages when summarization input exceeds context window', async (): Promise<void> => {
-    configurationService = createMockConfigurationService({ ollamaContextWindow: 100 });
-    services = createMockServices(contextService, configurationService, ollamaClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, unknown>(services);
+    configurationService = createMockConfigurationService({
+      ollamaContextWindow: 100,
+    });
+    services = createMockServices(
+      contextService,
+      configurationService,
+      ollamaClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<unknown, unknown>(
+      services
+    );
 
     const messages: ContextMessage<unknown, unknown>[] = [];
     for (let i = 0; i < 50; i++) {
-      messages.push(makeMessage('user', `Message ${i} with some content to make it longer`));
+      messages.push(
+        makeMessage('user', `Message ${i} with some content to make it longer`)
+      );
     }
     contextService.getConversationMessages.mockReturnValue(messages);
 
@@ -1555,7 +1764,9 @@ describe('ContextCompressionService', () => {
     let tokenCount = 10000;
     global.fetch = jest.fn().mockImplementation(async () => ({
       ok: true,
-      json: async () => ({ tokens: new Array(tokenCount > 100 ? 100 : tokenCount).fill('tok') })
+      json: async () => ({
+        tokens: new Array(tokenCount > 100 ? 100 : tokenCount).fill('tok'),
+      }),
     })) as unknown as typeof fetch;
 
     const sendCallCount = ollamaClient.sendMessage.mock.calls.length;
@@ -1570,11 +1781,25 @@ describe('ContextCompressionService', () => {
   });
 
   it('should preserve old summary when truncating conversation messages', async (): Promise<void> => {
-    configurationService = createMockConfigurationService({ ollamaContextWindow: 100 });
-    services = createMockServices(contextService, configurationService, ollamaClient, contextMessageFactory, logger);
-    compressionService = new ContextCompressionService<unknown, unknown>(services);
+    configurationService = createMockConfigurationService({
+      ollamaContextWindow: 100,
+    });
+    services = createMockServices(
+      contextService,
+      configurationService,
+      ollamaClient,
+      contextMessageFactory,
+      logger
+    );
+    compressionService = new ContextCompressionService<unknown, unknown>(
+      services
+    );
 
-    const oldSummary = makeMessage('system', 'Old summary of earlier conversation', true);
+    const oldSummary = makeMessage(
+      'system',
+      'Old summary of earlier conversation',
+      true
+    );
     const messages: ContextMessage<unknown, unknown>[] = [oldSummary];
     for (let i = 0; i < 50; i++) {
       messages.push(makeMessage('user', `Message ${i} with some content`));
@@ -1584,7 +1809,7 @@ describe('ContextCompressionService', () => {
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ tokens: new Array(500).fill('tok') })
+      json: async () => ({ tokens: new Array(500).fill('tok') }),
     }) as unknown as typeof fetch;
 
     await compressionService.compressNow('channel1');

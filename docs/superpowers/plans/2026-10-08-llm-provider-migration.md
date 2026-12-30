@@ -33,6 +33,7 @@
 ### Task 1: Neutral DTOs, enums, constants under `src/services/clients/llm/models/`, `enums/`, `constants/`
 
 **Files:**
+
 - Create: `src/services/clients/llm/constants/LlmConstants.ts`
 - Create: `src/services/clients/llm/enums/LlmRole.ts`
 - Create: `src/services/clients/llm/enums/LlmHostFlavor.ts`
@@ -49,6 +50,7 @@
 - Test: `src/services/clients/llm/models/LlmMessage.test.ts`
 
 **Interfaces:**
+
 - Consumes: nothing (first task).
 - Produces (used by all later tasks): `LlmRole` enum (`User='user'`, `System='system'`, `Assistant='assistant'`); `LlmHostFlavor` enum (`Ollama='ollama'`, `LlamaCppRouter='llamacpp-router'`, `LlamaCppSingle='llamacpp-single'`, `Generic='generic'`); `ILlmHost` interface `{ url: URL, token: string | null, isLocal: boolean | null }`; `LlmMessage` `{ role: LlmRole, content: string, images?: string[] }`; `LlmGenerateResult` `{ content: string, totalTokens?: number, promptTokens?: number, completionTokens?: number, tokensPerSecond?: number }`; `LlmChatResult` `{ message: LlmMessage, totalTokens?: number, promptTokens?: number, completionTokens?: number }`; `LlmStreamChunk` `{ content: string, done: boolean, promptTokens?: number, completionTokens?: number }`; `LlmEmbeddingResult` `{ embeddings: number[][] }` (internal wire DTO; public embed/embedBatch keep plain arrays); `IStructuredRequestData` `{ systemPrompt: string, schema: object }`.
 
@@ -78,7 +80,11 @@ import { LlmMessage } from './LlmMessage.js';
 
 describe('LlmMessage', () => {
   it('accepts role, content, and optional base64 images', (): void => {
-    const message: LlmMessage = { role: LlmRole.User, content: 'hi', images: ['aGk='] };
+    const message: LlmMessage = {
+      role: LlmRole.User,
+      content: 'hi',
+      images: ['aGk='],
+    };
     expect(message.role).toBe('user');
     expect(message.content).toBe('hi');
     expect(message.images).toEqual(['aGk=']);
@@ -98,7 +104,7 @@ Expected: FAIL — cannot resolve `./LlmRole.js`
 export enum LlmRole {
   User = 'user',
   System = 'system',
-  Assistant = 'assistant'
+  Assistant = 'assistant',
 }
 ```
 
@@ -108,7 +114,7 @@ export enum LlmHostFlavor {
   Ollama = 'ollama',
   LlamaCppRouter = 'llamacpp-router',
   LlamaCppSingle = 'llamacpp-single',
-  Generic = 'generic'
+  Generic = 'generic',
 }
 ```
 
@@ -177,8 +183,8 @@ export interface LlmEmbeddingResult {
 ```typescript
 // src/services/clients/llm/models/IStructuredRequestData.ts
 export interface IStructuredRequestData {
-  systemPrompt: string,
-  schema: object
+  systemPrompt: string;
+  schema: object;
 }
 ```
 
@@ -200,6 +206,7 @@ Expected: PASS (2 suites)
 
 Run: `npm run lint`
 Expected: 0 errors
+
 ```bash
 git add src/services/clients/llm
 git commit -m "feat: add neutral LLM DTOs, enums, and constants"
@@ -210,6 +217,7 @@ git commit -m "feat: add neutral LLM DTOs, enums, and constants"
 ### Task 2: `ILlmLifecycleStrategy` + four strategy implementations
 
 **Files:**
+
 - Create: `src/services/clients/llm/lifecycle/ILlmLifecycleStrategy.ts`
 - Create: `src/services/clients/llm/lifecycle/OllamaLifecycleStrategy.ts`
 - Create: `src/services/clients/llm/lifecycle/LlamaCppRouterLifecycleStrategy.ts`
@@ -227,6 +235,7 @@ git commit -m "feat: add neutral LLM DTOs, enums, and constants"
 - Test: `src/services/clients/llm/lifecycle/NullLifecycleStrategy.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ILlmHost` (Task 1), `LlmConstants` not needed here.
 - Produces: `ILlmLifecycleStrategy` interface — all later lifecycle consumers depend on this exact shape. Constructors (all strategies take `(host: ILlmHost, model: string, logger: ILogger, ...)` so `LlmClient` can construct them uniformly):
 
@@ -250,7 +259,12 @@ import { ILlmHost } from '../models/ILlmHost.js';
 import { OllamaLifecycleStrategy } from './OllamaLifecycleStrategy.js';
 
 const mockLogger = {
-  debug: jest.fn(), info: jest.fn(), success: jest.fn(), warn: jest.fn(), error: jest.fn(), fatal: jest.fn()
+  debug: jest.fn(),
+  info: jest.fn(),
+  success: jest.fn(),
+  warn: jest.fn(),
+  error: jest.fn(),
+  fatal: jest.fn(),
 };
 
 function makeHost(url: string, token: string | null = null): ILlmHost {
@@ -270,7 +284,8 @@ describe('OllamaLifecycleStrategy', () => {
       makeHost('http://localhost:11434'),
       'test-model',
       mockLogger as never,
-      10);
+      10
+    );
   });
 
   it('free() posts keep_alive: 0 to /api/generate', async (): Promise<void> => {
@@ -281,7 +296,10 @@ describe('OllamaLifecycleStrategy', () => {
     expect(result).toBe(true);
     const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
     expect(String(url)).toBe('http://localhost:11434/api/generate');
-    expect(JSON.parse(init.body as string)).toEqual({ model: 'test-model', keep_alive: 0 });
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: 'test-model',
+      keep_alive: 0,
+    });
   });
 
   it('sends Authorization header only when token present', async (): Promise<void> => {
@@ -289,27 +307,36 @@ describe('OllamaLifecycleStrategy', () => {
       makeHost('http://localhost:11434', 'secret-token'),
       'test-model',
       mockLogger as never,
-      10);
+      10
+    );
     (global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, {}));
 
     await authed.free();
 
     const [, init] = (global.fetch as jest.Mock).mock.calls[0];
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer secret-token');
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer secret-token'
+    );
   });
 
   it('isModelLoaded() returns true when model present in /api/ps', async (): Promise<void> => {
-    (global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, { models: [{ name: 'test-model' }] }));
+    (global.fetch as jest.Mock).mockResolvedValue(
+      mockResponse(200, { models: [{ name: 'test-model' }] })
+    );
 
     expect(await strategy.isModelLoaded()).toBe(true);
-    expect(String((global.fetch as jest.Mock).mock.calls[0][0])).toBe('http://localhost:11434/api/ps');
+    expect(String((global.fetch as jest.Mock).mock.calls[0][0])).toBe(
+      'http://localhost:11434/api/ps'
+    );
   });
 
   it('waitForModelUnload() polls /api/ps until model absent, then true', async (): Promise<void> => {
     (global.fetch as jest.Mock)
-      .mockResolvedValueOnce(mockResponse(200, {}))                            // free
-      .mockResolvedValueOnce(mockResponse(200, { models: [{ name: 'test-model' }] })) // still loaded
-      .mockResolvedValueOnce(mockResponse(200, { models: [] }));               // gone
+      .mockResolvedValueOnce(mockResponse(200, {})) // free
+      .mockResolvedValueOnce(
+        mockResponse(200, { models: [{ name: 'test-model' }] })
+      ) // still loaded
+      .mockResolvedValueOnce(mockResponse(200, { models: [] })); // gone
 
     const result = await strategy.waitForModelUnload(10);
 
@@ -318,15 +345,19 @@ describe('OllamaLifecycleStrategy', () => {
   });
 
   it('getContextWindow() reads *.context_length from /api/show model_info', async (): Promise<void> => {
-    (global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, {
-      model_info: { 'gemma.context_length': 100000 }
-    }));
+    (global.fetch as jest.Mock).mockResolvedValue(
+      mockResponse(200, {
+        model_info: { 'gemma.context_length': 100000 },
+      })
+    );
 
     expect(await strategy.getContextWindow()).toBe(100000);
   });
 
   it('hasVisionCapability() true when capabilities includes vision', async (): Promise<void> => {
-    (global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, { capabilities: ['vision'] }));
+    (global.fetch as jest.Mock).mockResolvedValue(
+      mockResponse(200, { capabilities: ['vision'] })
+    );
 
     expect(await strategy.hasVisionCapability('test-model')).toBe(true);
   });
@@ -341,7 +372,12 @@ import { ILlmHost } from '../models/ILlmHost.js';
 import { LlamaCppRouterLifecycleStrategy } from './LlamaCppRouterLifecycleStrategy.js';
 
 const mockLogger = {
-  debug: jest.fn(), info: jest.fn(), success: jest.fn(), warn: jest.fn(), error: jest.fn(), fatal: jest.fn()
+  debug: jest.fn(),
+  info: jest.fn(),
+  success: jest.fn(),
+  warn: jest.fn(),
+  error: jest.fn(),
+  fatal: jest.fn(),
 };
 
 function makeHost(url: string, token: string | null = null): ILlmHost {
@@ -361,11 +397,14 @@ describe('LlamaCppRouterLifecycleStrategy', () => {
       makeHost('http://localhost:8080'),
       'test-model',
       mockLogger as never,
-      ['vision-model']);
+      ['vision-model']
+    );
   });
 
   it('free() posts model to /models/unload', async (): Promise<void> => {
-    (global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, { success: true }));
+    (global.fetch as jest.Mock).mockResolvedValue(
+      mockResponse(200, { success: true })
+    );
 
     expect(await strategy.free()).toBe(true);
     const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
@@ -374,22 +413,28 @@ describe('LlamaCppRouterLifecycleStrategy', () => {
   });
 
   it('isModelLoaded() true when /models lists status loaded', async (): Promise<void> => {
-    (global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, {
-      models: [{ model: 'test-model', status: { value: 'loaded' } }]
-    }));
+    (global.fetch as jest.Mock).mockResolvedValue(
+      mockResponse(200, {
+        models: [{ model: 'test-model', status: { value: 'loaded' } }],
+      })
+    );
 
     expect(await strategy.isModelLoaded()).toBe(true);
   });
 
   it('waitForModelUnload() polls /models until status unloaded', async (): Promise<void> => {
     (global.fetch as jest.Mock)
-      .mockResolvedValueOnce(mockResponse(200, { success: true }))  // free
-      .mockResolvedValueOnce(mockResponse(200, {
-        models: [{ model: 'test-model', status: { value: 'loaded' } }]
-      }))
-      .mockResolvedValueOnce(mockResponse(200, {
-        models: [{ model: 'test-model', status: { value: 'unloaded' } }]
-      }));
+      .mockResolvedValueOnce(mockResponse(200, { success: true })) // free
+      .mockResolvedValueOnce(
+        mockResponse(200, {
+          models: [{ model: 'test-model', status: { value: 'loaded' } }],
+        })
+      )
+      .mockResolvedValueOnce(
+        mockResponse(200, {
+          models: [{ model: 'test-model', status: { value: 'unloaded' } }],
+        })
+      );
 
     expect(await strategy.waitForModelUnload(10)).toBe(true);
   });
@@ -406,9 +451,9 @@ describe('LlamaCppRouterLifecycleStrategy', () => {
 });
 ```
 
-*(complete the LlamaCppSingleLifecycleStrategy.test.ts per the Ollama/Router patterns above: constructor `(host, model, logger, visionModels?: string[])`; free() resolves true WITHOUT any fetch call; waitForModelUnload() polls GET /props until `is_sleeping === true` — mock sequence: `is_sleeping: false` then `is_sleeping: true`, expect 2 fetch calls, returns true; isModelLoaded() returns false always (no fetch); getContextWindow() null; hasVisionCapability() via visionModels arg only, no fetch. Also test that waitForModelUnload does NOT call free() first — single-mode has no unload endpoint, it just polls /props for the externally-configured `--sleep-idle-seconds` sleep.)*
+_(complete the LlamaCppSingleLifecycleStrategy.test.ts per the Ollama/Router patterns above: constructor `(host, model, logger, visionModels?: string[])`; free() resolves true WITHOUT any fetch call; waitForModelUnload() polls GET /props until `is_sleeping === true` — mock sequence: `is_sleeping: false` then `is_sleeping: true`, expect 2 fetch calls, returns true; isModelLoaded() returns false always (no fetch); getContextWindow() null; hasVisionCapability() via visionModels arg only, no fetch. Also test that waitForModelUnload does NOT call free() first — single-mode has no unload endpoint, it just polls /props for the externally-configured `--sleep-idle-seconds` sleep.)_
 
-*(complete NullLifecycleStrategy.test.ts: all methods no-op — free() true, isModelLoaded() false, waitForModelUnload() true with ZERO fetch calls, getContextWindow() null, hasVisionCapability(model) only true if model in visionModels arg; constructor `(host, model, logger, visionModels?: string[])`.)*
+_(complete NullLifecycleStrategy.test.ts: all methods no-op — free() true, isModelLoaded() false, waitForModelUnload() true with ZERO fetch calls, getContextWindow() null, hasVisionCapability(model) only true if model in visionModels arg; constructor `(host, model, logger, visionModels?: string[])`.)_
 
 - [ ] **Step 2: Run tests to verify they fail**
 
@@ -492,7 +537,12 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
   readonly #logger: ILogger;
   readonly #intervalMs: number;
 
-  constructor(host: ILlmHost, model: string, logger: ILogger, intervalMs: number) {
+  constructor(
+    host: ILlmHost,
+    model: string,
+    logger: ILogger,
+    intervalMs: number
+  ) {
     this.#host = host;
     this.#model = model;
     this.#logger = logger;
@@ -515,7 +565,7 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
       const response = await fetch(new URL('/api/generate', this.#host.url), {
         method: 'POST',
         headers: this.#headers(true),
-        body: JSON.stringify({ model: this.#model, keep_alive: 0 })
+        body: JSON.stringify({ model: this.#model, keep_alive: 0 }),
       });
 
       return response.ok;
@@ -528,14 +578,18 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
   async isModelLoaded(): Promise<boolean> {
     try {
       const response = await fetch(new URL('/api/ps', this.#host.url), {
-        headers: this.#headers(false)
+        headers: this.#headers(false),
       });
       if (!response.ok) {
         return false;
       }
 
-      const payload = await response.json() as OllamaPsResponse;
-      return payload.models?.some(m => m.name === this.#model || m.model === this.#model) ?? false;
+      const payload = (await response.json()) as OllamaPsResponse;
+      return (
+        payload.models?.some(
+          (m) => m.name === this.#model || m.model === this.#model
+        ) ?? false
+      );
     } catch {
       return false;
     }
@@ -551,13 +605,17 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
     while (true) {
       const loaded = await this.isModelLoaded();
       if (!loaded) {
-        this.#logger.info(`Model ${this.#model} unloaded after ${attempt + 1} check(s).`);
+        this.#logger.info(
+          `Model ${this.#model} unloaded after ${attempt + 1} check(s).`
+        );
         return true;
       }
 
       attempt++;
-      this.#logger.info(`Model ${this.#model} still loaded; waiting ${intervalMs}ms (attempt ${attempt}).`);
-      await new Promise(resolve => setTimeout(resolve, intervalMs));
+      this.#logger.info(
+        `Model ${this.#model} still loaded; waiting ${intervalMs}ms (attempt ${attempt}).`
+      );
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
     }
   }
 
@@ -566,14 +624,14 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
       const response = await fetch(new URL('/api/show', this.#host.url), {
         method: 'POST',
         headers: this.#headers(true),
-        body: JSON.stringify({ model: this.#model })
+        body: JSON.stringify({ model: this.#model }),
       });
 
       if (!response.ok) {
         return null;
       }
 
-      const payload = await response.json() as OllamaShowResponse;
+      const payload = (await response.json()) as OllamaShowResponse;
 
       for (const [key, value] of Object.entries(payload.model_info ?? {})) {
         if (key.endsWith('.context_length')) {
@@ -592,14 +650,14 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
       const response = await fetch(new URL('/api/show', this.#host.url), {
         method: 'POST',
         headers: this.#headers(true),
-        body: JSON.stringify({ model })
+        body: JSON.stringify({ model }),
       });
 
       if (!response.ok) {
         return false;
       }
 
-      const payload = await response.json() as OllamaShowResponse;
+      const payload = (await response.json()) as OllamaShowResponse;
       return payload.capabilities?.includes('vision') ?? false;
     } catch {
       return false;
@@ -608,11 +666,11 @@ export class OllamaLifecycleStrategy implements ILlmLifecycleStrategy {
 }
 ```
 
-*(LlamaCppRouterLifecycleStrategy: same structure and `#headers` helper — constructor `(host: ILlmHost, model: string, logger: ILogger, visionModels?: string[])`; free() POST /models/unload body `{ model }` expecting `{ success: true }`; isModelLoaded() GET /models typed as `LlamaCppModelsResponse`, match `models[].model === model && status.value === 'loaded' || 'loading'`; waitForModelUnload() free() then poll GET /models until the model's `status.value` is neither 'loaded' nor 'loading'; getContextWindow() → null; hasVisionCapability(model) → `this.#visionModels?.includes(model) ?? false`, no fetch.)*
+_(LlamaCppRouterLifecycleStrategy: same structure and `#headers` helper — constructor `(host: ILlmHost, model: string, logger: ILogger, visionModels?: string[])`; free() POST /models/unload body `{ model }` expecting `{ success: true }`; isModelLoaded() GET /models typed as `LlamaCppModelsResponse`, match `models[].model === model && status.value === 'loaded' || 'loading'`; waitForModelUnload() free() then poll GET /models until the model's `status.value` is neither 'loaded' nor 'loading'; getContextWindow() → null; hasVisionCapability(model) → `this.#visionModels?.includes(model) ?? false`, no fetch.)_
 
-*(LlamaCppSingleLifecycleStrategy: constructor `(host, model, logger, visionModels?: string[])`; free() resolves true with NO fetch (nothing to unload — sleep mode is externally configured via --sleep-idle-seconds); waitForModelUnload() polls GET /props typed as `LlamaCppPropsResponse` until `is_sleeping === true` — does NOT call free() first; isModelLoaded() → false always; getContextWindow() null; hasVisionCapability(model) via visionModels arg.)*
+_(LlamaCppSingleLifecycleStrategy: constructor `(host, model, logger, visionModels?: string[])`; free() resolves true with NO fetch (nothing to unload — sleep mode is externally configured via --sleep-idle-seconds); waitForModelUnload() polls GET /props typed as `LlamaCppPropsResponse` until `is_sleeping === true` — does NOT call free() first; isModelLoaded() → false always; getContextWindow() null; hasVisionCapability(model) via visionModels arg.)_
 
-*(NullLifecycleStrategy: constructor `(host, model, logger, visionModels?: string[])`; free() true; isModelLoaded() false; waitForModelUnload() true immediately; getContextWindow() null; hasVisionCapability(model) via visionModels arg. All without fetch.)*
+_(NullLifecycleStrategy: constructor `(host, model, logger, visionModels?: string[])`; free() true; isModelLoaded() false; waitForModelUnload() true immediately; getContextWindow() null; hasVisionCapability(model) via visionModels arg. All without fetch.)_
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -622,6 +680,7 @@ Expected: PASS (4 suites)
 - [ ] **Step 5: Lint + commit**
 
 Run: `npm run lint`
+
 ```bash
 git add src/services/clients/llm/lifecycle
 git commit -m "feat: add ILlmLifecycleStrategy with Ollama, llama.cpp router/single, and Null strategies"
@@ -632,10 +691,12 @@ git commit -m "feat: add ILlmLifecycleStrategy with Ollama, llama.cpp router/sin
 ### Task 3: `LlmHostFlavorRegistry`
 
 **Files:**
+
 - Create: `src/services/clients/llm/LlmHostFlavorRegistry.ts`
 - Test: `src/services/clients/llm/LlmHostFlavorRegistry.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ILlmHost`, `LlmHostFlavor` (Task 1); `dns.lookup` from `node:dns`; `dns.lookup` from `node:dns/promises`.
 - Produces: `LlmHostFlavorRegistry` class:
   - `constructor(logger: ILogger)`
@@ -656,7 +717,12 @@ import { ILlmHost } from './models/ILlmHost.js';
 import { LlmHostFlavorRegistry } from './LlmHostFlavorRegistry.js';
 
 const mockLogger = {
-  debug: jest.fn(), info: jest.fn(), success: jest.fn(), warn: jest.fn(), error: jest.fn(), fatal: jest.fn()
+  debug: jest.fn(),
+  info: jest.fn(),
+  success: jest.fn(),
+  warn: jest.fn(),
+  error: jest.fn(),
+  fatal: jest.fn(),
 };
 
 function host(url: string, isLocal: boolean | null = null): ILlmHost {
@@ -676,40 +742,52 @@ describe('LlmHostFlavorRegistry', () => {
   });
 
   it('classifies ollama when /api/ps responds 200', async (): Promise<void> => {
-    (global.fetch as jest.Mock).mockResolvedValue(mockResponse(200, { models: [] }));
+    (global.fetch as jest.Mock).mockResolvedValue(
+      mockResponse(200, { models: [] })
+    );
 
     await registry.probeHost(host('http://localhost:11434'));
 
-    expect(registry.resolve(host('http://localhost:11434')).flavor).toBe(LlmHostFlavor.Ollama);
+    expect(registry.resolve(host('http://localhost:11434')).flavor).toBe(
+      LlmHostFlavor.Ollama
+    );
   });
 
   it('classifies llamacpp-router when /models (non-/v1) responds 200 and /api/ps did not', async (): Promise<void> => {
     (global.fetch as jest.Mock)
-      .mockResolvedValueOnce(new Response('not found', { status: 404 }))  // /api/ps
-      .mockResolvedValueOnce(mockResponse(200, { models: [] }));           // /models
+      .mockResolvedValueOnce(new Response('not found', { status: 404 })) // /api/ps
+      .mockResolvedValueOnce(mockResponse(200, { models: [] })); // /models
 
     await registry.probeHost(host('http://localhost:8080'));
 
-    expect(registry.resolve(host('http://localhost:8080')).flavor).toBe(LlmHostFlavor.LlamaCppRouter);
+    expect(registry.resolve(host('http://localhost:8080')).flavor).toBe(
+      LlmHostFlavor.LlamaCppRouter
+    );
   });
 
   it('classifies llamacpp-single when only /props responds 200', async (): Promise<void> => {
     (global.fetch as jest.Mock)
-      .mockResolvedValueOnce(new Response('nf', { status: 404 }))   // /api/ps
-      .mockResolvedValueOnce(new Response('nf', { status: 404 }))    // /models
+      .mockResolvedValueOnce(new Response('nf', { status: 404 })) // /api/ps
+      .mockResolvedValueOnce(new Response('nf', { status: 404 })) // /models
       .mockResolvedValueOnce(mockResponse(200, { is_sleeping: false })); // /props
 
     await registry.probeHost(host('http://localhost:8081'));
 
-    expect(registry.resolve(host('http://localhost:8081')).flavor).toBe(LlmHostFlavor.LlamaCppSingle);
+    expect(registry.resolve(host('http://localhost:8081')).flavor).toBe(
+      LlmHostFlavor.LlamaCppSingle
+    );
   });
 
   it('classifies generic when nothing responds 200', async (): Promise<void> => {
-    (global.fetch as jest.Mock).mockResolvedValue(new Response('nf', { status: 404 }));
+    (global.fetch as jest.Mock).mockResolvedValue(
+      new Response('nf', { status: 404 })
+    );
 
     await registry.probeHost(host('https://api.openai.com'));
 
-    expect(registry.resolve(host('https://api.openai.com')).flavor).toBe(LlmHostFlavor.Generic);
+    expect(registry.resolve(host('https://api.openai.com')).flavor).toBe(
+      LlmHostFlavor.Generic
+    );
   });
 
   it('returns conservative generic+local default for unprobed host', (): void => {
@@ -760,11 +838,16 @@ export class LlmHostFlavorRegistry {
     this.#logger = logger;
   }
 
-  async probeHost(host: ILlmHost, probeTimeoutMs: number = 2000): Promise<void> {
+  async probeHost(
+    host: ILlmHost,
+    probeTimeoutMs: number = 2000
+  ): Promise<void> {
     const flavor = await this.#probeFlavor(host, probeTimeoutMs);
     const isLocal = await this.#resolveIsLocal(host);
     this.#classifications.set(host.url.toString(), { flavor, isLocal });
-    this.#logger.info(`LLM host ${host.url} classified as '${flavor}' (isLocal: ${isLocal}).`);
+    this.#logger.info(
+      `LLM host ${host.url} classified as '${flavor}' (isLocal: ${isLocal}).`
+    );
   }
 
   resolve(host: ILlmHost): IHostClassification {
@@ -787,11 +870,14 @@ export class LlmHostFlavorRegistry {
     this.#classifications.clear();
   }
 
-  async #probeFlavor(host: ILlmHost, probeTimeoutMs: number): Promise<LlmHostFlavor> {
-    const probes: Array<{ path: string, flavor: LlmHostFlavor }> = [
+  async #probeFlavor(
+    host: ILlmHost,
+    probeTimeoutMs: number
+  ): Promise<LlmHostFlavor> {
+    const probes: Array<{ path: string; flavor: LlmHostFlavor }> = [
       { path: '/api/ps', flavor: LlmHostFlavor.Ollama },
       { path: '/models', flavor: LlmHostFlavor.LlamaCppRouter },
-      { path: '/props', flavor: LlmHostFlavor.LlamaCppSingle }
+      { path: '/props', flavor: LlmHostFlavor.LlamaCppSingle },
     ];
 
     for (const probe of probes) {
@@ -803,7 +889,7 @@ export class LlmHostFlavorRegistry {
 
         const response = await fetch(new URL(probe.path, host.url), {
           headers,
-          signal: AbortSignal.timeout(probeTimeoutMs)
+          signal: AbortSignal.timeout(probeTimeoutMs),
         });
 
         if (response.ok) {
@@ -824,7 +910,11 @@ export class LlmHostFlavorRegistry {
 
     const hostname = host.url.hostname;
 
-    if (hostname === 'localhost' || hostname.startsWith('127.') || hostname === '::1') {
+    if (
+      hostname === 'localhost' ||
+      hostname.startsWith('127.') ||
+      hostname === '::1'
+    ) {
       return true;
     }
 
@@ -841,20 +931,29 @@ export class LlmHostFlavorRegistry {
     if (address.includes(':')) {
       // IPv6 ULA fc00::/7 or link-local fe80::/10
       const lower = address.toLowerCase();
-      return lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80');
+      return (
+        lower.startsWith('fc') ||
+        lower.startsWith('fd') ||
+        lower.startsWith('fe80')
+      );
     }
 
     const octets = address.split('.').map(Number);
 
-    if (octets.length !== 4 || octets.some(o => !Number.isInteger(o) || o < 0 || o > 255)) {
+    if (
+      octets.length !== 4 ||
+      octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)
+    ) {
       return false;
     }
 
-    return octets[0] === 10
-      || (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31)
-      || (octets[0] === 192 && octets[1] === 168)
-      || (octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127)   // Tailscale CGNAT
-      || (octets[0] === 169 && octets[1] === 254);                     // link-local
+    return (
+      octets[0] === 10 ||
+      (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+      (octets[0] === 192 && octets[1] === 168) ||
+      (octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127) || // Tailscale CGNAT
+      (octets[0] === 169 && octets[1] === 254)
+    ); // link-local
   }
 }
 ```
@@ -867,6 +966,7 @@ Expected: PASS (7 tests)
 - [ ] **Step 5: Lint + commit**
 
 Run: `npm run lint`
+
 ```bash
 git add src/services/clients/llm/LlmHostFlavorRegistry.ts src/services/clients/llm/LlmHostFlavorRegistry.test.ts
 git commit -m "feat: add LlmHostFlavorRegistry startup probe and isLocal resolution"
@@ -877,11 +977,13 @@ git commit -m "feat: add LlmHostFlavorRegistry startup probe and isLocal resolut
 ### Task 4: `ILlmClient` + `LlmClient` (fetch-based OpenAI-compatible protocol layer)
 
 **Files:**
+
 - Create: `src/services/clients/llm/ILlmClient.ts`
 - Create: `src/services/clients/llm/LlmClient.ts`
 - Test: `src/services/clients/llm/LlmClient.test.ts`
 
 **Interfaces:**
+
 - Consumes: all Task 1 DTOs; `ILlmLifecycleStrategy` (Task 2); `LlmHostFlavorRegistry` (Task 3); `IHttpExchange`, `IHttpExchangeWithAttachedData` (existing); `trimTrailingJsonContent`, `getRandomArrayEntry`, `getRandomInt` (existing utils).
 - Produces: `ILlmClient` interface — exact surface (consumers + tests depend on these names):
 
@@ -889,10 +991,32 @@ git commit -m "feat: add LlmHostFlavorRegistry startup probe and isLocal resolut
 export interface ILlmClient {
   readonly host: URL;
   readonly model: string;
-  generate(prompt: string, temperature?: number): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
-  generateStructured<TOutput>(prompt: string, requestData: IStructuredRequestData): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>>;
-  sendMessage(prompt: string, context: LlmMessage[], images?: string[]): Promise<IHttpExchangeWithAttachedData<ILlmRequest, LlmChatResult, LlmMessage[]>>;
-  sendMessageAndGetStream(prompt: string, context: LlmMessage[], images?: string[]): Promise<IHttpExchangeWithAttachedData<ILlmRequest, AsyncIterable<LlmStreamChunk>, LlmMessage[]> | null>;
+  generate(
+    prompt: string,
+    temperature?: number
+  ): Promise<IHttpExchange<ILlmRequest, LlmGenerateResult>>;
+  generateStructured<TOutput>(
+    prompt: string,
+    requestData: IStructuredRequestData
+  ): Promise<
+    IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, TOutput>
+  >;
+  sendMessage(
+    prompt: string,
+    context: LlmMessage[],
+    images?: string[]
+  ): Promise<
+    IHttpExchangeWithAttachedData<ILlmRequest, LlmChatResult, LlmMessage[]>
+  >;
+  sendMessageAndGetStream(
+    prompt: string,
+    context: LlmMessage[],
+    images?: string[]
+  ): Promise<IHttpExchangeWithAttachedData<
+    ILlmRequest,
+    AsyncIterable<LlmStreamChunk>,
+    LlmMessage[]
+  > | null>;
   embed(input: string): Promise<number[]>;
   embedBatch(inputs: string[]): Promise<number[][]>;
   interpretImages(images: string[], contextPrompt?: string): Promise<string>;
@@ -908,23 +1032,29 @@ export interface ILlmClient {
 (Old `OllamaClient` surface deltas: dead `calculateTokensPerSecond` static is dropped — zero callers; `getContextWindow()` added, delegating to the lifecycle strategy; `show()` re-typed to `LlmShowResponse`.)
 
 Define `ILlmRequest` in `src/services/clients/llm/models/ILlmRequest.ts`:
+
 ```typescript
 export interface ILlmRequest {
   model: string;
   messages: LlmMessage[];
   temperature?: number;
-  response_format?: { type: string; json_schema?: { name: string; schema: object } };
+  response_format?: {
+    type: string;
+    json_schema?: { name: string; schema: object };
+  };
   stream?: boolean;
 }
 ```
 
 `ShowResponse` from ollama-js is replaced by `LlmShowResponse` in `src/services/clients/llm/models/LlmShowResponse.ts` (no ollama-js types anywhere):
+
 ```typescript
 export interface LlmShowResponse {
   model_info?: Record<string, unknown>;
   capabilities?: string[];
 }
 ```
+
 `ILlmClient.show` returns `Promise<LlmShowResponse>`.
 
 `LlmClient` constructor: `(services: IBotServiceContainer)` — picks a random host from `configurationService.llmHosts` and a random model from `configurationService.llmModels`, exactly as `OllamaClient` does today with `ollamaHosts`/`ollamaModels`. Because `llmClient` is transient (new instance per access), flavor/isLocal comes from the singleton `services.llmHostFlavorRegistry` (cached by host URL). To keep this task self-contained and the branch compiling, **Task 4's commit includes BOTH the client and the config rename**, plus a minimal container addition:
@@ -936,7 +1066,7 @@ At this commit boundary, existing TEST files referencing `ollamaHosts`/`ollamaCl
 
 - [ ] **Step 1: Write the failing test**
 
-*(Write `LlmClient.test.ts` mocking `global.fetch` — tests for: host/model random selection logging; generate() posts single-user-message chat completion body `{ model, messages: [{role:'user',content:prompt}], temperature }` to `{url}/v1/chat/completions`, returns `LlmGenerateResult` mapped from `choices[0].message.content` + usage; sendMessage() appends user message, returns message + pushes response into context; sendMessageAndGetStream() returns AsyncIterable of LlmStreamChunk parsed from SSE `data:` lines, final chunk carries usage; Bearer header only when token present; structured output sends response_format json_schema + parses trimmed JSON; embeddings POST /v1/embeddings `{ model, input }` returning data[0].embedding; embedBatch maps data[].embedding in input order; interpretImages builds the hardcoded vision prompt + single user message with image_url content parts `data:image/jpeg;base64,...`; error wrapping preserves `.cause`; strategy selection routes non-local hosts to NullLifecycleStrategy and ollama-flavor hosts to OllamaLifecycleStrategy (mock `services.llmHostFlavorRegistry.resolve`); `getContextWindow()` delegates to the strategy. Assert `Authorization` header absent when token null. Do NOT port any `calculateTokensPerSecond` test — the static is dead code and dropped.)*
+_(Write `LlmClient.test.ts` mocking `global.fetch` — tests for: host/model random selection logging; generate() posts single-user-message chat completion body `{ model, messages: [{role:'user',content:prompt}], temperature }` to `{url}/v1/chat/completions`, returns `LlmGenerateResult` mapped from `choices[0].message.content` + usage; sendMessage() appends user message, returns message + pushes response into context; sendMessageAndGetStream() returns AsyncIterable of LlmStreamChunk parsed from SSE `data:` lines, final chunk carries usage; Bearer header only when token present; structured output sends response_format json_schema + parses trimmed JSON; embeddings POST /v1/embeddings `{ model, input }` returning data[0].embedding; embedBatch maps data[].embedding in input order; interpretImages builds the hardcoded vision prompt + single user message with image_url content parts `data:image/jpeg;base64,...`; error wrapping preserves `.cause`; strategy selection routes non-local hosts to NullLifecycleStrategy and ollama-flavor hosts to OllamaLifecycleStrategy (mock `services.llmHostFlavorRegistry.resolve`); `getContextWindow()` delegates to the strategy. Assert `Authorization` header absent when token null. Do NOT port any `calculateTokensPerSecond` test — the static is dead code and dropped.)_
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -945,7 +1075,7 @@ Expected: FAIL — cannot resolve
 
 - [ ] **Step 3: Write minimal implementation**
 
-*(Key implementation code, abbreviated for plan — implementer writes full file; the wire shapes and behavior are normative):*
+_(Key implementation code, abbreviated for plan — implementer writes full file; the wire shapes and behavior are normative):_
 
 ```typescript
 // src/services/clients/llm/LlmClient.ts — core wire methods
@@ -976,6 +1106,7 @@ async *#streamChunks(reader: ReadableStreamDefaultReader<Uint8Array>): AsyncGene
 ```
 
 Strategy selection in constructor (from spec):
+
 ```
 isLocal === false            → NullLifecycleStrategy
 flavor === 'ollama'          → OllamaLifecycleStrategy
@@ -984,7 +1115,7 @@ flavor === 'llamacpp-single' → LlamaCppSingleLifecycleStrategy
 else                          → NullLifecycleStrategy
 ```
 
-*(Config rename in this same task — modify `IBotConfig.ts` lines 28-37 to `llm: { hosts: ILlmHostConfig[]; models: string[]; systemPrompt: string | string[]; streamsResponse: boolean; embeddingModel?: string; visionModels?: string[]; topK?: number; contextWindow?: number; contextCompressionThreshold?: number }` where `ILlmHostConfig = { url: string; token?: string; isLocal?: boolean }` defined in its own file `src/services/environment-settings/ILlmHostConfig.ts` (no anonymous types — user constraint). `IConfigurationService.ts`: `ollamaHosts: URL[]` → `llmHosts: ILlmHost[]`; all `ollama*` → `llm*` (`llmModels`, `llmSystemPrompt`, `llmStreamsResponse`, `llmFeatureModels`, `llmEmbeddingModel`, `llmTopK`, `llmContextWindow`, `llmContextCompressionThreshold`, `llmVisionModels`). `ConfigurationService.ts`: implement new getters (parse host objects, reject bare strings with migration-pointer error `Bare-string hosts are no longer supported; wrap each host as { "url": "..." }. See docs/musebot/04-migration-v10.md.`), `#validateMode()` requires `llm.hosts` non-empty in chat mode + info note when serial strategy + any non-local host, `#logConfiguration` logs llm.* lines.)*
+_(Config rename in this same task — modify `IBotConfig.ts` lines 28-37 to `llm: { hosts: ILlmHostConfig[]; models: string[]; systemPrompt: string | string[]; streamsResponse: boolean; embeddingModel?: string; visionModels?: string[]; topK?: number; contextWindow?: number; contextCompressionThreshold?: number }` where `ILlmHostConfig = { url: string; token?: string; isLocal?: boolean }` defined in its own file `src/services/environment-settings/ILlmHostConfig.ts` (no anonymous types — user constraint). `IConfigurationService.ts`: `ollamaHosts: URL[]` → `llmHosts: ILlmHost[]`; all `ollama*` → `llm*` (`llmModels`, `llmSystemPrompt`, `llmStreamsResponse`, `llmFeatureModels`, `llmEmbeddingModel`, `llmTopK`, `llmContextWindow`, `llmContextCompressionThreshold`, `llmVisionModels`). `ConfigurationService.ts`: implement new getters (parse host objects, reject bare strings with migration-pointer error `Bare-string hosts are no longer supported; wrap each host as { "url": "..." }. See docs/musebot/04-migration-v10.md.`), `#validateMode()` requires `llm.hosts` non-empty in chat mode + info note when serial strategy + any non-local host, `#logConfiguration` logs llm._ lines.)*
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -1006,6 +1137,7 @@ git commit -m "feat: add ILlmClient/LlmClient with OpenAI-compatible wire protoc
 ### Task 5: Rename sweep — tasks, reply services, filters, consumers, container
 
 **Files:**
+
 - Modify: `src/services/IBotServiceContainer.ts`, `src/services/BotServiceContainer.ts`, `src/services/GlobalServiceContainer.ts`
 - Modify: all files under `src/services/clients/llm/ollama/` — renamed per table; delete old folder at the end
 - Modify: `src/services/clients/chat/discord/ollama/` → folder renamed to `chat/discord/llm/`; files renamed `OllamaReplyService.ts`→`LlmReplyService.ts`, `OllamaStreamingReplyService.ts`→`LlmStreamingReplyService.ts`, `DiscordOllamaContextMessageFactory.ts`→`DiscordLlmContextMessageFactory.ts`; `DiscordChatMessageFactory.ts` + `DiscordLlmChatMessageFactory.ts` move unchanged (import-path fixes only)
@@ -1016,6 +1148,7 @@ git commit -m "feat: add ILlmClient/LlmClient with OpenAI-compatible wire protoc
 - Modify: `package.json` — remove `"ollama": "^0.6.0"` from dependencies
 
 **Interfaces:**
+
 - Consumes: Task 4's `ILlmClient`, `llmClient` property, `llm*` config accessors.
 - Produces: fully renamed consumer layer. `IBotServiceContainer` key changes: `ollamaClient: OllamaClient` → `llmClient: ILlmClient`; `ollamaReplyService` → `llmReplyService`; `ollamaStreamingReplyService` → `llmStreamingReplyService`; new singleton property `llmHostFlavorRegistry: LlmHostFlavorRegistry`; factory return types re-typed to neutral DTOs (`getLlmGenerateTask(...): BaseTask<IHttpExchange<ILlmRequest, LlmGenerateResult>>`, `getLlmGenerateStructuredTask<T>(...): BaseTask<IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, T>>`).
 
@@ -1024,6 +1157,7 @@ Rename table (all Ollama* → Llm* classes): `OllamaBaseTask`→`LlmBaseTask`, `
 - [ ] **Step 1: Update the interface first**
 
 Modify `src/services/IBotServiceContainer.ts`:
+
 - Remove `import { GenerateRequest, GenerateResponse } from 'ollama';`
 - `ollamaClient: OllamaClient` → `llmClient: ILlmClient`
 - `ollamaReplyService: OllamaReplyService` → `llmReplyService: LlmReplyService`
@@ -1034,6 +1168,7 @@ Modify `src/services/IBotServiceContainer.ts`:
 - [ ] **Step 2: Sweep consumers (mechanical, type-level only — no behavior changes)**
 
 For every file listed in Files:
+
 - Replace `import { Message as OllamaMessage } from 'ollama'` → `import { LlmMessage } from '.../models/LlmMessage.js'` (and `OllamaMessage`→`LlmMessage` everywhere in that file)
 - Replace `GenerateRequest/GenerateResponse` imports → `ILlmRequest/LlmGenerateResult` from `.../clients/llm/models/...`
 - Replace `ChatRequest/ChatResponse` → `ILlmRequest/LlmChatResult`
@@ -1072,6 +1207,7 @@ Then fix each consumer test file mechanically (`jest.Mocked<OllamaClient>` liter
 Run: `npm run build` (must compile clean)
 Run: `npm test` — ALL suites PASS
 Run: `npm run lint`
+
 ```bash
 git add -A
 git commit -m "refactor: rename Ollama client layer to Llm with neutral DTOs across consumers"
@@ -1080,13 +1216,14 @@ npm uninstall ollama
 git commit -am "chore: remove ollama npm dependency and delete legacy ollama folder"
 ```
 
-*(If `npm uninstall ollama` leaves `package-lock.json` and `node_modules` stale relative to tests, `npm install` first. Verify no file imports 'ollama': `grep -r "from 'ollama'" src/` must return nothing.)*
+_(If `npm uninstall ollama` leaves `package-lock.json` and `node_modules` stale relative to tests, `npm install` first. Verify no file imports 'ollama': `grep -r "from 'ollama'" src/` must return nothing.)_
 
 ---
 
 ### Task 6: Feature detection + docs
 
 **Files:**
+
 - Modify: `src/services/features/FeatureService.ts` (registry probing added in Task 5 — verify placement)
 - Modify: `docs/chat/01-ollama.md` → Create `docs/chat/01-llm.md` (delete old)
 - Create: `docs/musebot/04-migration-v10.md`
@@ -1097,6 +1234,7 @@ git commit -am "chore: remove ollama npm dependency and delete legacy ollama fol
 - Modify: `docs/adr/003-drop-env-support.md` (stale refs)
 
 **Interfaces:**
+
 - Consumes: final config surface from Tasks 4-5.
 - Produces: docs describing the new `llm:` config, provider matrix, migration guide.
 
@@ -1124,10 +1262,12 @@ git commit -m "docs: document llm provider configuration, migration guide, and p
 ### Task 7: Version bump + changelog + final verification
 
 **Files:**
+
 - Modify: `package.json` (version 9.6.0 → 10.0.0)
 - Modify: `CHANGELOG.md`
 
 **Interfaces:**
+
 - Consumes: everything complete from Tasks 1-6.
 - Produces: released version metadata.
 

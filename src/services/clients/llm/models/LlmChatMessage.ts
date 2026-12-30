@@ -24,7 +24,12 @@ export interface LlmChatMessage {
     name: string | null;
   };
   mentions: {
-    users: Array<{ id: string; username: string; displayName: string; isBot: boolean }>;
+    users: Array<{
+      id: string;
+      username: string;
+      displayName: string;
+      isBot: boolean;
+    }>;
     roles: Array<{ id: string; name: string }>;
     everyone: boolean;
   };

@@ -17,10 +17,11 @@ export const MAX_LOSSLESS_JSON_DEPTH = 64;
 const PROTOTYPE_POLLUTING_KEYS: ReadonlySet<string> = new Set([
   '__proto__',
   'constructor',
-  'prototype'
+  'prototype',
 ]);
 
-export type JsonNodeKind = 'object' | 'array' | 'string' | 'number' | 'boolean' | 'null';
+export type JsonNodeKind =
+  'object' | 'array' | 'string' | 'number' | 'boolean' | 'null';
 
 export interface IJsonObjectNode {
   kind: 'object';
@@ -73,9 +74,11 @@ export class LosslessJsonError extends Error {
   readonly column: number | null;
 
   constructor(message: string, position?: IJsonPosition) {
-    super(position === undefined
-      ? message
-      : `${message} at line ${position.line}, column ${position.column} (offset ${position.offset})`);
+    super(
+      position === undefined
+        ? message
+        : `${message} at line ${position.line}, column ${position.column} (offset ${position.offset})`
+    );
     this.name = 'LosslessJsonError';
     this.offset = position?.offset ?? null;
     this.line = position?.line ?? null;
@@ -84,8 +87,7 @@ export class LosslessJsonError extends Error {
 }
 
 export type JsonPathSegment =
-  | { kind: 'key'; key: string }
-  | { kind: 'index'; index: number };
+  { kind: 'key'; key: string } | { kind: 'index'; index: number };
 
 export function isPrototypePollutingKey(key: string): boolean {
   return PROTOTYPE_POLLUTING_KEYS.has(key);
@@ -184,7 +186,10 @@ class LosslessJsonParser {
 
   #parseLiteral<T extends JsonNode>(literal: string, node: T): T {
     if (!this.#source.startsWith(literal, this.#offset)) {
-      this.#fail(`Unexpected token while parsing JSON (expected '${literal}')`, this.#offset);
+      this.#fail(
+        `Unexpected token while parsing JSON (expected '${literal}')`,
+        this.#offset
+      );
     }
     this.#offset += literal.length;
     return node;
@@ -195,7 +200,10 @@ class LosslessJsonParser {
     if (this.#source[this.#offset] === '-') {
       this.#offset++;
       if (!this.#isDigit(this.#source[this.#offset])) {
-        this.#fail('Invalid JSON number: expected a digit after "-"', this.#offset);
+        this.#fail(
+          'Invalid JSON number: expected a digit after "-"',
+          this.#offset
+        );
       }
     }
     if (this.#source[this.#offset] === '0') {
@@ -211,7 +219,10 @@ class LosslessJsonParser {
     if (this.#source[this.#offset] === '.') {
       this.#offset++;
       if (!this.#isDigit(this.#source[this.#offset])) {
-        this.#fail('Invalid JSON number: expected digits after the decimal point', this.#offset);
+        this.#fail(
+          'Invalid JSON number: expected digits after the decimal point',
+          this.#offset
+        );
       }
       while (this.#isDigit(this.#source[this.#offset])) {
         this.#offset++;
@@ -225,16 +236,24 @@ class LosslessJsonParser {
         this.#offset++;
       }
       if (!this.#isDigit(this.#source[this.#offset])) {
-        this.#fail('Invalid JSON number: expected exponent digits', this.#offset);
+        this.#fail(
+          'Invalid JSON number: expected exponent digits',
+          this.#offset
+        );
       }
       while (this.#isDigit(this.#source[this.#offset])) {
         this.#offset++;
       }
     }
     const trailing = this.#source[this.#offset];
-    if (trailing !== undefined
-      && (this.#isDigit(trailing) || trailing === '.' || trailing === '_'
-        || (trailing >= 'a' && trailing <= 'z') || (trailing >= 'A' && trailing <= 'Z'))) {
+    if (
+      trailing !== undefined &&
+      (this.#isDigit(trailing) ||
+        trailing === '.' ||
+        trailing === '_' ||
+        (trailing >= 'a' && trailing <= 'z') ||
+        (trailing >= 'A' && trailing <= 'Z'))
+    ) {
       this.#fail('Invalid JSON number', start);
     }
     return { kind: 'number', lexeme: this.#source.slice(start, this.#offset) };
@@ -293,7 +312,10 @@ class LosslessJsonParser {
           result += String.fromCharCode(Number.parseInt(hex, 16));
           this.#offset += 5;
         } else {
-          this.#fail(`Invalid escape sequence '\\${escape}' in JSON string`, this.#offset - 1);
+          this.#fail(
+            `Invalid escape sequence '\\${escape}' in JSON string`,
+            this.#offset - 1
+          );
         }
         continue;
       }
@@ -307,7 +329,10 @@ class LosslessJsonParser {
     const start = this.#offset;
     const childDepth = depth + 1;
     if (childDepth > MAX_LOSSLESS_JSON_DEPTH) {
-      this.#fail(`JSON nesting depth exceeds the maximum of ${MAX_LOSSLESS_JSON_DEPTH}`, start);
+      this.#fail(
+        `JSON nesting depth exceeds the maximum of ${MAX_LOSSLESS_JSON_DEPTH}`,
+        start
+      );
     }
     this.#offset++; // {
     const entries = new Map<string, JsonNode>();
@@ -324,7 +349,10 @@ class LosslessJsonParser {
       }
       const key = this.#parseString();
       if (isPrototypePollutingKey(key)) {
-        this.#fail(`The JSON key "${key}" is not allowed because it is a prototype-polluting name`, keyOffset);
+        this.#fail(
+          `The JSON key "${key}" is not allowed because it is a prototype-polluting name`,
+          keyOffset
+        );
       }
       this.#skipWhitespace();
       if (this.#source[this.#offset] !== ':') {
@@ -355,7 +383,10 @@ class LosslessJsonParser {
     const start = this.#offset;
     const childDepth = depth + 1;
     if (childDepth > MAX_LOSSLESS_JSON_DEPTH) {
-      this.#fail(`JSON nesting depth exceeds the maximum of ${MAX_LOSSLESS_JSON_DEPTH}`, start);
+      this.#fail(
+        `JSON nesting depth exceeds the maximum of ${MAX_LOSSLESS_JSON_DEPTH}`,
+        start
+      );
     }
     this.#offset++; // [
     const items: JsonNode[] = [];
@@ -392,7 +423,9 @@ export function parseLosslessJson(text: string): JsonNode {
     throw new LosslessJsonError('JSON input must be a string');
   }
   if (text.length > MAX_LOSSLESS_JSON_CHARS) {
-    throw new LosslessJsonError(`JSON input is too large (max ${MAX_LOSSLESS_JSON_CHARS} characters)`);
+    throw new LosslessJsonError(
+      `JSON input is too large (max ${MAX_LOSSLESS_JSON_CHARS} characters)`
+    );
   }
   return new LosslessJsonParser(text).parse();
 }
@@ -422,7 +455,8 @@ export function escapeJsonString(value: string): string {
     } else if (code < 0x20) {
       output += `\\u${code.toString(16).padStart(4, '0')}`;
     } else if (code >= 0xd800 && code <= 0xdbff) {
-      const nextCode = index + 1 < value.length ? value.charCodeAt(index + 1) : 0;
+      const nextCode =
+        index + 1 < value.length ? value.charCodeAt(index + 1) : 0;
       if (nextCode >= 0xdc00 && nextCode <= 0xdfff) {
         output += value[index] + value[index + 1];
         index++;
@@ -445,7 +479,9 @@ export function encodeJsonStringLiteral(value: string): string {
 export function decodeJsonStringLiteral(text: string): string {
   const node = parseLosslessJson(text);
   if (node.kind !== 'string') {
-    throw new LosslessJsonError(`Expected a JSON string literal but found a JSON ${node.kind} value`);
+    throw new LosslessJsonError(
+      `Expected a JSON string literal but found a JSON ${node.kind} value`
+    );
   }
   return node.value;
 }
@@ -457,7 +493,9 @@ class JsonWriter {
   write(chunk: string): void {
     this.#length += chunk.length;
     if (this.#length > MAX_LOSSLESS_JSON_CHARS) {
-      throw new LosslessJsonError(`JSON output is too large (max ${MAX_LOSSLESS_JSON_CHARS} characters)`);
+      throw new LosslessJsonError(
+        `JSON output is too large (max ${MAX_LOSSLESS_JSON_CHARS} characters)`
+      );
     }
     this.#chunks.push(chunk);
   }
@@ -531,7 +569,11 @@ export function summarizeJsonNode(node: JsonNode): string {
     }
     const shown = keys
       .slice(0, SUMMARY_KEY_LIMIT)
-      .map(key => (key.length > SUMMARY_KEY_CHARS ? `${key.slice(0, SUMMARY_KEY_CHARS)}...` : key))
+      .map((key) =>
+        key.length > SUMMARY_KEY_CHARS
+          ? `${key.slice(0, SUMMARY_KEY_CHARS)}...`
+          : key
+      )
       .join(', ');
     const suffix = count > SUMMARY_KEY_LIMIT ? ', ...' : '';
     return `object with ${count} ${count === 1 ? 'key' : 'keys'} (${shown}${suffix})`;
@@ -557,7 +599,9 @@ export function summarizeJsonNode(node: JsonNode): string {
 
 export function parseJsonPath(path: string): JsonPathSegment[] {
   if (path.length === 0) {
-    throw new LosslessJsonError("Invalid JSON path '': the path must not be empty");
+    throw new LosslessJsonError(
+      "Invalid JSON path '': the path must not be empty"
+    );
   }
   const segments: JsonPathSegment[] = [];
   let index = 0;
@@ -573,56 +617,83 @@ export function parseJsonPath(path: string): JsonPathSegment[] {
       }
       const digits = path.slice(digitsStart, index);
       if (index >= path.length || path[index] !== ']') {
-        throw new LosslessJsonError(`Invalid JSON path '${path}': expected ']' for the index starting at position ${start}`);
+        throw new LosslessJsonError(
+          `Invalid JSON path '${path}': expected ']' for the index starting at position ${start}`
+        );
       }
       if (digits.length === 0) {
-        throw new LosslessJsonError(`Invalid JSON path '${path}': index at position ${start} is empty`);
+        throw new LosslessJsonError(
+          `Invalid JSON path '${path}': index at position ${start} is empty`
+        );
       }
       if (digits.length > 1 && digits[0] === '0') {
-        throw new LosslessJsonError(`Invalid JSON path '${path}': index at position ${start} has leading zeros`);
+        throw new LosslessJsonError(
+          `Invalid JSON path '${path}': index at position ${start} has leading zeros`
+        );
       }
       const parsed = Number(digits);
       if (!Number.isSafeInteger(parsed)) {
-        throw new LosslessJsonError(`Invalid JSON path '${path}': index at position ${start} is too large`);
+        throw new LosslessJsonError(
+          `Invalid JSON path '${path}': index at position ${start} is too large`
+        );
       }
       segments.push({ kind: 'index', index: parsed });
       index++;
       afterDot = false;
       if (index < path.length && path[index] !== '.' && path[index] !== '[') {
-        throw new LosslessJsonError(`Invalid JSON path '${path}': expected '.' or '[' at position ${index}`);
+        throw new LosslessJsonError(
+          `Invalid JSON path '${path}': expected '.' or '[' at position ${index}`
+        );
       }
       continue;
     }
     if (ch === '.') {
       if (segments.length === 0 || afterDot) {
-        throw new LosslessJsonError(`Invalid JSON path '${path}': unexpected '.' at position ${index}`);
+        throw new LosslessJsonError(
+          `Invalid JSON path '${path}': unexpected '.' at position ${index}`
+        );
       }
       index++;
       if (index >= path.length) {
-        throw new LosslessJsonError(`Invalid JSON path '${path}': trailing '.' at position ${index - 1}`);
+        throw new LosslessJsonError(
+          `Invalid JSON path '${path}': trailing '.' at position ${index - 1}`
+        );
       }
       if (path[index] === '.' || path[index] === '[') {
-        throw new LosslessJsonError(`Invalid JSON path '${path}': expected a key after '.' at position ${index}`);
+        throw new LosslessJsonError(
+          `Invalid JSON path '${path}': expected a key after '.' at position ${index}`
+        );
       }
       afterDot = true;
       continue;
     }
     if (ch === ']') {
-      throw new LosslessJsonError(`Invalid JSON path '${path}': unexpected ']' at position ${index}`);
+      throw new LosslessJsonError(
+        `Invalid JSON path '${path}': unexpected ']' at position ${index}`
+      );
     }
     const start = index;
     while (index < path.length) {
       const current = path[index];
-      if (current === '.' || current === '[' || current === ']' || /\s/.test(current)) {
+      if (
+        current === '.' ||
+        current === '[' ||
+        current === ']' ||
+        /\s/.test(current)
+      ) {
         break;
       }
       index++;
     }
     if (index === start) {
-      throw new LosslessJsonError(`Invalid JSON path '${path}': unexpected '${ch}' at position ${index}`);
+      throw new LosslessJsonError(
+        `Invalid JSON path '${path}': unexpected '${ch}' at position ${index}`
+      );
     }
     if (segments.length > 0 && !afterDot) {
-      throw new LosslessJsonError(`Invalid JSON path '${path}': expected '.' or '[' at position ${start}`);
+      throw new LosslessJsonError(
+        `Invalid JSON path '${path}': expected '.' or '[' at position ${start}`
+      );
     }
     segments.push({ kind: 'key', key: path.slice(start, index) });
     afterDot = false;
@@ -632,7 +703,10 @@ export function parseJsonPath(path: string): JsonPathSegment[] {
 
 const AVAILABLE_KEYS_LIMIT = 20;
 
-function formatPathPrefix(segments: readonly JsonPathSegment[], count: number): string {
+function formatPathPrefix(
+  segments: readonly JsonPathSegment[],
+  count: number
+): string {
   let prefix = '';
   for (let index = 0; index < count; index++) {
     const segment = segments[index];
@@ -650,12 +724,18 @@ function formatAvailableKeys(entries: Map<string, JsonNode>): string {
   if (keys.length === 0) {
     return 'Available keys: (none)';
   }
-  const shown = keys.slice(0, AVAILABLE_KEYS_LIMIT).map(key => JSON.stringify(key)).join(', ');
+  const shown = keys
+    .slice(0, AVAILABLE_KEYS_LIMIT)
+    .map((key) => JSON.stringify(key))
+    .join(', ');
   const suffix = keys.length > AVAILABLE_KEYS_LIMIT ? ', ...' : '';
   return `Available keys: ${shown}${suffix}`;
 }
 
-export function walkJsonPath(node: JsonNode, path: string | readonly JsonPathSegment[]): JsonNode {
+export function walkJsonPath(
+  node: JsonNode,
+  path: string | readonly JsonPathSegment[]
+): JsonNode {
   const segments = typeof path === 'string' ? parseJsonPath(path) : path;
   let current = node;
   for (let index = 0; index < segments.length; index++) {
@@ -663,7 +743,8 @@ export function walkJsonPath(node: JsonNode, path: string | readonly JsonPathSeg
     const location = formatPathPrefix(segments, index);
     if (segment.kind === 'key') {
       if (current.kind !== 'object') {
-        const hint = current.kind === 'array' ? ' (use [index] for arrays)' : '';
+        const hint =
+          current.kind === 'array' ? ' (use [index] for arrays)' : '';
         throw new LosslessJsonError(
           `Cannot read key "${segment.key}" at '${location}' because the value is a JSON ${current.kind}${hint}`
         );
@@ -682,9 +763,10 @@ export function walkJsonPath(node: JsonNode, path: string | readonly JsonPathSeg
         );
       }
       if (segment.index >= current.items.length) {
-        const available = current.items.length === 0
-          ? 'Available indices: (none)'
-          : `Available indices: 0-${current.items.length - 1}`;
+        const available =
+          current.items.length === 0
+            ? 'Available indices: (none)'
+            : `Available indices: 0-${current.items.length - 1}`;
         throw new LosslessJsonError(
           `Array index ${segment.index} is out of range (array length ${current.items.length}) at '${location}'. ${available}`
         );
@@ -714,31 +796,55 @@ function buildNodeFromValue(
   }
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) {
-      throw new LosslessJsonError(`Value at '${path}' is not a finite JSON number (${String(value)})`);
+      throw new LosslessJsonError(
+        `Value at '${path}' is not a finite JSON number (${String(value)})`
+      );
     }
-    return { kind: 'number', lexeme: Object.is(value, -0) ? '0' : String(value) };
+    return {
+      kind: 'number',
+      lexeme: Object.is(value, -0) ? '0' : String(value),
+    };
   }
-  if (typeof value === 'undefined' || typeof value === 'bigint'
-    || typeof value === 'function' || typeof value === 'symbol') {
-    throw new LosslessJsonError(`Value at '${path}' is not a JSON value (${typeof value})`);
+  if (
+    typeof value === 'undefined' ||
+    typeof value === 'bigint' ||
+    typeof value === 'function' ||
+    typeof value === 'symbol'
+  ) {
+    throw new LosslessJsonError(
+      `Value at '${path}' is not a JSON value (${typeof value})`
+    );
   }
 
   const objectValue = value as object;
   if (seen.has(objectValue)) {
-    throw new LosslessJsonError(`Value at '${path}' contains a circular reference`);
+    throw new LosslessJsonError(
+      `Value at '${path}' contains a circular reference`
+    );
   }
   if (Array.isArray(value)) {
     if (depth > MAX_LOSSLESS_JSON_DEPTH) {
-      throw new LosslessJsonError(`JSON nesting depth exceeds the maximum of ${MAX_LOSSLESS_JSON_DEPTH} at '${path}'`);
+      throw new LosslessJsonError(
+        `JSON nesting depth exceeds the maximum of ${MAX_LOSSLESS_JSON_DEPTH} at '${path}'`
+      );
     }
     const arrayValue = value as unknown[];
     seen.add(objectValue);
     const items: JsonNode[] = [];
     for (let index = 0; index < arrayValue.length; index++) {
       if (!Object.prototype.hasOwnProperty.call(arrayValue, index)) {
-        throw new LosslessJsonError(`Value at '${path}[${index}]' is not a JSON value (array hole)`);
+        throw new LosslessJsonError(
+          `Value at '${path}[${index}]' is not a JSON value (array hole)`
+        );
       }
-      items.push(buildNodeFromValue(arrayValue[index], depth + 1, `${path}[${index}]`, seen));
+      items.push(
+        buildNodeFromValue(
+          arrayValue[index],
+          depth + 1,
+          `${path}[${index}]`,
+          seen
+        )
+      );
     }
     seen.delete(objectValue);
     return { kind: 'array', items };
@@ -746,10 +852,14 @@ function buildNodeFromValue(
 
   const prototype: unknown = Object.getPrototypeOf(objectValue);
   if (prototype !== Object.prototype && prototype !== null) {
-    throw new LosslessJsonError(`Value at '${path}' is not a plain JSON object`);
+    throw new LosslessJsonError(
+      `Value at '${path}' is not a plain JSON object`
+    );
   }
   if (depth > MAX_LOSSLESS_JSON_DEPTH) {
-    throw new LosslessJsonError(`JSON nesting depth exceeds the maximum of ${MAX_LOSSLESS_JSON_DEPTH} at '${path}'`);
+    throw new LosslessJsonError(
+      `JSON nesting depth exceeds the maximum of ${MAX_LOSSLESS_JSON_DEPTH} at '${path}'`
+    );
   }
   const record = objectValue as Record<string, unknown>;
   seen.add(objectValue);
@@ -760,7 +870,10 @@ function buildNodeFromValue(
         `The JSON key "${key}" at '${path}' is not allowed because it is a prototype-polluting name`
       );
     }
-    entries.set(key, buildNodeFromValue(record[key], depth + 1, `${path}.${key}`, seen));
+    entries.set(
+      key,
+      buildNodeFromValue(record[key], depth + 1, `${path}.${key}`, seen)
+    );
   }
   seen.delete(objectValue);
   return { kind: 'object', entries };
@@ -773,12 +886,17 @@ export function jsonNodeFromValue(value: unknown): JsonNode {
 // Builds a root object from entries, optionally merging over the top-level
 // keys of a base JSON object. Existing base keys keep their order and values
 // keep their exact number lexemes unless overridden.
-export function buildJsonObjectNode(entries: Record<string, unknown>, base?: string): JsonNode {
+export function buildJsonObjectNode(
+  entries: Record<string, unknown>,
+  base?: string
+): JsonNode {
   let root: IJsonObjectNode;
   if (base !== undefined) {
     const parsed = parseLosslessJson(base);
     if (parsed.kind !== 'object') {
-      throw new LosslessJsonError(`Base JSON must be an object to merge entries, but it is a JSON ${parsed.kind} value`);
+      throw new LosslessJsonError(
+        `Base JSON must be an object to merge entries, but it is a JSON ${parsed.kind} value`
+      );
     }
     root = { kind: 'object', entries: new Map(parsed.entries) };
   } else {
@@ -791,11 +909,17 @@ export function buildJsonObjectNode(entries: Record<string, unknown>, base?: str
         `The JSON key "${key}" in entries is not allowed because it is a prototype-polluting name`
       );
     }
-    root.entries.set(key, buildNodeFromValue(entries[key], 2, `$.${key}`, seen));
+    root.entries.set(
+      key,
+      buildNodeFromValue(entries[key], 2, `$.${key}`, seen)
+    );
   }
   return root;
 }
 
-export function buildJsonText(entries: Record<string, unknown>, base?: string): string {
+export function buildJsonText(
+  entries: Record<string, unknown>,
+  base?: string
+): string {
   return serializeLosslessJson(buildJsonObjectNode(entries, base));
 }

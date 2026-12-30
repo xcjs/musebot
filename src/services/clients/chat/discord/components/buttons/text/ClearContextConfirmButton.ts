@@ -2,7 +2,7 @@
 
 import { BotInteraction } from '../../../../../../../enums/BotInteraction.js';
 import { SupportedFeature } from '../../../../../../features/enum/SupportedFeature.js';
-import { IBotServiceContainer } from "../../../../../../IBotServiceContainer.js"
+import { IBotServiceContainer } from '../../../../../../IBotServiceContainer.js';
 import { BaseComponent } from '../../BaseComponent.js';
 
 export class ClearContextConfirmButton extends BaseComponent<ButtonBuilder> {
@@ -19,8 +19,10 @@ export class ClearContextConfirmButton extends BaseComponent<ButtonBuilder> {
   }
 
   override get helpText(): string {
-    return 'Clears the conversational context, effectively making the bot forget everything in the discussion so far.'
-      + ' Responses may also complete faster afterward as large language model performance can be impacted by large contexts.';
+    return (
+      'Clears the conversational context, effectively making the bot forget everything in the discussion so far.' +
+      ' Responses may also complete faster afterward as large language model performance can be impacted by large contexts.'
+    );
   }
 
   constructor(services: IBotServiceContainer) {

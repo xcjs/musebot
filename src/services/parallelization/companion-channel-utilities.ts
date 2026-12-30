@@ -6,12 +6,14 @@ import { ResourceType } from './ResourceType.js';
  * Gets the names of the channels that could hold tasks for the given
  * resource type and URL — both the parent and the child channel variants.
  */
-export function getCompanionChannelNames(parallelizationStrategy: IParallelizationStrategy,
+export function getCompanionChannelNames(
+  parallelizationStrategy: IParallelizationStrategy,
   resourceType: ResourceType,
-  resourceUrl: URL): string[] {
+  resourceUrl: URL
+): string[] {
   return [
     parallelizationStrategy.getTaskChannel(resourceType, false, resourceUrl),
-    parallelizationStrategy.getTaskChannel(resourceType, true, resourceUrl)
+    parallelizationStrategy.getTaskChannel(resourceType, true, resourceUrl),
   ];
 }
 
@@ -21,12 +23,22 @@ export function getCompanionChannelNames(parallelizationStrategy: IParallelizati
  * scheduled. Tasks without a recorded resource type are conservatively
  * treated as matching.
  */
-export function hasCompanionChannelTasks(taskQueue: ITaskQueue,
+export function hasCompanionChannelTasks(
+  taskQueue: ITaskQueue,
   parallelizationStrategy: IParallelizationStrategy,
   resourceType: ResourceType,
-  resourceUrl: URL): boolean {
-  return getCompanionChannelNames(parallelizationStrategy, resourceType, resourceUrl)
-    .some(channelName => taskQueue.hasChannelTaskMatching(channelName,
-      task => task.resourceType === ResourceType.None
-        || task.resourceType === resourceType));
+  resourceUrl: URL
+): boolean {
+  return getCompanionChannelNames(
+    parallelizationStrategy,
+    resourceType,
+    resourceUrl
+  ).some((channelName) =>
+    taskQueue.hasChannelTaskMatching(
+      channelName,
+      (task) =>
+        task.resourceType === ResourceType.None ||
+        task.resourceType === resourceType
+    )
+  );
 }

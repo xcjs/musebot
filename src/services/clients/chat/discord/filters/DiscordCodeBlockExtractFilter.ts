@@ -22,7 +22,8 @@ interface CodeBlockFilenames {
 }
 
 const filenameRequestData: IStructuredRequestData = {
-  systemPrompt: 'You generate a concise, descriptive filename for each code block, including its file extension. Return only valid JSON.',
+  systemPrompt:
+    'You generate a concise, descriptive filename for each code block, including its file extension. Return only valid JSON.',
   schema: {
     type: 'object',
     properties: {
@@ -30,12 +31,13 @@ const filenameRequestData: IStructuredRequestData = {
         type: 'array',
         items: {
           type: 'string',
-          description: 'A filename including extension, e.g. "BackupEngine.cs", "utils.py".'
-        }
-      }
+          description:
+            'A filename including extension, e.g. "BackupEngine.cs", "utils.py".',
+        },
+      },
     },
-    required: ['filenames']
-  }
+    required: ['filenames'],
+  },
 };
 
 export class DiscordCodeBlockExtractFilter implements IOutputChatMessageFilter {
@@ -50,27 +52,42 @@ export class DiscordCodeBlockExtractFilter implements IOutputChatMessageFilter {
       return messages;
     }
 
-    const combined = messages.map(m => m.content).join('');
-    const existingAttachments = messages.flatMap(m => m.attachments);
+    const combined = messages.map((m) => m.content).join('');
+    const existingAttachments = messages.flatMap((m) => m.attachments);
     const codeBlocks = this.#extractCodeBlocks(combined);
 
     const filenames = await this.#getFilenames(codeBlocks, combined);
 
-    const attachments: IChatMessageAttachment[] = codeBlocks.map((block, i) => ({
-      name: filenames[i] ?? `code-block-${i + 1}.${this.#getDefaultExtension(block.language)}`,
-      data: Buffer.from(block.content, 'utf-8'),
-      description: block.language.length > 0 ? `${block.language} code block` : undefined
-    }));
+    const attachments: IChatMessageAttachment[] = codeBlocks.map(
+      (block, i) => ({
+        name:
+          filenames[i] ??
+          `code-block-${i + 1}.${this.#getDefaultExtension(block.language)}`,
+        data: Buffer.from(block.content, 'utf-8'),
+        description:
+          block.language.length > 0
+            ? `${block.language} code block`
+            : undefined,
+      })
+    );
 
-    const allAttachments = [...existingAttachments, ...attachments].slice(0, MAX_ATTACHMENTS);
+    const allAttachments = [...existingAttachments, ...attachments].slice(
+      0,
+      MAX_ATTACHMENTS
+    );
 
-    return [{
-      content: combined,
-      attachments: allAttachments
-    }];
+    return [
+      {
+        content: combined,
+        attachments: allAttachments,
+      },
+    ];
   }
 
-  async processStreaming(messages: IChatMessage[], isDone: boolean): Promise<IChatMessage[]> {
+  async processStreaming(
+    messages: IChatMessage[],
+    isDone: boolean
+  ): Promise<IChatMessage[]> {
     if (!isDone) {
       return messages;
     }
@@ -95,7 +112,9 @@ export class DiscordCodeBlockExtractFilter implements IOutputChatMessageFilter {
         break;
       }
 
-      const language = content.substring(fenceStart + CODE_FENCE_LENGTH, afterFence).trim();
+      const language = content
+        .substring(fenceStart + CODE_FENCE_LENGTH, afterFence)
+        .trim();
       const fenceEnd = content.indexOf(CODE_FENCE, afterFence + 1);
 
       if (fenceEnd === -1) {
@@ -111,27 +130,45 @@ export class DiscordCodeBlockExtractFilter implements IOutputChatMessageFilter {
     return blocks;
   }
 
-  async #getFilenames(codeBlocks: CodeBlock[], messageContext: string): Promise<string[]> {
+  async #getFilenames(
+    codeBlocks: CodeBlock[],
+    messageContext: string
+  ): Promise<string[]> {
     if (codeBlocks.length === 0) {
       return [];
     }
 
     if (!this.#services.featureService.hasFeature(SupportedFeature.Txt2Txt)) {
-      return codeBlocks.map((block, i) =>
-        `code-block-${i + 1}.${this.#getDefaultExtension(block.language)}`);
+      return codeBlocks.map(
+        (block, i) =>
+          `code-block-${i + 1}.${this.#getDefaultExtension(block.language)}`
+      );
     }
 
     return new Promise((resolve, reject) => {
-      const codeBlockInfo = codeBlocks.map((block, i) =>
-        `Code block ${i + 1} (${block.language || 'unknown'}):\n${block.content.substring(0, 500)}`
-      ).join('\n\n');
+      const codeBlockInfo = codeBlocks
+        .map(
+          (block, i) =>
+            `Code block ${i + 1} (${block.language || 'unknown'}):\n${block.content.substring(0, 500)}`
+        )
+        .join('\n\n');
 
       const prompt = `Full message context:\n${messageContext}\n\n---\n\n${codeBlockInfo}`;
 
-      const task = this.#services.getLlmGenerateStructuredTask<CodeBlockFilenames>(prompt, filenameRequestData);
+      const task =
+        this.#services.getLlmGenerateStructuredTask<CodeBlockFilenames>(
+          prompt,
+          filenameRequestData
+        );
       task.isChild = true;
 
-      const callback = (payload: IHttpExchangeWithAttachedData<ILlmRequest, LlmGenerateResult, CodeBlockFilenames>): void => {
+      const callback = (
+        payload: IHttpExchangeWithAttachedData<
+          ILlmRequest,
+          LlmGenerateResult,
+          CodeBlockFilenames
+        >
+      ): void => {
         resolve(payload.data.filenames);
       };
 
