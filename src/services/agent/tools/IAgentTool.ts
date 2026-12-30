@@ -1,6 +1,8 @@
 // Shared tool contracts for agent mode (Decision 55: capability-shaped,
 // gated by probed features; Decision 9: no process calls, no arbitrary file RW).
 
+import type { IAgentContextStatus } from '../AgentContextBudget.js';
+import type { IContextCompactionResult } from '../AgentContextCompaction.js';
 import { resolveContentType } from './MediaContentType.js';
 
 // JSON-schema fragment describing one tool parameter.
@@ -160,6 +162,10 @@ export interface IToolContext {
   // Media store ids referenced by this tool call's templated arguments;
   // enqueue tools pin them until the submitted job settles (Decision 112).
   referencedMediaIds?: string[];
+  // Live agent-loop context inspection/compaction hooks (populated by
+  // AgentLoopTask; absent in isolated tool tests).
+  getContextStatus?: () => IAgentContextStatus;
+  compactContext?: () => IContextCompactionResult;
 }
 
 // Per-record ingestion cap (single file; Discord attachment limits).

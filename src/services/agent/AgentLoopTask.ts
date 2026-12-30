@@ -50,7 +50,16 @@ import { LlmMessage } from '../clients/llm/models/LlmMessage.js';
 import { LlmBaseTask } from '../clients/llm/tasks/LlmBaseTask.js';
 import { IBotServiceContainer } from '../IBotServiceContainer.js';
 import { TaskStatus } from '../tasks/enums/TaskStatus.js';
-import { compactLoopContext } from './AgentContextCompaction.js';
+import {
+  buildAgentContextStatus,
+  IAgentContextStatus,
+  IAgentContextWindow,
+  resolveAgentContextLimits,
+} from './AgentContextBudget.js';
+import {
+  compactLoopContext,
+  IContextCompactionResult,
+} from './AgentContextCompaction.js';
 import { breakIntoFinalReplies } from './AgentReplyFormatting.js';
 import { AgentSystemPromptBuilder } from './AgentSystemPromptBuilder.js';
 import { partitionToolBatches } from './AgentToolBatch.js';
@@ -326,6 +335,30 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     const tools = registry.buildTools();
     const wireTools = buildToolWireDefinitions(tools);
 
+    const contextWindow = await this.#resolveContextWindow();
+    const contextLimits = resolveAgentContextLimits(
+      this.#services.configurationService,
+      contextWindow
+    );
+    const context: LlmMessage[] = [];
+    const getContextStatus = (): IAgentContextStatus =>
+      buildAgentContextStatus(context, contextLimits);
+    const compactContext = (): IContextCompactionResult => {
+      const targetChars = contextLimits.compactionTargetChars;
+      if (targetChars === null) {
+        return {
+          messages: context.slice(),
+          compactedCount: 0,
+          savedChars: 0,
+        };
+      }
+      const compaction = compactLoopContext(context, targetChars);
+      if (compaction.compactedCount > 0) {
+        context.splice(0, context.length, ...compaction.messages);
+      }
+      return compaction;
+    };
+
     const toolContext: IToolContext = {
       services: this.#services,
       channelId: this.#threadChannel?.id ?? this.#message.channelId,
@@ -338,6 +371,8 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       mediaStore: this.#mediaStoreHandle,
       scratchpad: this.#scratchpad,
       comfyUiJobs: this.#comfyUiJobs,
+      getContextStatus,
+      compactContext,
     };
 
     const templateLookup = createReservedLookup(
@@ -357,9 +392,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       text: userText,
     });
 
-    const context: LlmMessage[] = [
-      { role: LlmRole.System, content: systemPrompt },
-    ];
+    context.push({ role: LlmRole.System, content: systemPrompt });
     if (!this.#eventTurn) {
       const recentMessages = await this.#fetchRecentChannelMessages();
       if (recentMessages.length > 0) {
@@ -420,6 +453,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     let skillReviewReminderFired = false;
     let skillMutatedThisTurn = false;
     const skillReviewCue = PREFERENCE_OR_SKILL_CUE_PATTERN.test(userText);
+    let contextCompactionReminded = false;
     // A streamed final turn was already rendered through the streaming
     // pipeline while it streamed; it must not be re-posted (Decision 83).
     let finalDeliveredInline = false;
@@ -435,15 +469,40 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         this.llmStreamingReplyService.beginTurn();
       }
 
-      const compaction = compactLoopContext(
-        context,
-        this.#services.configurationService.agentContextCharBudget
-      );
-      if (compaction.compactedCount > 0) {
-        context.splice(0, context.length, ...compaction.messages);
-        this.logger.debug(
-          `Compacted ${compaction.compactedCount} tool result(s), saving ${compaction.savedChars} chars.`
-        );
+      const contextStatus = getContextStatus();
+      if (contextStatus.thresholdReached) {
+        const compaction = compactContext();
+        if (compaction.compactedCount > 0) {
+          this.logger.debug(
+            `Compacted ${compaction.compactedCount} message(s), saving ${compaction.savedChars} chars at context threshold.`
+          );
+        }
+        if (!contextCompactionReminded) {
+          context.push({
+            role: LlmRole.User,
+            content: JSON.stringify({
+              type: 'context_compaction_reminder',
+              thresholdReached: true,
+              estimatedCharsBefore: contextStatus.estimatedChars,
+              estimatedTokensBefore: contextStatus.estimatedTokens,
+              charBudget: contextStatus.charBudget,
+              charCompactionLimit: contextStatus.charCompactionLimit,
+              tokenCompactionLimit: contextStatus.tokenCompactionLimit,
+              contextWindowTokens: contextStatus.contextWindowTokens,
+              compactionThreshold: contextStatus.compressionThreshold,
+              autoCompactedCount: compaction.compactedCount,
+              autoSavedChars: compaction.savedChars,
+              instruction:
+                'Context usage reached the compaction threshold. Older large tool results and messages were compacted automatically; call context_status to inspect current usage and context_compact to compact further if needed. Keep subsequent tool outputs concise and avoid re-fetching large data.',
+            }),
+          });
+          contextCompactionReminded = true;
+          this.logger.info(
+            `Context threshold reached (${contextStatus.estimatedChars}/${contextStatus.charBudget} chars); injected compaction reminder.`
+          );
+        }
+      } else if (contextCompactionReminded) {
+        contextCompactionReminded = false;
       }
 
       let turn: {
@@ -630,6 +689,29 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     } else if (pendingEvents.length > 0) {
       this.#onEventDeliveryFailed?.(pendingEvents.map((event) => event.id));
     }
+  }
+
+  async #resolveContextWindow(): Promise<IAgentContextWindow> {
+    const configured = this.#services.configurationService.llmContextWindow;
+    if (configured !== null && configured > 0) {
+      return { tokens: configured, source: 'config' };
+    }
+    const llmClient = this.#services.llmClient as
+      { getContextWindow?: () => Promise<number | null> } | undefined;
+    if (typeof llmClient?.getContextWindow === 'function') {
+      try {
+        const reported = await llmClient.getContextWindow();
+        if (reported !== null && reported > 0) {
+          return { tokens: reported, source: 'host' };
+        }
+      } catch (error) {
+        this.logger.warn(
+          'Failed to query the LLM host for its context window:',
+          error
+        );
+      }
+    }
+    return { tokens: null, source: 'unset' };
   }
 
   async #fetchRecentChannelMessages(): Promise<

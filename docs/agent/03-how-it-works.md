@@ -58,6 +58,17 @@ turn, and pending events also drain into the next normal turn. Drained events
 are acknowledged only after the turn completes, so failed turns leave them
 pending.
 
+### Context Status and Compaction
+
+The agent can inspect its live context with `context_status` (estimated
+characters/tokens, message count, char budget, model context window, compaction
+threshold, and whether the threshold is reached) and compact immediately with
+`context_compact`. Before each LLM turn, if usage reaches the compaction
+threshold (`llm.contextCompressionThreshold` of `maxContextChars` or of the
+model context window, default 75%), older large tool results and messages are
+compacted automatically; a `context_compaction_reminder` envelope tells the
+model what happened and suggests checking status or compacting further.
+
 ### Skills and Workflows
 
 Skill packs are Markdown instructions under

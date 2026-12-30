@@ -41,6 +41,8 @@ describe('AgentToolRegistry', () => {
       'chat_react',
       'chat_reply',
       'chat_edit_message',
+      'context_status',
+      'context_compact',
       'web_fetch',
       'web_search',
       'web_search_list_providers',

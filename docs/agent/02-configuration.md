@@ -29,13 +29,13 @@ is visible are reported as errors. Renders remain queue-native task segments.
 
 ### Context and Access
 
-| Key                                   | Default | Description                                                                                                                             |
-| ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `bots[].agent.recentChannelMessages`  | `10`    | Number of recent messages injected as a `recent_channel` envelope before each normal turn; `0` disables.                                |
-| `bots[].agent.maxContextChars`        | `80000` | Serialized-context budget (roughly 4 characters per token); oldest large non-system messages and envelopes are compacted when exceeded. |
-| `bots[].agent.destructiveToolRoleIds` | `[]`    | Guild role IDs allowed to call destructive tools; empty means unrestricted.                                                             |
-| `bots[].agent.writeToolRoleIds`       | `[]`    | Guild role IDs allowed to call create/update (write) tools; empty means unrestricted.                                                   |
-| `bots[].agent.excludedTools`          | `[]`    | Tool names removed from the registry.                                                                                                   |
+| Key                                   | Default | Description                                                                                                                                                                                                                                          |
+| ------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bots[].agent.recentChannelMessages`  | `10`    | Number of recent messages injected as a `recent_channel` envelope before each normal turn; `0` disables.                                                                                                                                             |
+| `bots[].agent.maxContextChars`        | `80000` | Serialized-context budget (roughly 4 characters per token); forced compaction runs at `llm.contextCompressionThreshold` of this budget (or of the model context window when smaller), compacting the oldest large non-system messages and envelopes. |
+| `bots[].agent.destructiveToolRoleIds` | `[]`    | Guild role IDs allowed to call destructive tools; empty means unrestricted.                                                                                                                                                                          |
+| `bots[].agent.writeToolRoleIds`       | `[]`    | Guild role IDs allowed to call create/update (write) tools; empty means unrestricted.                                                                                                                                                                |
+| `bots[].agent.excludedTools`          | `[]`    | Tool names removed from the registry.                                                                                                                                                                                                                |
 
 ### Media Store
 

@@ -2779,4 +2779,107 @@ describe('AgentLoopTask', () => {
     const payload = threadSend.mock.calls[0]?.[0];
     expect(payload?.content).toContain('Hello thread.');
   }, 30000);
+
+  it('forces context compaction at the threshold and adds a context compaction reminder', async () => {
+    const bigText = 'A'.repeat(6000);
+    scriptedResponses = [
+      {
+        choices: [
+          {
+            message: {
+              content: '',
+              tool_calls: [
+                {
+                  id: 'call_big',
+                  function: {
+                    name: 'encoding_base64',
+                    arguments: JSON.stringify({
+                      mode: 'encode',
+                      text: bigText,
+                    }),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        choices: [
+          {
+            message: {
+              content: '',
+              tool_calls: [
+                {
+                  id: 'call_small_1',
+                  function: {
+                    name: 'encoding_base64',
+                    arguments: JSON.stringify({
+                      mode: 'encode',
+                      text: 'small-one',
+                    }),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        choices: [
+          {
+            message: {
+              content: '',
+              tool_calls: [
+                {
+                  id: 'call_small_2',
+                  function: {
+                    name: 'encoding_base64',
+                    arguments: JSON.stringify({
+                      mode: 'encode',
+                      text: 'small-two',
+                    }),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        choices: [{ message: { content: 'Done.' } }],
+      },
+    ];
+
+    const services = makeServices({
+      agentContextCharBudget: 24000,
+      llmContextCompressionThreshold: 0.75,
+    });
+    const task = new AgentLoopTask(services, makeMessage());
+    await task.process();
+
+    expect(requestBodies.length).toBe(4);
+    const lastRequest = JSON.parse(requestBodies[3]) as {
+      messages: LlmMessage[];
+    };
+    const reminder = lastRequest.messages
+      .filter((message) => message.role === LlmRole.User)
+      .map((message) => {
+        try {
+          return JSON.parse(message.content) as { type?: string };
+        } catch {
+          return {};
+        }
+      })
+      .find((entry) => entry.type === 'context_compaction_reminder');
+    expect(reminder).toBeDefined();
+    expect(
+      lastRequest.messages.some(
+        (message) =>
+          message.role === LlmRole.Tool &&
+          message.content.includes('[compacted tool result')
+      )
+    ).toBe(true);
+    expect(sentReplies).toEqual(['Done.']);
+  }, 30000);
 });

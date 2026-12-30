@@ -36,6 +36,7 @@ import {
   ComfyUiWorkflowMetadataTool,
   FileMarkReadonlyTool,
 } from './tools/ComfyUiTools.js';
+import { ContextCompactTool, ContextStatusTool } from './tools/ContextTools.js';
 import {
   EncodingBase64Tool,
   EncodingHexTool,
@@ -139,6 +140,9 @@ export class AgentToolRegistry {
     tools.push(new ChatReactTool());
     tools.push(new ChatReplyTool());
     tools.push(new ChatEditMessageTool());
+
+    tools.push(new ContextStatusTool());
+    tools.push(new ContextCompactTool());
 
     tools.push(new WebSearchTool());
     tools.push(new WebSearchListProvidersTool(new WebSearchTool()));
