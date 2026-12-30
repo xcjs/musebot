@@ -22,6 +22,7 @@ cap. This keeps a cold model window (Ollama `keep_alive`, llama.cpp
 
 With streaming enabled, tool iterations append into one self-editing reply (a
 new reply starts after Discord's message limit), with a
+`🛠️ Thinking…` status line while each LLM turn is waiting for content and a
 `🛠️ Running <tool>…` status line while tools execute. A final answer that
 already streamed is not reposted. If the stream fails before anything is
 visible, the turn falls back to non-streamed transport; failures after content

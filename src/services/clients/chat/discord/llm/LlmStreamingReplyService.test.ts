@@ -110,6 +110,25 @@ describe('LlmStreamingReplyService', (): void => {
     expect(chatMessages[0]?.content.length).toBeLessThanOrEqual(2000);
   });
 
+  it('clearStatus() deletes a status-only tail', async (): Promise<void> => {
+    await service.showStatus(message, 'Thinking...');
+
+    await service.clearStatus(message);
+
+    expect(update.mock.calls[1][2]).toEqual([]);
+  });
+
+  it('clearStatus() restores accumulated answer content into the tail', async (): Promise<void> => {
+    await service.reply(message, 'Existing answer.', false);
+    await service.showStatus(message, 'Thinking...');
+
+    await service.clearStatus(message);
+
+    expect(update.mock.calls[2][2]).toEqual([
+      { content: 'Existing answer.', attachments: [] },
+    ]);
+  });
+
   it('resetAccumulation() drops accumulated content but keeps the reply targets', async (): Promise<void> => {
     await service.reply(message, 'first partial', false);
 

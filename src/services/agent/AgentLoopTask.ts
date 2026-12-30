@@ -92,6 +92,7 @@ const RATE_LIMIT_STATUS = 429;
 const TURN_RETRY_BASE_DELAY_MS = 3000;
 const TIMEOUT_CANCEL_REPLY =
   '⚠️ This request took too long and was cancelled. Please try again.';
+const THINKING_STATUS_VIEW = '🛠️ *Thinking…*';
 const SKILL_REVIEW_REMINDER_INSTRUCTION =
   "Before sending the final answer, review whether this turn revealed a reusable skill or a lasting user response preference (tone, format, length, form of address, recurring behavior). For a lasting preference, use skill_user_preferences_read and skill_user_preferences_update to save it to the active user's <userId>.md file in the single user-preferences skill store (created automatically if missing). For reusable procedures, use skill_list/skill_search to check existing skills and skill_create/skill_update to save or refine one. If nothing durable came up or the preference/skill was already updated, answer the user normally. Never save secrets, credentials, or transient details.";
 const PREFERENCE_OR_SKILL_CUE_PATTERN =
@@ -462,11 +463,11 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     while (iterations < maxIterations) {
       iterations++;
 
-      if (
-        iterations > 1 &&
+      const streamingActive =
         this.#services.configurationService.llmStreamsResponse &&
-        this.#streamingAvailable
-      ) {
+        this.#streamingAvailable;
+
+      if (iterations > 1 && streamingActive) {
         this.llmStreamingReplyService.beginTurn();
       }
 
@@ -506,6 +507,10 @@ export class AgentLoopTask extends LlmBaseTask<void> {
         contextCompactionReminded = false;
       }
 
+      if (streamingActive) {
+        await this.#showThinkingStatus();
+      }
+
       let turn: {
         content: string;
         toolCalls: IToolCallRecord[];
@@ -518,6 +523,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
           this.logger.warn(
             'Agent turn timed out after retries; cancelling the request and notifying the user.'
           );
+          await this.#clearTransientStatus();
           this.#services.typingService?.stopTyping?.(this.#message);
           finalText = TIMEOUT_CANCEL_REPLY;
           finalDeliveredInline = false;
@@ -675,7 +681,12 @@ export class AgentLoopTask extends LlmBaseTask<void> {
     // message limit). Non-streamed finals — and the iteration-cap notice —
     // still post through the chat transport (issue #47).
     let finalReplyDelivered = true;
+    if (finalDeliveredInline && finalText.trim().length === 0) {
+      await this.#clearTransientStatus();
+      finalDeliveredInline = false;
+    }
     if (!finalDeliveredInline) {
+      await this.#clearTransientStatus();
       finalReplyDelivered = await this.#replyFinal(finalText);
     }
 
@@ -946,6 +957,7 @@ export class AgentLoopTask extends LlmBaseTask<void> {
           'The streamed agent turn failed before it became visible; falling back to the non-streamed turn transport for this task:',
           error
         );
+        await this.#clearTransientStatus();
         this.#streamingAvailable = false;
       }
     }
@@ -1314,6 +1326,27 @@ export class AgentLoopTask extends LlmBaseTask<void> {
       return candidate.name === 'AbortError' || candidate.code === 'ABORT_ERR';
     }
     return false;
+  }
+
+  // Display-only LLM status shown in the same tail slot as tool status while
+  // a streamed turn is waiting for the first answer content or tool calls.
+  async #showThinkingStatus(): Promise<void> {
+    await this.llmStreamingReplyService.showStatus(
+      this.#replyTarget,
+      THINKING_STATUS_VIEW
+    );
+  }
+
+  // Remove a transient Thinking/Running status if the task will not render
+  // streamed content into that tail slot (fallback, timeout, iteration cap).
+  // If earlier answer content is present it is restored into the tail.
+  async #clearTransientStatus(): Promise<void> {
+    const streamingService = this.llmStreamingReplyService as {
+      clearStatus?: (target: unknown) => Promise<void>;
+    } | null;
+    if (typeof streamingService?.clearStatus === 'function') {
+      await streamingService.clearStatus(this.#replyTarget);
+    }
   }
 
   // Display-only tool status (Decision 83): while tool calls execute, the

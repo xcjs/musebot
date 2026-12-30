@@ -2116,7 +2116,7 @@ describe('AgentLoopTask', () => {
     // The trailing-whitespace hold pushed 'Hello ' into the next batch,
     // which then flushed live; the done flush runs with the reset batch.
     expect(streamBatches).toEqual(['Hello streamed world.|live', '|done']);
-    expect(statusViews).toEqual([]);
+    expect(statusViews).toEqual(['🛠️ *Thinking…*']);
     expect(streamedCleared).toBe(false);
     // The streamed final is delivered inline: #replyFinal does not run.
     expect(sentReplies).toEqual([]);
@@ -2164,7 +2164,11 @@ describe('AgentLoopTask', () => {
 
       // Display-only status substituted in place of the live tail after the
       // streamed tool-call turn, before the tools execute.
-      expect(statusViews).toEqual(['🛠️ *Running skill_list…*']);
+      expect(statusViews).toEqual([
+        '🛠️ *Thinking…*',
+        '🛠️ *Running skill_list…*',
+        '🛠️ *Thinking…*',
+      ]);
 
       // The fragments folded by index into the dispatched call (parsed args
       // replay to the model on the next streamed turn).
@@ -2250,7 +2254,11 @@ describe('AgentLoopTask', () => {
         'Part B|live',
         '|done',
       ]);
-      expect(statusViews).toEqual(['🛠️ *Running skill_list…*']);
+      expect(statusViews).toEqual([
+        '🛠️ *Thinking…*',
+        '🛠️ *Running skill_list…*',
+        '🛠️ *Thinking…*',
+      ]);
       expect(streamedCleared).toBe(false);
 
       // The turn-2 replay carries turn 1's streamed text as the assistant
@@ -2307,7 +2315,7 @@ describe('AgentLoopTask', () => {
     await task.process();
 
     // Reasoning deltas are held: no status line, no reply, no pacing spend.
-    expect(statusViews).toEqual([]);
+    expect(statusViews).toEqual(['🛠️ *Thinking…*']);
 
     // The answer flushes live at its wide gap, then the done flush runs.
     expect(streamBatches).toEqual(['Final answer text.|live', '|done']);
@@ -2537,7 +2545,9 @@ describe('AgentLoopTask', () => {
 
     expect(streamChatTurn).toHaveBeenCalledTimes(2);
     expect(statusViews).toEqual([
+      '🛠️ *Thinking…*',
       '🛠️ *Running echo_tool…*',
+      '🛠️ *Thinking…*',
       '🛠️ *Running echo_tool…*',
     ]);
     expect(sentReplies.join('\n')).toContain('Iteration cap');

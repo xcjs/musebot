@@ -124,6 +124,27 @@ export class LlmStreamingReplyService {
     );
   }
 
+  // Clear or restore a transient status message (Thinking/Running) when the
+  // task finishes without streaming answer content into the tail. If answer
+  // content was already displayed, restore it into the tail; otherwise delete
+  // the status-only reply target(s).
+  async clearStatus(message: IReplyTarget): Promise<void> {
+    if (this.#replies.length === 0) {
+      return;
+    }
+
+    if (this.#accumulatedContent.length > 0) {
+      await this.reply(message, '', true);
+      return;
+    }
+
+    this.#replies = await this.#factory.updateMessages(
+      message,
+      this.#replies,
+      []
+    );
+  }
+
   // A retried attempt re-renders into the same Discord messages. Clear the
   // accumulated answer so the retry streams fresh content into those
   // messages in place, instead of appending the aborted attempt's text onto
